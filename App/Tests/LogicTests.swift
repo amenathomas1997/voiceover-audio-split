@@ -1282,6 +1282,12 @@ final class UpdateCheckTests: XCTestCase {
         XCTAssertFalse(UpdateCheck.isNewer(packageVersion: "1.1.202610241900", thanVersion: "1.2", build: "202611031940"))
         XCTAssertFalse(UpdateCheck.isNewer(packageVersion: "1.2", thanVersion: "1.2", build: "202611031940"))
         XCTAssertTrue(UpdateCheck.isNewer(packageVersion: "2.0", thanVersion: "1.2", build: "202611031940"))
+        // A three-part version, as 1.4.1 was: the installer says "1.4.1.<build>".
+        XCTAssertTrue(UpdateCheck.isNewer(packageVersion: "1.4.1.202611301626", thanVersion: "1.4", build: "202611301051"))
+        XCTAssertFalse(UpdateCheck.isNewer(packageVersion: "1.4.202611301051", thanVersion: "1.4.1", build: "202611301626"))
+        XCTAssertTrue(UpdateCheck.isNewer(packageVersion: "1.5.202612010900", thanVersion: "1.4.1", build: "202611301626"))
+        XCTAssertEqual(UpdateCheck.packageVersion(inDistribution: #"<pkg-ref id="com.fullcircleat.VoiceOverAudioSplit.pkg" version="1.4.1.202611301626">app-component.pkg</pkg-ref>"#),
+                       "1.4.1.202611301626")
     }
 
     private func release(_ tag: String, notes: String = "", assets: [[String: Any]]? = nil) throws -> Data {

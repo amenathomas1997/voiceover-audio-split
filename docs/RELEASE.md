@@ -1,6 +1,6 @@
 # Releasing VoiceOver Audio Split
 
-Text to paste into App Store Connect, and the steps for the TestFlight beta (by email invitation) and the App Store.
+Text to paste into App Store Connect, and the steps for the TestFlight beta (open to anyone, by a public link) and the App Store.
 
 ## 1. Before each upload
 
@@ -204,22 +204,27 @@ It builds, signs and notarizes the installer, and creates a GitHub release with 
 
 The app's Info.plist sets `ITSAppUsesNonExemptEncryption` to `NO`. It uses only Apple's standard HTTPS, so no export documentation is needed.
 
-## 9. TestFlight testers, by email invitation
+## 9. TestFlight testers, by public link
 
-There's no public link: people ask to join by email, with the email address of their Apple Account (Apple ID), and you add them. The website and README ask for this.
+Anyone can join the beta with this link, which the website and the README give:
 
-1. Once: in App Store Connect, go to TestFlight > External Testing, and add a group, such as "Beta testers". Add the build, fill in the beta description, what to test and the review notes above, and submit it for Beta App Review (usually about a day). Later builds of the same version usually don't need a new review.
-2. For each request: in that group, choose Testers, the add button, then Add New Testers, and enter their name and the Apple Account email they sent. TestFlight emails them an invitation.
-3. They install the free TestFlight app from the Mac App Store, open the invitation on their Mac, and choose Accept, then Install.
-4. Reply to let them know the invitation is on its way, and that it comes from TestFlight to the address they gave. If they don't see it, check that the email they sent is the one their Apple Account uses, and look in their junk mail.
+https://testflight.apple.com/join/4ev98pgj
 
-An external group can have up to 10,000 testers. Internal testing is only for people on your App Store Connect team.
+They open it on their Mac, install the free TestFlight app from the Mac App Store if they don't have it, and choose Accept, then Install. Nobody has to email, and nothing has to be done for each person. The link was made on 30 November 2026, open to anyone, with no limit on numbers (Apple's own limit is 10,000 testers in a group). It only lets people in while its group has a build that has passed Apple's beta review.
 
-As it is actually set up (seen on 30 November 2026): there is no group. The eight testers were each added by email and are attached to every build one by one, so a new build reaches nobody until this is done:
+How it is set up in App Store Connect, under TestFlight:
 
-1. Wait for the upload to finish processing (TestFlight > macOS Builds; about 20 minutes), then open the build.
-2. Under Individual Testers choose Add Testers, then Add Existing Testers; tick everyone and choose Next.
-3. Write What to Test, leave "Automatically notify testers" ticked, and choose Submit for Review. The build then shows Waiting for Review; for a new version number Apple's beta review comes first (1.4 took a few hours), and the testers are told when it passes.
+- **Public beta**, under External Testing: the group the link belongs to. To change or switch off the link, open the group and choose Manage beside Public Link.
+- **Team**, under Internal Testing: an empty group. Apple doesn't allow an external group until an internal one exists; that is all it is for. People on the App Store Connect team could be added to it, and would get every upload at once, with no review.
+- Eight earlier testers, invited by email before there was a link, are not in a group: they are attached to each build one by one as Individual Testers.
+
+After each upload (`App/release.sh upload`):
+
+1. Wait for the build to finish processing (TestFlight > macOS Builds; about 20 minutes).
+2. Open the Public beta group, choose the Builds tab and the add button, and pick the new build. If it asks, write What to Test and submit it for review. The first build of a new version number waits for Apple's beta review (1.4 took a few hours); later builds of the same version usually don't.
+3. For the eight earlier testers: open the build, and under Individual Testers choose Add Testers, then Add Existing Testers; tick everyone and choose Next. Write What to Test if it is empty, leave "Automatically notify testers" ticked, and choose Submit for Review.
+
+To invite one person by email all the same: in the Public beta group, choose Testers, the add button, then Add New Testers, and enter the email address of their Apple Account.
 
 ## 10. App Store release
 

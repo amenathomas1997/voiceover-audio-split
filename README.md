@@ -103,7 +103,7 @@ Commands that change something important ask "Say yes or no" first. While the ap
 
 **Record the screen:** one command starts and stops a screen recording with the Mac's sound and VoiceOver (and your microphone, if you turn that on in Settings; each recording says as it starts whether it's included), saved in Movies, VoiceOver Audio Split Recordings, for demos and for showing how to do something with VoiceOver. It needs macOS 15 or later; give it a key in Settings, under Command keys, or say "Audio Split, start recording". **"Audio Split, can you see me?"** checks whether your face is centered for a video call.
 
-**Get it:** [download the installer](https://github.com/amenathomas1997/voiceover-audio-split/releases/latest/download/VoiceOver-Audio-Split.pkg), signed and notarized by Apple (see [Installer package](#installer-package-outside-the-app-store)). Or join the beta on TestFlight, by invitation: [email amena.thomas@fullcircleat.com](mailto:amena.thomas@fullcircleat.com?subject=VoiceOver%20Audio%20Split%20TestFlight%20beta&body=Please%20add%20me%20to%20the%20VoiceOver%20Audio%20Split%20beta.%0A%0AThe%20email%20address%20of%20my%20Apple%20Account%20(Apple%20ID)%3A%20) with the email address of your Apple Account (your Apple ID), and you'll get a TestFlight invitation at that address. It needs macOS 14.2 or later, and headphones are recommended.
+**Get it:** [download the installer](https://github.com/amenathomas1997/voiceover-audio-split/releases/latest/download/VoiceOver-Audio-Split.pkg), signed and notarized by Apple (see [Installer package](#installer-package-outside-the-app-store)). Or [join the beta on TestFlight](https://testflight.apple.com/join/4ev98pgj), which gets new versions first: open the link on your Mac, install the free TestFlight app from the Mac App Store if you don't have it, then choose Accept and Install. It needs macOS 14.2 or later, and headphones are recommended.
 
 **Privacy:** nothing is collected or recorded. See the [privacy policy](PRIVACY.md).
 
@@ -302,8 +302,8 @@ Team: Full Circle AT LLC (9G2D7CDZ5D). Bundle ID: `com.fullcircleat.VoiceOverAud
    App/release.sh upload
    ```
    This builds, signs and uploads. It sets the build number from the date and time, so each upload is accepted.
-3. In App Store Connect, go to TestFlight. When the build finishes processing, add testers. Internal testers on your team can install right away. External testers need Apple's quick beta review first.
-4. Testers install the TestFlight app from the Mac App Store and accept your invitation.
+3. In App Store Connect, go to TestFlight. When the build finishes processing (about 20 minutes), add it to the Public beta group, and give it a What to Test note. The first build of a new version number needs Apple's beta review before anyone gets it. The steps are in [docs/RELEASE.md](docs/RELEASE.md), section 9.
+4. Anyone can join with the public link, https://testflight.apple.com/join/4ev98pgj: they open it on their Mac, install the TestFlight app from the Mac App Store, and choose Accept, then Install.
 
 To build without uploading anything, run `App/release.sh`. The package goes to `App/build/export/`. You can also use Xcode itself: open `App/VoiceOverAudioSplit.xcodeproj`, choose Product > Archive, then Distribute App > TestFlight & App Store.
 

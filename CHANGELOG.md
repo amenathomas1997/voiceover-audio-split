@@ -4,7 +4,7 @@
 
 ## 1.4.1, build 202611301626, 30 November 2026
 
-Out on 30 November 2026 as the GitHub release v1.4.1, which is what the website's download and Check for Updates offer, and, as build 202611301640, uploaded to App Store Connect for the TestFlight testers the same day.
+Out on 30 November 2026 as the GitHub release v1.4.1, which is what the website's download and Check for Updates offer, and, as build 202611301640, uploaded to App Store Connect the same day: sent to the TestFlight testers (after Apple's beta review) and submitted for App Review, where it took the place of 1.3.
 
 Updating from 1.4 with Check for Updates: press Download and Install within half a minute. In 1.4 that window closes by itself after 45 seconds and the app says it has started itself again (the first fault fixed below). If that happens, choose Check for Updates again within ten minutes: that time the window stays.
 

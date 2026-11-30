@@ -316,9 +316,12 @@ enum AccessiblePDF {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             let pages = lines(in: url).map(blocks)
-            await MainActor.run {
-                guard generation == thisRun else { return }
-                save(pages, name: url.deletingPathExtension().lastPathComponent + " " + String(localized: "accessible"))
+            // The save panel stays up until it's answered: see MainRunLoop.
+            MainRunLoop.perform {
+                MainActor.assumeIsolated {
+                    guard generation == thisRun else { return }
+                    save(pages, name: url.deletingPathExtension().lastPathComponent + " " + String(localized: "accessible"))
+                }
             }
         }
     }

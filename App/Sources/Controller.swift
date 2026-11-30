@@ -165,8 +165,12 @@ final class Controller {
 
     // MARK: - Descriptions
 
+    /// From the picture of the devices kept for the main thread: this is asked for by the
+    /// menu, by every spoken description and by presets that switch on their own, and must
+    /// never wait on the sound system.
     private var speechDeviceName: String? {
-        preferences.speechDeviceUID.isEmpty ? nil : deviceName(uid: preferences.speechDeviceUID)
+        let uid = preferences.speechDeviceUID
+        return uid.isEmpty ? nil : AudioSystem.known.outputs.first { $0.uid == uid }?.name
     }
 
     /// "Speech left, other sounds right", "Audio split off", and so on.
@@ -452,7 +456,11 @@ final class Controller {
 
     func announceSystemStatus() {
         Tones.play(.status)
-        Announcer.say(SystemStatus.summary())
+        // The output's name and volume are asked of the sound system: not on the main thread.
+        AudioSystem.queue.async {
+            let summary = SystemStatus.summary()
+            DispatchQueue.main.async { Announcer.say(summary) }
+        }
     }
 
     /// Checks the clipboard and opens the Text Checker to step through the problems.
@@ -548,7 +556,8 @@ final class Controller {
         guard !checkingSite else { return }
         checkingSite = true
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            let host = AppleScriptRunner.run(script, target: bundleID, logErrors: false).flatMap { URL(string: $0)?.host() }
+            // Asked every two seconds, so the script is made once and kept.
+            let host = AppleScriptRunner.run(script, target: bundleID, logErrors: false, keep: true).flatMap { URL(string: $0)?.host() }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.checkingSite = false
@@ -609,45 +618,65 @@ final class Controller {
 
     // MARK: - What's playing
 
+    // The three commands below ask the sound system, so they do it on the devices queue and
+    // come back to the main thread to speak: a device slow to answer (a headset asleep, the
+    // Mac just woken) delays that one answer, not the menu and every other shortcut.
+
     func announcePlaying() {
-        let apps = AudioSystem.appsPlaying()
         Tones.play(.status)
-        switch apps.count {
-        case 0: Announcer.say(String(localized: "Nothing else is playing"))
-        case 1: Announcer.say(String(localized: "\(apps[0]) is playing"))
-        default: Announcer.say(ListFormatter.localizedString(byJoining: apps) + " are playing")
+        AudioSystem.queue.async {
+            let apps = AudioSystem.appsPlaying()
+            DispatchQueue.main.async {
+                switch apps.count {
+                case 0: Announcer.say(String(localized: "Nothing else is playing"))
+                case 1: Announcer.say(String(localized: "\(apps[0]) is playing"))
+                default: Announcer.say(ListFormatter.localizedString(byJoining: apps) + " are playing")
+                }
+            }
         }
     }
 
     // MARK: - Devices and microphone
 
     func nextOutputDevice() {
-        let before = AudioSystem.currentOutputDevice
-        guard let name = AudioSystem.nextOutputDevice() else { return Announcer.say(String(localized: "Could not switch output")) }
-        SoundSafety.shared.note("outputDevice", String(localized: "the output device")) {
-            AudioSystem.releaseHold()
-            AudioSystem.setDefaultOutput(before)
+        AudioSystem.queue.async {
+            let before = AudioSystem.currentOutputDevice
+            let name = AudioSystem.nextOutputDevice()
+            // The kind of device, not its name (which is often "<someone>'s AirPods").
+            if name != nil { log("Output switched: \(AudioSystem.kind(of: defaultOutputDevice())).") }
+            DispatchQueue.main.async {
+                guard let name else { return Announcer.say(String(localized: "Could not switch output")) }
+                SoundSafety.shared.note("outputDevice", String(localized: "the output device")) {
+                    AudioSystem.queue.async {
+                        AudioSystem.releaseHold()
+                        AudioSystem.setDefaultOutput(before)
+                    }
+                }
+                Tones.play(.device)
+                Announcer.say(String(localized: "Output: \(name)"))
+            }
         }
-        // The kind of device, not its name (which is often "<someone>'s AirPods").
-        log("Output switched: \(AudioSystem.kind(of: defaultOutputDevice())).")
-        Tones.play(.device)
-        Announcer.say(String(localized: "Output: \(name)"))
     }
 
     func toggleMicrophone() {
-        let result = AudioSystem.toggleMicrophone()
-        log("Microphones: \(result).")
-        switch result {
-        case .muted:
-            Tones.play(.micMuted)
-            Announcer.say(String(localized: "Microphone muted"))
-        case .unmuted:
-            Tones.play(.micOn)
-            Announcer.say(String(localized: "Microphone on, using \(AudioSystem.inputDeviceName)"))
-        case .unsupported:
-            Announcer.say(String(localized: "This microphone can't be muted from here"))
+        AudioSystem.queue.async {
+            let result = AudioSystem.toggleMicrophone()
+            log("Microphones: \(result).")
+            let using = AudioSystem.inputDeviceName
+            DispatchQueue.main.async { [self] in
+                switch result {
+                case .muted:
+                    Tones.play(.micMuted)
+                    Announcer.say(String(localized: "Microphone muted"))
+                case .unmuted:
+                    Tones.play(.micOn)
+                    Announcer.say(String(localized: "Microphone on, using \(using)"))
+                case .unsupported:
+                    Announcer.say(String(localized: "This microphone can't be muted from here"))
+                }
+                onChange?()
+            }
         }
-        onChange?()
     }
 
     // MARK: - Presets

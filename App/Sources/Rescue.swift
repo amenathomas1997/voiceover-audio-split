@@ -74,6 +74,18 @@ enum KeepAudioAwake {
             queue.async {
                 triesLeft = tries
                 followSoon(after: 3)
+                // A few seconds on, note in the log whether the silence is flowing again.
+                // (Only noted: when it isn't, the usual reason is a headset that is still
+                // asleep, and it starts flowing by itself when the headset wakes. Taking it
+                // apart to start afresh could leave it off until the output next changed.)
+                queue.asyncAfter(deadline: .now() + 6) {
+                    guard wanted, proc != nil else { return }
+                    let before = passes
+                    queue.asyncAfter(deadline: .now() + 1.5) {
+                        guard wanted, proc != nil, passes == before else { return }
+                        log("Keep audio awake: no silence is passing a few seconds after waking (the output may still be asleep).")
+                    }
+                }
             }
         }
     }

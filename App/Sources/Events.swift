@@ -17,6 +17,7 @@ enum SystemEvents {
     private static var knownDownloads = Set<String>()
     private static var pendingDownloadsScan: DispatchWorkItem?
     private static var knownDevices = Set<String>()
+    private static var pendingDevicesLook: DispatchWorkItem?
     private static let networkMonitor = NWPathMonitor()
     private static var networkOnline: Bool?
     private static var batteryState: (percent: Int, charging: Bool)?
@@ -68,30 +69,41 @@ enum SystemEvents {
         })
     }
 
+    /// The Downloads folder is read here, never on the main thread: at launch every file in
+    /// it is looked at, and at login, with the disk busy and a folder of thousands, that held
+    /// up the menu bar icon and the shortcuts. What is known about the folder is used on this
+    /// queue only.
+    private static let files = DispatchQueue(label: "VoiceOverAudioSplit.downloads", qos: .utility)
+
     private static func watchDownloads() {
         guard let folder = downloadsFolder else { return }
-        knownDownloads = finishedDownloads()
-        let descriptor = open(folder.path, O_EVTONLY)
-        guard descriptor >= 0 else { return log("Can't watch the Downloads folder.") }
-        let watcher = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
-        watcher.setEventHandler {
-            // Browsers rename the partial file when the download completes; wait a moment for it.
-            // A burst of changes makes one look, not one each.
-            pendingDownloadsScan?.cancel()
-            let scan = DispatchWorkItem {
-                let current = finishedDownloads(known: knownDownloads)
-                let new = current.subtracting(knownDownloads)
-                knownDownloads = current
-                guard Preferences.shared.announceDownloads, !new.isEmpty else { return }
-                Tones.play(.status)
-                Announcer.say(new.count == 1 ? String(localized: "Download finished: \(new.first!)") : String(localized: "\(new.count) downloads finished"))
+        files.async {
+            knownDownloads = finishedDownloads()
+            let descriptor = open(folder.path, O_EVTONLY)
+            guard descriptor >= 0 else { return log("Can't watch the Downloads folder.") }
+            let watcher = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: files)
+            watcher.setEventHandler {
+                // Browsers rename the partial file when the download completes; wait a moment for it.
+                // A burst of changes makes one look, not one each.
+                pendingDownloadsScan?.cancel()
+                let scan = DispatchWorkItem {
+                    let current = finishedDownloads(known: knownDownloads)
+                    let new = current.subtracting(knownDownloads)
+                    knownDownloads = current
+                    guard !new.isEmpty else { return }
+                    DispatchQueue.main.async {
+                        guard Preferences.shared.announceDownloads else { return }
+                        Tones.play(.status)
+                        Announcer.say(new.count == 1 ? String(localized: "Download finished: \(new.first!)") : String(localized: "\(new.count) downloads finished"))
+                    }
+                }
+                pendingDownloadsScan = scan
+                files.asyncAfter(deadline: .now() + 1, execute: scan)
             }
-            pendingDownloadsScan = scan
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: scan)
+            watcher.setCancelHandler { close(descriptor) }
+            watcher.resume()
+            downloadsWatcher = watcher
         }
-        watcher.setCancelHandler { close(descriptor) }
-        watcher.resume()
-        downloadsWatcher = watcher
     }
 
     /// The most recently added finished file in Downloads.
@@ -118,23 +130,30 @@ enum SystemEvents {
 
     /// The devices are read on the devices queue, never the main thread: a device that is
     /// slow to answer (a headset asleep, the Mac just woken) must not hold up the app.
+    /// (Asking to be told of changes is itself a call to the sound system, so that is done
+    /// on the devices queue as well.)
     private static func watchDevices() {
-        AudioSystem.queue.async { knownDevices = Set(outputDevices().map(\.name)) }
-        var addr = address(kAudioHardwarePropertyDevices)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, AudioSystem.queue) { _, _ in
-            // Device lists change in bursts while a device connects.
-            AudioSystem.queue.asyncAfter(deadline: .now() + 1) {
-                let current = Set(outputDevices().map(\.name))
-                let added = current.subtracting(knownDevices), removed = knownDevices.subtracting(current)
-                knownDevices = current
-                guard !added.isEmpty || !removed.isEmpty else { return }
-                DispatchQueue.main.async {
-                    guard Preferences.shared.announceDevices else { return }
-                    var said: [String] = []
-                    if !added.isEmpty { said.append(String(localized: "\(ListFormatter.localizedString(byJoining: added.sorted())) connected")) }
-                    if !removed.isEmpty { said.append(String(localized: "\(ListFormatter.localizedString(byJoining: removed.sorted())) disconnected")) }
-                    if !said.isEmpty { Announcer.say(said.joined(separator: ". ")) }
+        AudioSystem.queue.async {
+            knownDevices = Set(outputDevices().map(\.name))
+            var addr = address(kAudioHardwarePropertyDevices)
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, AudioSystem.queue) { _, _ in
+                // Device lists change in bursts while a device connects: one look once they settle.
+                pendingDevicesLook?.cancel()
+                let look = DispatchWorkItem {
+                    let current = Set(outputDevices().map(\.name))
+                    let added = current.subtracting(knownDevices), removed = knownDevices.subtracting(current)
+                    knownDevices = current
+                    guard !added.isEmpty || !removed.isEmpty else { return }
+                    DispatchQueue.main.async {
+                        guard Preferences.shared.announceDevices else { return }
+                        var said: [String] = []
+                        if !added.isEmpty { said.append(String(localized: "\(ListFormatter.localizedString(byJoining: added.sorted())) connected")) }
+                        if !removed.isEmpty { said.append(String(localized: "\(ListFormatter.localizedString(byJoining: removed.sorted())) disconnected")) }
+                        if !said.isEmpty { Announcer.say(said.joined(separator: ". ")) }
+                    }
                 }
+                pendingDevicesLook = look
+                AudioSystem.queue.asyncAfter(deadline: .now() + 1, execute: look)
             }
         }
     }

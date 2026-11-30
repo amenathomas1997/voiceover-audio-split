@@ -75,6 +75,7 @@ final class PracticeModel: ObservableObject {
         Hotkeys.keyObserver = { [weak self] keyCode, flags, event in
             self?.handle(keyCode, flags, letter: KeyCombo.letter(typedBy: event)) ?? false
         }
+        Hotkeys.keyObserverOnlyInThisApp = true
         let mode = learnMode ? String(localized: "Learn mode: I'll say the keys too.") : String(localized: "Quiz mode.")
         Announcer.say(String(localized: "VoiceOver practice. \(mode) Press Escape to stop."))
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in

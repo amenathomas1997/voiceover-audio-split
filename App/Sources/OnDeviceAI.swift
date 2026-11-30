@@ -35,11 +35,11 @@ enum AI {
     /// on-device model isn't available on this Mac but a key is.
     static var usesOnDevice: Bool {
         guard OnDeviceAI.isAvailable else { return false }
-        return AIProvider.chosen == .onDevice || APIKey.current == nil
+        return AIProvider.chosen == .onDevice || !APIKey.isSet
     }
 
     /// Whether any AI can answer: the on-device model, or Claude with a key.
-    static var isReady: Bool { usesOnDevice || APIKey.current != nil }
+    static var isReady: Bool { usesOnDevice || APIKey.isSet }
 
     /// What to say when no AI can answer.
     static var notReadyMessage: String {

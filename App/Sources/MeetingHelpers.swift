@@ -700,11 +700,19 @@ extension MeetingHelpers {
         kAXButtonRole, kAXCheckBoxRole, kAXMenuButtonRole, kAXRadioButtonRole, kAXPopUpButtonRole, "AXToggle",
     ]
 
+    /// The walk through the window has a time limit of its own; so have the questions asked
+    /// of each control after it. Without one, an app that stopped answering part-way was
+    /// asked about every remaining control, each question waiting a full second, and every
+    /// meeting command pressed meanwhile queued up behind that.
     fileprivate static func controls(in window: AXUIElement) -> [Control] {
-        AX.descendants(of: window, limit: 5000, seconds: 4).compactMap { element in
-            guard controlRoles.contains(AX.string(element, kAXRoleAttribute)) else { return nil }
-            return control(element)
+        let deadline = Date().addingTimeInterval(20)
+        var found: [Control] = []
+        for element in AX.descendants(of: window, limit: 5000, seconds: 4) {
+            guard Date() < deadline else { break }
+            guard controlRoles.contains(AX.string(element, kAXRoleAttribute)) else { continue }
+            if let control = control(element) { found.append(control) }
         }
+        return found
     }
 
     private static func control(_ element: AXUIElement) -> Control? {
@@ -892,8 +900,9 @@ extension MeetingHelpers {
         for window in meeting.windows {
             let windowIsChat = isChatListName(AX.string(window, kAXTitleAttribute))
             var lists: [AXUIElement] = []
+            let deadline = Date().addingTimeInterval(12)
             for element in AX.descendants(of: window, limit: 5000, seconds: 3)
-            where listRoles.contains(AX.string(element, kAXRoleAttribute)) {
+            where Date() < deadline && listRoles.contains(AX.string(element, kAXRoleAttribute)) {
                 let names = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute].map { AX.string(element, $0) }
                 if names.contains(where: isChatListName) { return element }
                 lists.append(element)
@@ -938,6 +947,10 @@ extension MeetingHelpers {
     /// How many rows the chat had at the last look.
     nonisolated(unsafe) private static var seenCount = 0
     nonisolated(unsafe) private static var lastSearch = Date.distantPast
+    /// How long to wait before looking for a chat again: longer after each look that found none.
+    nonisolated(unsafe) private static var searchGap = firstSearchGap
+    static let firstSearchGap: TimeInterval = 15
+    static let longestSearchGap: TimeInterval = 120
     /// The order to look for meeting apps in, refreshed from the main thread.
     nonisolated(unsafe) private static var watchRanking: [MeetingCandidate] = []
 
@@ -946,6 +959,8 @@ extension MeetingHelpers {
         let ranked = rank(runningCandidates(front: NSWorkspace.shared.frontmostApplication, lastUsed: nil))
         let wanted = chatAnnounceEnabled && !ranked.isEmpty && Hotkeys.isTrusted
         queue.async {
+            // Another meeting app has opened or come forward: look soon again.
+            if ranked.map(\.bundleID) != watchRanking.map(\.bundleID) { searchGap = firstSearchGap }
             watchRanking = ranked
             if wanted && chatTimer == nil {
                 let timer = DispatchSource.makeTimerSource(queue: queue)
@@ -983,11 +998,18 @@ extension MeetingHelpers {
                 : messages.map(\.spoken).joined(separator: ". ")
             return say(text, tone: .beep)
         }
-        // No chat list yet (the chat may be closed): look again every 15 seconds at most.
+        // No chat list yet (the chat may be closed, or there is no meeting at all: Teams or
+        // Zoom just sitting open). Looking for one walks every window of every meeting app,
+        // thousands of questions, so it is done every 15 seconds at first and then less and
+        // less often, down to every two minutes, until one is found.
         watched = nil
-        guard Date().timeIntervalSince(lastSearch) > 15 else { return }
+        guard Date().timeIntervalSince(lastSearch) > searchGap else { return }
         lastSearch = Date()
-        guard let meeting = locate(watchRanking), let list = chatList(for: meeting) else { return }
+        guard let meeting = locate(watchRanking), let list = chatList(for: meeting) else {
+            searchGap = min(longestSearchGap, searchGap * 2)
+            return
+        }
+        searchGap = firstSearchGap
         watched = (meeting.pid, list)
         seenCount = rows(of: list).count
         seen = chatRows(list).map { $0.joined(separator: " | ") }

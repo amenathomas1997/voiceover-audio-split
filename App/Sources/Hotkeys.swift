@@ -50,6 +50,18 @@ enum Hotkeys {
         var modifier = ShortcutModifier.option
         var observer: KeyObserver?
         var answerWaiting = false
+        /// The observer only works in this app's own windows, and whether the app is in front.
+        var observerNeedsThisApp = false
+        var appInFront = false
+
+        /// Whether a key should be shown to the observer at all.
+        var asksObserver: Bool { Hotkeys.asksObserver(set: observer != nil, needsThisApp: observerNeedsThisApp, appInFront: appInFront) }
+    }
+
+    /// Whether a key is shown to the observer: there is one, and it isn't one that only
+    /// works in this app while another app is in front. Apart from the lock, for the tests.
+    static func asksObserver(set: Bool, needsThisApp: Bool, appInFront: Bool) -> Bool {
+        set && (!needsThisApp || appInFront)
     }
     private static let shared = OSAllocatedUnfairLock<Shared>(uncheckedState: Shared())
 
@@ -69,7 +81,10 @@ enum Hotkeys {
     static var keyObserver: KeyObserver? {
         get { shared.withLockUnchecked { $0.observer } }
         set {
-            shared.withLockUnchecked { $0.observer = newValue }
+            shared.withLockUnchecked {
+                $0.observer = newValue
+                $0.observerNeedsThisApp = false
+            }
             keyObserverGeneration &+= 1
             keyObserverIsBrief = false
             // Whoever had the keys can notice it no longer does (Screen OCR leaves its mode).
@@ -86,9 +101,46 @@ enum Hotkeys {
             shared.withLockUnchecked { $0.answerWaiting = waiting }
         }
     }
+    /// Set, after taking the keys, by an observer that only works in one of this app's own
+    /// windows (the lessons, practice, the typing trainer). While another app is in front
+    /// such an observer isn't asked at all, so the keys typed there go straight on. Without
+    /// this, a lessons window left open in the background sent every key pressed on the Mac
+    /// by way of this app's main thread, for as long as the window stayed open.
+    /// Set on the main thread.
+    static var keyObserverOnlyInThisApp: Bool {
+        get { shared.withLockUnchecked { $0.observerNeedsThisApp } }
+        set {
+            watchAppInFront()
+            let inFront = NSApplication.shared.isActive
+            shared.withLockUnchecked {
+                $0.observerNeedsThisApp = newValue
+                $0.appInFront = inFront
+            }
+        }
+    }
+
+    nonisolated(unsafe) private static var watchingAppInFront = false
+
+    /// Keeps the key thread told whether this app is the one in front.
+    private static func watchAppInFront() {
+        guard !watchingAppInFront else { return }
+        watchingAppInFront = true
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            shared.withLockUnchecked { $0.appInFront = true }
+        }
+        center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
+            shared.withLockUnchecked { $0.appInFront = false }
+        }
+    }
+
     /// How long a key waits for an observer on the main thread before it goes on to the app
     /// in front. Longer than this and typing itself would feel held up.
     static let observerPatience: TimeInterval = 0.25
+    /// How much longer a key waits once an observer has begun looking at it. An observer
+    /// answers in well under a thousandth of a second; one that takes this long is stuck,
+    /// and the key goes on to the app in front rather than wait on it without end.
+    static let observerLimit: TimeInterval = 0.5
     /// Posted whenever the observer is set or cleared.
     static let observerChanged = Notification.Name("VoiceOverAudioSplit.keyObserverChanged")
     /// Set, after taking the keys, by an observer that only waits a few seconds for one key
@@ -129,10 +181,17 @@ enum Hotkeys {
         // through the listener itself. Looked at every few seconds as well, a listener that
         // stayed off is found and switched back on. (On this thread, so it still happens
         // while the main thread is busy.)
+        var stillOff = false
         let check = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + 10, 10, 0, 0) { _ in
-            guard let tap, !CGEvent.tapIsEnabled(tap: tap) else { return }
+            guard let tap, !CGEvent.tapIsEnabled(tap: tap) else {
+                stillOff = false
+                return
+            }
             CGEvent.tapEnable(tap: tap, enable: true)
-            log("The shortcut listener was off; switched back on.")
+            // Said once, not every ten seconds for as long as it won't come back on (the
+            // Accessibility permission taken away while the app runs).
+            if !stillOff { log("The shortcut listener was off; switched back on.") }
+            stillOff = true
         }
         CFRunLoopAddTimer(CFRunLoopGetCurrent(), check, .commonModes)
         CFRunLoopRun()
@@ -180,7 +239,8 @@ enum Hotkeys {
         let done = DispatchSemaphore(value: 0)
         let flags = event.flags
         nonisolated(unsafe) let copy = event.copy()
-        DispatchQueue.main.async {
+        // Through the main run loop, so the answer comes while a menu or dialog is open too.
+        MainRunLoop.perform {
             let go = stage.withLock { stage -> Bool in
                 guard stage == .waiting else { return false }
                 stage = .asking
@@ -200,9 +260,11 @@ enum Hotkeys {
             log("A key went on without its lesson or practice seeing it: the app was busy.")
             return false
         }
-        // It is being asked this very moment: its answer is on the way.
-        done.wait()
-        return answer.taken
+        // It is being asked this very moment: its answer is on the way. Not waited for
+        // without end, though: every key on the Mac is behind this one.
+        if done.wait(timeout: .now() + observerLimit) == .success { return answer.taken }
+        log("A key went on while its lesson or practice was still looking at it.")
+        return false
     }
 
     private static func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
@@ -229,7 +291,7 @@ enum Hotkeys {
         if isRepeat && swallowedKeys.contains(keyCode) { return nil }
 
         let state = shared.withLockUnchecked { $0 }
-        if let observer = state.observer, !isRepeat, ask(observer, keyCode, event) {
+        if state.asksObserver, let observer = state.observer, !isRepeat, ask(observer, keyCode, event) {
             swallowedKeys.insert(keyCode)
             return nil
         }
@@ -241,7 +303,7 @@ enum Hotkeys {
                 swallowedKeys.insert(keyCode)
                 let action: Action? = keyCode == Key.escape ? nil : keyCode == Key.slash ? .layerHelp : action(for: keyCode)
                 log("Layer key: \(keyCode)")
-                DispatchQueue.main.async {
+                MainRunLoop.perform {
                     if let action, action != .command(.layer) { perform(action) } else { Announcer.say(String(localized: "Layer cancelled")) }
                 }
                 return nil
@@ -257,7 +319,7 @@ enum Hotkeys {
             swallowedKeys.insert(keyCode)
             if !isRepeat {
                 log("Shortcut: answer \(keyCode == Key.returnKey ? "yes" : "no")")
-                DispatchQueue.main.async { answer?(keyCode == Key.returnKey) }
+                MainRunLoop.perform { answer?(keyCode == Key.returnKey) }
             }
             return nil
         }
@@ -278,7 +340,8 @@ enum Hotkeys {
         if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
             log("Shortcut: \(action)")
             if action == .command(.layer) { layerUntil = Date().addingTimeInterval(4) }
-            DispatchQueue.main.async { perform(action) }
+            // A command may open the menu or a dialog: never as a job of the main queue.
+            MainRunLoop.perform { perform(action) }
         }
         return nil
     }

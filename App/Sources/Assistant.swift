@@ -7,6 +7,7 @@
 // allows it once in the window.
 
 import AppKit
+import os
 import ScreenCaptureKit
 import Security
 import SwiftUI
@@ -24,7 +25,21 @@ enum APIKey {
         return String(data: data, encoding: .utf8)
     }
 
+    /// Whether a key is saved, remembered once asked. Windows ask this each time they are
+    /// drawn (the assistant's on every letter typed into it), and the keychain is another
+    /// process that can be slow, or waiting on a question of its own: it is asked once, and
+    /// again after the key is changed here.
+    private static let remembered = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+
+    static var isSet: Bool {
+        if let known = remembered.withLock({ $0 }) { return known }
+        let found = current.map { !$0.isEmpty } ?? false
+        remembered.withLock { $0 = found }
+        return found
+    }
+
     static func save(_ key: String) {
+        defer { remembered.withLock { $0 = nil } }
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
         SecItemDelete(base as CFDictionary)
         guard !key.isEmpty else { return }
@@ -417,7 +432,7 @@ struct AssistantView: View {
 
     var body: some View {
         Form {
-            if APIKey.current == nil && !AI.usesOnDevice {
+            if !APIKey.isSet && !AI.usesOnDevice {
                 Section(String(localized: "Anthropic API key")) {
                     Text(String(localized: "The assistant and image descriptions use Claude. Paste an API key from console.anthropic.com. It is stored in your Mac's Keychain. Requests are billed to that account."))
                     SecureField(String(localized: "API key"), text: $key)

@@ -144,7 +144,7 @@ enum BugReport {
         macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)
         Mac model: \(String(cString: model))
         VoiceOver running: \(NSWorkspace.shared.isVoiceOverEnabled ? "yes" : "no")
-        Sound output: \(AudioSystem.kind(of: defaultOutputDevice()))
+        Sound output: \(AudioSystem.known.outputKind)
         Reported with VoiceOver Audio Split \(info["CFBundleShortVersionString"] as? String ?? "") \
         (\(info["CFBundleVersion"] as? String ?? ""))
         """

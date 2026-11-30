@@ -19,6 +19,8 @@ enum Diagnostics {
         \(Performance.summary())
         Audio capture running: \(Mixer.sources.isEmpty ? "no" : "yes, \(Mixer.sources.count) sources")
         Keyboard shortcuts allowed: \(Hotkeys.isTrusted ? "yes" : "no")
+        Slow calls made on the main thread: \(MainThreadRule.summary)
+        Started again by its watchdog: \(Watchdog.lastRestart)
         Menu bar icon on screen: \(Thread.isMainThread ? ((NSApp.delegate as? AppDelegate)?.statusItemIsVisible == true ? "yes" : "no, hidden by a full menu bar") : "unknown")
 
         Recent log (last hour):
@@ -66,6 +68,10 @@ enum Diagnostics {
 
 enum Performance {
     private static let launch = Date()
+
+    /// Call as the app starts. (The time above is only set when first looked at: without
+    /// this, the first report divided all the work since launch by one second.)
+    static func noteLaunch() { _ = launch }
 
     /// Total processor time this app has used, in seconds.
     static func cpuSeconds() -> Double {

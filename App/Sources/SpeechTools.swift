@@ -81,6 +81,18 @@ enum AppleScriptRunner {
     nonisolated(unsafe) private static var kept: [String: NSAppleScript] = [:]
     /// How many scripts are kept (for the tests).
     static var keptCount: Int { queue.sync { kept.count } }
+    /// A kept script that failed: when it may be tried again, and the wait it is on now.
+    /// Used on the queue only.
+    nonisolated(unsafe) private static var waits: [String: (until: Date, wait: TimeInterval)] = [:]
+    /// The first wait after a kept script fails, and the longest: each failure in a row
+    /// doubles it, and the first success ends it.
+    static let firstWait: TimeInterval = 1
+    static let longestWait: TimeInterval = 8
+
+    /// The wait after one more failure in a row.
+    static func nextWait(after last: TimeInterval?) -> TimeInterval {
+        min(longestWait, last.map { $0 * 2 } ?? firstWait)
+    }
 
     /// The script inside AppleScript's own time limit.
     static func limited(_ source: String) -> String {
@@ -104,16 +116,30 @@ enum AppleScriptRunner {
     /// `keep` is for a fixed script that is run over and over (VoiceOver is asked for its
     /// last phrase three times a second): it is made once and kept. Making it afresh each
     /// time took a hundred times as long and set off a round of the system's security
-    /// checks every time, all day.
+    /// checks every time, all day. A kept script that fails is made afresh the next time
+    /// (after the other app restarts, the old one no longer reaches it), but not at once:
+    /// while VoiceOver keeps refusing (its AppleScript setting is off, which is how every
+    /// Mac starts out) the script was being made afresh three times a second after all. It
+    /// now waits a second after a failure, then two, up to eight, until one works.
     @discardableResult
     static func run(_ source: String, target: String? = nil, logErrors: Bool = true, keep: Bool = false) -> String? {
-        queue.sync {
+        MainThreadRule.check("AppleScript")
+        return queue.sync {
             // Checked here, on the queue: scripts that queued up behind a hung one see its result.
             if let target, isResting(target) { return nil }
+            if keep, let waiting = waits[source], waiting.until > Date() { return nil }
             var error: NSDictionary?
             let script = (keep ? kept[source] : nil) ?? NSAppleScript(source: limited(source))
             if keep { kept[source] = script }
             let result = script?.executeAndReturnError(&error)
+            if keep {
+                if error == nil {
+                    waits[source] = nil
+                } else {
+                    let wait = nextWait(after: waits[source]?.wait)
+                    waits[source] = (Date().addingTimeInterval(wait), wait)
+                }
+            }
             if let error {
                 // A kept script that failed is made afresh next time.
                 kept[source] = nil

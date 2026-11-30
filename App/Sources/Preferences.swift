@@ -497,7 +497,15 @@ final class Preferences: ObservableObject {
         presets = store.data(forKey: "presets").flatMap { JSONDecoder().decodeList(Preset.self, from: $0) }.flatMap { $0.isEmpty ? nil : $0 }
             ?? Preset.defaults
         clampLoadedValues()
+        loading = false
     }
+
+    /// True until the saved settings have been read. Bringing a saved number back within
+    /// range while reading them is a change like any other, and a change to the sound asks
+    /// "Keep this sound setting?", which looks at these very settings before they exist:
+    /// that ended the app as it started, every time, for anyone whose settings file held
+    /// such a number. Nothing is asked while loading.
+    private var loading = true
 
     /// Apps and sites set to a preset that's gone go back to no preset.
     func forgetMissingPresets() {
@@ -538,6 +546,7 @@ final class Preferences: ObservableObject {
     /// reported to the Controller once.
     /// A change that could leave the user unable to hear: ask whether to keep it.
     private func guardSound(_ key: String, _ name: String, restore: @escaping () -> Void) {
+        guard !loading else { return }
         SoundSafety.shared.note(key, name, restore: restore)
     }
 

@@ -126,7 +126,10 @@ final class AudioHub: ObservableObject {
     @Published private(set) var playing = false
     @Published var volume: Float = 0.8 { didSet { applyVolume() } }
 
-    private let player = AVPlayer()
+    /// Made when something is first played, not at launch: the hub is set up with the rest
+    /// of the app (the Controller hands it the mix), and most people never open it.
+    private lazy var player = AVPlayer()
+    private var hasPlayer = false
     /// From the mixer: other-sounds balance, and silence in quiet mode.
     private var mixGain: Float = 1
 
@@ -257,6 +260,7 @@ final class AudioHub: ObservableObject {
             self?.playing = false
             Announcer.say(String(localized: "Finished: \(title)"))
         }
+        hasPlayer = true
         player.replaceCurrentItem(with: item)
         applyVolume()
         player.play()
@@ -274,14 +278,16 @@ final class AudioHub: ObservableObject {
     }
 
     func stop() {
-        player.pause()
-        player.replaceCurrentItem(with: nil)
+        if hasPlayer {
+            player.pause()
+            player.replaceCurrentItem(with: nil)
+        }
         nowPlaying = nil
         playing = false
     }
 
     func skip(seconds: Double) {
-        guard let item = player.currentItem, item.duration.isNumeric else { return }
+        guard hasPlayer, let item = player.currentItem, item.duration.isNumeric else { return }
         let target = CMTimeAdd(player.currentTime(), CMTime(seconds: seconds, preferredTimescale: 600))
         player.seek(to: target)
     }
@@ -292,7 +298,9 @@ final class AudioHub: ObservableObject {
         applyVolume()
     }
 
-    private func applyVolume() { player.volume = volume * mixGain }
+    private func applyVolume() {
+        if hasPlayer { player.volume = volume * mixGain }
+    }
 
     // MARK: Network
 

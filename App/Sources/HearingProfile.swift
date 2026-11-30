@@ -77,10 +77,22 @@ final class HearingTest: ObservableObject {
         // would otherwise get two, and skip a frequency.
         run += 1
         let run = run
-        // The output's rate, asked of the device itself. (Asking the engine's output node
-        // before anything is connected can deadlock inside the audio framework.)
-        let rate = readValue(defaultOutputDevice(), kAudioDevicePropertyNominalSampleRate, default: Float64(0))
         Self.tone.amplitude = 0
+        // The output's rate, asked of the device itself (asking the engine's output node
+        // before anything is connected can deadlock inside the audio framework), and asked
+        // on the devices queue, not here on the main thread.
+        AudioSystem.queue.async {
+            let rate = readValue(defaultOutputDevice(), kAudioDevicePropertyNominalSampleRate, default: Float64(0))
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { [weak self] in
+                    guard let self, self.running, self.run == run else { return }
+                    self.play(rate: rate, run: run)
+                }
+            }
+        }
+    }
+
+    private func play(rate: Float64, run: Int) {
         // The sound starts off the main thread; the test begins once it's known to be playing.
         player.start(sampleRate: rate, channels: 2, render: Self.render(rate: rate), outputChanged: { [weak self] in
             // Headphones connected or changed mid-test stop the tones. Carrying on in silence,

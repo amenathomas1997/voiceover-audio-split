@@ -15,10 +15,12 @@ import os
 /// One accessibility observer on the app in front, for the notifications the features
 /// that are switched on need. Moves to the new app when another comes forward.
 enum FrontAppEvents {
-    private static var observer: AXObserver?
-    private static var watched: (pid: pid_t, names: [String])?
-    /// The questions that follow a notification are asked here, not on the main thread:
-    /// a busy app can take its time to answer.
+    // The three below are used on the queue only.
+    nonisolated(unsafe) private static var observer: AXObserver?
+    nonisolated(unsafe) private static var watched: (pid: pid_t, names: [String])?
+    nonisolated(unsafe) private static var wanted: (pid: pid_t, names: [String])?
+    /// Asking an app to send notifications, and the questions that follow each one, happen
+    /// here, not on the main thread: a busy app can take its time to answer.
     private static let queue = DispatchQueue(label: "VoiceOverAudioSplit.front-app-events", qos: .userInitiated)
     /// Notifications waiting to be looked at. A scrolling list sends dozens a second;
     /// past a few, the rest are dropped rather than queued.
@@ -32,7 +34,10 @@ enum FrontAppEvents {
     #endif
 
     /// Starts, stops or moves the observer to match the settings and the app in front.
-    /// Call on the main thread, after either changes.
+    /// Call on the main thread, after either changes. Returns at once: the app is asked on
+    /// the queue. (It was asked here, on the main thread, each time another app came to the
+    /// front, and an app still starting up or showing a beach ball held the main thread
+    /// for as long as it took to answer.)
     static func update() {
         let preferences = Preferences.shared
         var names: [String] = []
@@ -42,23 +47,40 @@ enum FrontAppEvents {
         #if DEBUG
         if let checkPID, !names.isEmpty { pid = checkPID }
         #endif
-        if let pid, let watched, watched.pid == pid, watched.names == names { return }
+        let want = pid.map { (pid: $0, names: names) }
+        queue.async { follow(want, mayRetry: true) }
+    }
+
+    /// On the queue.
+    private static func follow(_ want: (pid: pid_t, names: [String])?, mayRetry: Bool) {
+        wanted = want
+        if let want, let watched, watched.pid == want.pid, watched.names == want.names { return }
         stop()
-        guard let pid else { return }
+        guard let want else { return }
         var created: AXObserver?
         let callback: AXObserverCallback = { _, element, notification, _ in
             FrontAppEvents.received(element, notification as String)
         }
-        guard AXObserverCreate(pid, callback, &created) == .success, let created else { return }
-        let app = AX.application(pid)
+        guard AXObserverCreate(want.pid, callback, &created) == .success, let created else { return }
+        let app = AX.application(want.pid)
         var added = false
-        for name in names where AXObserverAddNotification(created, app, name as CFString, nil) == .success { added = true }
-        guard added else { return }
+        for name in want.names where AXObserverAddNotification(created, app, name as CFString, nil) == .success { added = true }
+        guard added else {
+            // An app still starting up may not take the request yet. Left at that, the tones
+            // stayed silent in it until another app had been in front: one more try, a moment on.
+            guard mayRetry else { return }
+            queue.asyncAfter(deadline: .now() + 1.5) {
+                guard let wanted, wanted.pid == want.pid, wanted.names == want.names, watched == nil else { return }
+                follow(wanted, mayRetry: false)
+            }
+            return
+        }
+        // Notifications arrive on the main thread and are handed straight to the queue.
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
         observer = created
-        watched = (pid, names)
+        watched = want
         IndentTones.reset()
-        ProgressTones.reset()
+        DispatchQueue.main.async { ProgressTones.reset() }
     }
 
     private static func stop() {
@@ -188,6 +210,7 @@ enum IndentTones {
     nonisolated(unsafe) private static var lastLine = -1
     nonisolated(unsafe) private static var lastWidth: Int?
 
+    /// On the events queue, like everything that touches these.
     static func reset() {
         lastElement = nil
         lastLine = -1

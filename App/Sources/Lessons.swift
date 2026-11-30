@@ -301,7 +301,7 @@ enum Mission: Hashable {
         case .safariAt(let parts):
             guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.Safari",
                   let script = SitePresets.browsers["com.apple.Safari"],
-                  let address = AppleScriptRunner.run(script, target: "com.apple.Safari", logErrors: false)?.lowercased() else { return false }
+                  let address = AppleScriptRunner.run(script, target: "com.apple.Safari", logErrors: false, keep: true)?.lowercased() else { return false }
             return parts.allSatisfy { address.contains($0.lowercased()) }
         case .settingsPage(let title):
             return Self.frontWindowTitle(of: "com.apple.systempreferences") == title
@@ -327,7 +327,7 @@ enum Mission: Hashable {
     /// can't be asked. Safari isn't opened just to count.
     static func safariTabCount() -> Int? {
         guard !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").isEmpty else { return nil }
-        return AppleScriptRunner.run(safariTabCountScript, target: "com.apple.Safari", logErrors: false).flatMap { Int($0) }
+        return AppleScriptRunner.run(safariTabCountScript, target: "com.apple.Safari", logErrors: false, keep: true).flatMap { Int($0) }
     }
 
     /// "Practice", "Practice.rtf" or "Practice — Edited" all mean saved as Practice.
@@ -1032,6 +1032,7 @@ final class LessonRunner: ObservableObject {
         Hotkeys.keyObserver = { [weak self] keyCode, flags, event in
             self?.handle(keyCode, flags, letter: KeyCombo.letter(typedBy: event)) ?? false
         }
+        Hotkeys.keyObserverOnlyInThisApp = true
         say(introduction(for: lesson))
         let thisSession = session
         // Long introductions need longer before the first step.
@@ -1071,6 +1072,7 @@ final class LessonRunner: ObservableObject {
         session += 1
         phase = .choosingMode
         Hotkeys.keyObserver = { [weak self] keyCode, flags, _ in self?.handleWelcome(keyCode, flags) ?? false }
+        Hotkeys.keyObserverOnlyInThisApp = true
         let current = LessonMode.current == .onYourOwn ? String(localized: "on your own") : String(localized: "with a trainer")
         let words = String(localized: "Welcome to VoiceOver Lessons. Are you learning on your own, or with a trainer? Press 1 to learn on your own: I'll explain more, tell you exactly what went wrong, and give hints. Press 2 if a trainer is with you: shorter prompts, and a report for the trainer. Or press Return to keep learning \(current).")
         let thisSession = session
@@ -1192,6 +1194,9 @@ final class LessonRunner: ObservableObject {
     /// For tasks that count something (Safari's tabs): the count when the task began.
     private(set) var missionStart: Int?
 
+    /// How long a task done for real in another app is looked for.
+    static let missionWatch: TimeInterval = 900
+
     private func watch(_ mission: Mission) {
         stopMission()
         let thisSession = session
@@ -1207,9 +1212,17 @@ final class LessonRunner: ObservableObject {
         }
         guard mission != .yourWord else { return }
         checkingMission = false
+        let began = Date()
         // Done already (for example Finder is in front): notice it after the instructions.
-        missionTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        missionTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
             guard let self, self.session == thisSession, self.index == step else { return }
+            // Looked for every second, but not for ever: a learner who walked away left the
+            // other app being asked once a second for as long as the window stayed open.
+            // After a quarter of an hour the looking stops; S still skips the step.
+            if Date().timeIntervalSince(began) > Self.missionWatch {
+                timer.invalidate()
+                return
+            }
             if mission.needsAccessibility {
                 // One check at a time, so slow AppleScript doesn't pile up behind the announcements.
                 guard !self.checkingMission else { return }

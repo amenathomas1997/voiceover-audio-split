@@ -7,6 +7,7 @@
 
 import AppKit
 import AVFoundation
+import os
 
 enum Announcer {
     private static let synthesizer = AVSpeechSynthesizer()
@@ -14,20 +15,33 @@ enum Announcer {
     /// While VoiceOver is silenced its voice can't be heard, so use the system voice.
     nonisolated(unsafe) static var useSystemVoice = false
 
+    /// Announcements are asked for from the main thread and from the queues that look at
+    /// devices, other apps and the camera, so the two notes below sit behind a lock.
+    private static let notes = OSAllocatedUnfairLock(initialState: (lastText: "", speakingUntil: Date.distantPast))
+
     /// The last thing announced, for "Audio Split, repeat that".
-    nonisolated(unsafe) private(set) static var lastText = ""
+    static var lastText: String { notes.withLock { $0.lastText } }
     /// About when the current announcement will have been spoken, so the voice commands
     /// can ignore the microphone hearing the app's own speech.
-    nonisolated(unsafe) private(set) static var speakingUntil = Date.distantPast
+    static var speakingUntil: Date { notes.withLock { $0.speakingUntil } }
+
+    static let longestSpeaking: TimeInterval = 30
+
+    /// Roughly how long `text` takes to say, up to `longestSpeaking`.
+    static func speakingSeconds(_ text: String) -> TimeInterval {
+        min(longestSpeaking, 1.0 + Double(text.split(separator: " ").count) * 0.4)
+    }
 
     /// Notes that something is being said aloud, roughly how long it takes.
     static func markSpeaking(_ text: String) {
-        let seconds = 1.0 + Double(text.split(separator: " ").count) * 0.4
-        speakingUntil = max(speakingUntil, Date().addingTimeInterval(seconds))
+        // (Capped: a whole scanned page counted as minutes or hours of speaking, long after
+        // it had been interrupted, and all that time the voice commands heard nothing.)
+        let seconds = speakingSeconds(text)
+        notes.withLock { $0.speakingUntil = max($0.speakingUntil, Date().addingTimeInterval(seconds)) }
     }
 
     static func say(_ text: String) {
-        lastText = text
+        notes.withLock { $0.lastText = text }
         markSpeaking(text)
         queue.async {
             if !useSystemVoice && NSWorkspace.shared.isVoiceOverEnabled && sendToVoiceOver(text) { return }
@@ -41,7 +55,7 @@ enum Announcer {
     /// Speaks with the Mac's own voice, whatever VoiceOver is doing: for telling the user that
     /// the connection to VoiceOver itself isn't working.
     static func sayWithSystemVoice(_ text: String) {
-        lastText = text
+        notes.withLock { $0.lastText = text }
         markSpeaking(text)
         DispatchQueue.main.async {
             synthesizer.stopSpeaking(at: .immediate)

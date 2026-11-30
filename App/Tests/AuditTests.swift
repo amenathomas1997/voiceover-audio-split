@@ -1,0 +1,327 @@
+// Tests for what the reliability audit added: the rule that the main thread never waits on
+// the sound system or another app, work that gets through while a menu or dialog is open,
+// keys that only go by way of the app when it is in front, and the retries that slow down
+// instead of going on for ever.
+
+import AppKit
+import CoreAudio
+import XCTest
+@testable import VoiceOverAudioSplit
+
+final class MainRunLoopTests: XCTestCase {
+    /// What a menu opened with its shortcut, or an alert, does: a loop of its own, started
+    /// from a job of the main queue. Work given to the main run loop must get through while
+    /// it runs; work given to the main queue does not, which is why the watchdog and the
+    /// commands no longer use the main queue.
+    func testWorkGetsThroughWhileALoopStartedFromTheMainQueueRuns() {
+        let done = expectation(description: "the loop ended")
+        var throughRunLoop = false, throughQueue = false
+        DispatchQueue.main.async {
+            MainRunLoop.perform { throughRunLoop = true }
+            DispatchQueue.main.async { throughQueue = true }
+            let modal = CFRunLoopMode(RunLoop.Mode.modalPanel.rawValue as CFString)
+            let began = Date()
+            while Date().timeIntervalSince(began) < 0.3 { CFRunLoopRunInMode(modal, 0.05, false) }
+            XCTAssertTrue(throughRunLoop, "a job of the main run loop runs inside the loop")
+            XCTAssertFalse(throughQueue, "a job of the main queue waits until the loop is over")
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 5)
+    }
+
+    func testWorkFromAnotherThreadArrivesOnTheMainThread() {
+        let arrived = expectation(description: "arrived")
+        DispatchQueue.global().async {
+            MainRunLoop.perform {
+                XCTAssertTrue(Thread.isMainThread)
+                arrived.fulfill()
+            }
+        }
+        wait(for: [arrived], timeout: 5)
+    }
+
+    func testWorkAskedForLaterArrivesLater() {
+        let arrived = expectation(description: "arrived")
+        let asked = Date()
+        MainRunLoop.perform(after: 0.2) {
+            XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(asked), 0.19)
+            arrived.fulfill()
+        }
+        wait(for: [arrived], timeout: 5)
+    }
+}
+
+final class MainThreadRuleTests: XCTestCase {
+    func testASlowCallOnTheMainThreadIsNoted() {
+        MainThreadRule.forget()
+        MainThreadRule.check("a test call")
+        MainThreadRule.check("a test call")
+        XCTAssertEqual(MainThreadRule.broken["a test call"], 2)
+        XCTAssertEqual(MainThreadRule.summary, "a test call (2)")
+        MainThreadRule.forget()
+        XCTAssertEqual(MainThreadRule.summary, "none")
+    }
+
+    func testTheSameCallOffTheMainThreadIsNot() {
+        MainThreadRule.forget()
+        let done = expectation(description: "done")
+        DispatchQueue.global().async {
+            MainThreadRule.check("a test call")
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 5)
+        XCTAssertNil(MainThreadRule.broken["a test call"])
+    }
+
+    /// The readers of the sound system check in, so one that slips onto the main thread is found.
+    func testReadingTheSoundSystemOnTheMainThreadIsNoted() {
+        MainThreadRule.forget()
+        _ = defaultOutputDevice()
+        XCTAssertNotNil(MainThreadRule.broken["reading the sound system"])
+        MainThreadRule.forget()
+    }
+
+    /// What the menu, the Settings window and the spoken descriptions use instead.
+    func testThePictureOfTheDevicesIsReadWithoutAskingTheSoundSystem() {
+        MainThreadRule.forget()
+        _ = AudioSystem.known.outputs
+        _ = AudioSystem.known.outputKind
+        _ = AudioSystem.inputDeviceName
+        _ = Controller.shared.describeSplit()
+        _ = BugReport.details
+        XCTAssertNil(MainThreadRule.broken["reading the sound system"], MainThreadRule.summary)
+    }
+
+    func testThePictureOfTheDevicesIsBroughtUpToDateOffTheMainThread() {
+        MainThreadRule.forget()
+        let done = expectation(description: "refreshed")
+        AudioSystem.refresh { known in
+            XCTAssertTrue(Thread.isMainThread, "the answer comes back on the main thread")
+            XCTAssertEqual(known.outputs, AudioSystem.known.outputs)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 20)
+        XCTAssertNil(MainThreadRule.broken["reading the sound system"], MainThreadRule.summary)
+    }
+}
+
+final class WorkingMainThreadTests: XCTestCase {
+    func testAMainThreadThatIsWaitingIsStuckAfterThePatience() {
+        var tracker = Watchdog.AnswerTracker()
+        for _ in 0..<8 { XCTAssertFalse(tracker.look(answered: false, working: false, interval: 5, patience: 45)) }
+        XCTAssertTrue(tracker.look(answered: false, working: false, interval: 5, patience: 45))
+    }
+
+    /// Reading in a very long document on the main thread: slow, not stuck.
+    func testAMainThreadHardAtWorkIsGivenLonger() {
+        var tracker = Watchdog.AnswerTracker()
+        // Four minutes fifty-five of work without an answer: not yet.
+        for look in 1..<60 {
+            XCTAssertFalse(tracker.look(answered: false, working: true, interval: 5, patience: 45, workingPatience: 300), "look \(look)")
+        }
+        XCTAssertTrue(tracker.look(answered: false, working: true, interval: 5, patience: 45, workingPatience: 300),
+                      "five minutes of work without a break is stuck too")
+    }
+
+    func testWorkThatEndsInAWaitIsStuckOnceTheWaitIsLongEnough() {
+        var tracker = Watchdog.AnswerTracker()
+        for _ in 0..<12 { XCTAssertFalse(tracker.look(answered: false, working: true, interval: 5, patience: 45)) }
+        for _ in 0..<8 { XCTAssertFalse(tracker.look(answered: false, working: false, interval: 5, patience: 45)) }
+        XCTAssertTrue(tracker.look(answered: false, working: false, interval: 5, patience: 45))
+    }
+
+    func testAnAnswerClearsBothCounts() {
+        var tracker = Watchdog.AnswerTracker()
+        for _ in 0..<8 { _ = tracker.look(answered: false, working: false, interval: 5, patience: 45) }
+        XCTAssertFalse(tracker.look(answered: true, interval: 5, patience: 45))
+        XCTAssertEqual(tracker.unanswered, 0)
+        XCTAssertEqual(tracker.waiting, 0)
+    }
+
+    func testWorkingMeansMostOfTheTimeSpentComputing() {
+        XCTAssertTrue(Watchdog.isWorking(used: 4.9, over: 5))
+        XCTAssertTrue(Watchdog.isWorking(used: 2.5, over: 5))
+        XCTAssertFalse(Watchdog.isWorking(used: 0.01, over: 5), "waiting on a lock uses no processor time")
+        XCTAssertFalse(Watchdog.isWorking(used: 1, over: 0))
+    }
+
+    func testAThreadsProcessorTimeCanBeRead() {
+        let before = Watchdog.processorTime(of: mach_thread_self())
+        XCTAssertNotNil(before)
+        var sum = 0.0
+        for i in 1...2_000_000 { sum += sin(Double(i)) }
+        XCTAssertTrue(sum.isFinite)
+        XCTAssertGreaterThan(Watchdog.processorTime(of: mach_thread_self()) ?? 0, before ?? 0)
+    }
+}
+
+final class KeyObserverScopeTests: XCTestCase {
+    func testAKeyIsOnlyShownToAnObserverThatCanUseIt() {
+        XCTAssertFalse(Hotkeys.asksObserver(set: false, needsThisApp: false, appInFront: true), "no observer")
+        XCTAssertTrue(Hotkeys.asksObserver(set: true, needsThisApp: false, appInFront: false), "one that works everywhere")
+        XCTAssertTrue(Hotkeys.asksObserver(set: true, needsThisApp: true, appInFront: true), "a lesson, with the app in front")
+        XCTAssertFalse(Hotkeys.asksObserver(set: true, needsThisApp: true, appInFront: false),
+                       "a lesson left open behind another app: keys typed there never wait on this app")
+    }
+
+    func testTheNextObserverStartsWithoutTheLastOnesLimit() {
+        let before = Hotkeys.keyObserver
+        defer { Hotkeys.keyObserver = before }
+        Hotkeys.keyObserver = { _, _, _ in false }
+        Hotkeys.keyObserverOnlyInThisApp = true
+        XCTAssertTrue(Hotkeys.keyObserverOnlyInThisApp)
+        Hotkeys.keyObserver = { _, _, _ in false }
+        XCTAssertFalse(Hotkeys.keyObserverOnlyInThisApp)
+        Hotkeys.keyObserver = nil
+    }
+
+    func testAKeyDoesNotWaitForEverOnAnObserver() {
+        XCTAssertLessThanOrEqual(Hotkeys.observerPatience + Hotkeys.observerLimit, 1,
+                                 "longer than a second and macOS switches the listener off")
+    }
+}
+
+final class FlowTests: XCTestCase {
+    func testSoundThatKeepsPassingSaysNothing() {
+        var flow = Splitter.FlowTracker()
+        for look in 0..<200 {
+            XCTAssertNil(flow.look(passes: UInt64(look) * 3000, now: TimeInterval(look) * 30))
+        }
+    }
+
+    func testNothingBuiltIsNotAStall() {
+        var flow = Splitter.FlowTracker()
+        for look in 0..<20 { XCTAssertNil(flow.look(passes: nil, now: TimeInterval(look) * 30)) }
+    }
+
+    func testOneLookWithoutMovementIsChanceAndTwoAreAStall() {
+        var flow = Splitter.FlowTracker()
+        XCTAssertNil(flow.look(passes: 500, now: 0))
+        XCTAssertNil(flow.look(passes: 500, now: 30), "one look: just rebuilt, or just woken")
+        XCTAssertEqual(flow.look(passes: 500, now: 60), .stopped, "two in a row")
+    }
+
+    func testAStallIsSaidOnceHoweverLongItLasts() {
+        var flow = Splitter.FlowTracker()
+        var said = 0
+        for look in 0...40 where flow.look(passes: 500, now: TimeInterval(look) * 30) != nil { said += 1 }
+        XCTAssertEqual(said, 1)
+    }
+
+    func testSoundComingBackIsSaidWithHowLongItWasGone() {
+        var flow = Splitter.FlowTracker()
+        _ = flow.look(passes: 500, now: 0)
+        _ = flow.look(passes: 500, now: 30)
+        XCTAssertEqual(flow.look(passes: 500, now: 60), .stopped)
+        XCTAssertNil(flow.look(passes: 500, now: 90))
+        XCTAssertEqual(flow.look(passes: 900, now: 240), .resumed(180))
+        XCTAssertNil(flow.look(passes: 1800, now: 270), "said once")
+    }
+
+    func testMovementStartsTheCountAgain() {
+        var flow = Splitter.FlowTracker()
+        _ = flow.look(passes: 500, now: 0)
+        XCTAssertNil(flow.look(passes: 500, now: 30))
+        XCTAssertNil(flow.look(passes: 501, now: 60))
+        XCTAssertNil(flow.look(passes: 501, now: 90))
+        XCTAssertEqual(flow.look(passes: 501, now: 120), .stopped)
+    }
+
+    func testTakingTheAudioApartEndsAStallQuietly() {
+        var flow = Splitter.FlowTracker()
+        _ = flow.look(passes: 500, now: 0)
+        _ = flow.look(passes: 500, now: 30)
+        XCTAssertEqual(flow.look(passes: 500, now: 60), .stopped)
+        XCTAssertNil(flow.look(passes: nil, now: 90))
+        XCTAssertNil(flow.look(passes: 900, now: 120), "built afresh: not a stall on its first look, and nothing resumed")
+        XCTAssertNil(flow.look(passes: 1800, now: 150))
+    }
+}
+
+final class SlowingDownTests: XCTestCase {
+    func testRecognitionThatEndsOnItsOwnIsFollowedAtTheUsualPace() {
+        var pacing = RecognitionPacing()
+        for _ in 0..<50 {
+            XCTAssertEqual(pacing.delay(lasted: 12, failed: false, base: 1), 1)
+            XCTAssertEqual(pacing.delay(lasted: 4, failed: true, base: 1), 1, "an error after listening a while is an ordinary end")
+        }
+        XCTAssertEqual(pacing.quickEnds, 0)
+    }
+
+    func testRecognitionThatFailsAtOnceIsTriedLessAndLessOften() {
+        var pacing = RecognitionPacing()
+        let waits = (0..<8).map { _ in pacing.delay(lasted: 0.01, failed: true, base: 1) }
+        XCTAssertEqual(waits, [2, 4, 8, 16, 30, 30, 30, 30])
+        // In an hour of failing at once: about two tries a minute, not sixty.
+        var tries = 0, clock: TimeInterval = 0
+        var all = RecognitionPacing()
+        while clock < 3600 { clock += all.delay(lasted: 0.01, failed: true, base: 1); tries += 1 }
+        XCTAssertLessThan(tries, 130)
+    }
+
+    func testOneGoodRunPutsThePaceBack() {
+        var pacing = RecognitionPacing()
+        for _ in 0..<6 { _ = pacing.delay(lasted: 0.01, failed: true, base: 0.5) }
+        XCTAssertEqual(pacing.delay(lasted: 30, failed: false, base: 0.5), 0.5)
+        XCTAssertEqual(pacing.delay(lasted: 0.01, failed: true, base: 0.5), 1)
+    }
+
+    func testStartingAfreshIsAllowedAFewTimesThenNotForAWhile() {
+        var limit = RestartLimit()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertTrue(limit.allow(now: start))
+        XCTAssertTrue(limit.allow(now: start.addingTimeInterval(1)))
+        XCTAssertTrue(limit.allow(now: start.addingTimeInterval(2)))
+        XCTAssertFalse(limit.allow(now: start.addingTimeInterval(3)), "a fourth within half a minute")
+        XCTAssertFalse(limit.allow(now: start.addingTimeInterval(29)))
+        XCTAssertTrue(limit.allow(now: start.addingTimeInterval(31)), "the first has aged out")
+        // Six times a second for a minute, as it was: three starts get through, then two more.
+        var storm = RestartLimit()
+        let allowed = (0..<360).filter { storm.allow(now: start.addingTimeInterval(Double($0) / 6)) }.count
+        XCTAssertEqual(allowed, 6)
+    }
+
+    func testAKeptScriptThatKeepsFailingWaitsLongerEachTime() {
+        var wait: TimeInterval?
+        var waits: [TimeInterval] = []
+        for _ in 0..<6 {
+            wait = AppleScriptRunner.nextWait(after: wait)
+            waits.append(wait!)
+        }
+        XCTAssertEqual(waits, [1, 2, 4, 8, 8, 8])
+    }
+
+    /// The second try comes back at once, without the script being made or run again.
+    func testAKeptScriptThatJustFailedIsNotRunAgainAtOnce() {
+        let source = "error \"not now\" number 7 -- \(UUID().uuidString)"
+        XCTAssertNil(AppleScriptRunner.run(source, logErrors: false, keep: true))
+        let began = Date()
+        for _ in 0..<200 { XCTAssertNil(AppleScriptRunner.run(source, logErrors: false, keep: true)) }
+        XCTAssertLessThan(Date().timeIntervalSince(began), 0.2, "two hundred tries that ran nothing")
+    }
+
+    func testAKeptScriptThatWorksIsNeverMadeToWait() {
+        let source = "return \"fine \(UUID().uuidString)\""
+        for _ in 0..<5 { XCTAssertNotNil(AppleScriptRunner.run(source, keep: true)) }
+    }
+
+    func testALongAnnouncementDoesNotCountAsSpeakingForHours() {
+        XCTAssertEqual(Announcer.speakingSeconds("Speech left"), 1.8, accuracy: 0.001)
+        let page = Array(repeating: "word", count: 20000).joined(separator: " ")
+        XCTAssertEqual(Announcer.speakingSeconds(page), Announcer.longestSpeaking)
+    }
+}
+
+final class AudioHubTests: XCTestCase {
+    /// The Audio Hub is set up with the rest of the app at every launch; its player isn't
+    /// made until something is played, and the controls are harmless before that.
+    func testTheHubsControlsAreHarmlessBeforeAnythingIsPlayed() {
+        let hub = AudioHub.shared
+        guard hub.nowPlaying == nil else { return }
+        hub.applyMix(othersGain: 0.5, quiet: false)
+        hub.skip(seconds: 30)
+        hub.stop()
+        XCTAssertFalse(hub.playing)
+        hub.applyMix(othersGain: 1, quiet: false)
+    }
+}

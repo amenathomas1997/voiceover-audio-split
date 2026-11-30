@@ -51,6 +51,10 @@ jobs:
       - name: Check translations
         run: python3 App/Tools/check_strings.py
 
+      # The patterns that once left the app stuck, slow or restarting itself must not come back.
+      - name: Check thread rules
+        run: python3 App/Tools/check_thread_rules.py
+
       # Keys, tokens and private keys must never be committed.
       - name: Check for secrets
         run: |

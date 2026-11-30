@@ -203,7 +203,8 @@ final class Updater {
             guard let release else { return }
             // A version the user chose to skip isn't offered again automatically.
             if !userInitiated && Preferences.shared.skippedUpdate == release.version + (release.build ?? "") { return }
-            offer(release, userInitiated: userInitiated)
+            // The offer is a dialog that stays up until it's answered: see MainRunLoop.
+            MainRunLoop.perform { MainActor.assumeIsolated { self.offer(release, userInitiated: userInitiated) } }
         }
     }
 

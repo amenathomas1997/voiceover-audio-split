@@ -680,6 +680,8 @@ final class Reminders: ObservableObject {
 
     /// Says every one that is due, and schedules the next.
     /// Holds what's due until the Mac has settled after starting or waking, then says it.
+    private var settleCheck: DispatchWorkItem?
+
     private func checkAfterSettling() {
         guard settle > 0 else { return checkDue() }
         quietUntil = Date().addingTimeInterval(settle)
@@ -687,8 +689,23 @@ final class Reminders: ObservableObject {
     }
 
     func checkDue() {
-        // Still settling: the check at the end of it covers these.
-        guard Date() >= quietUntil else { return }
+        // Still settling: the check at the end of it covers these. That check is timed by a
+        // clock that can't be set, and this one by the clock on the wall: if the wall clock
+        // is put back in between (a time correction just after waking or logging in), the
+        // check at the end arrived "too early" and nothing came after it, so reminders had
+        // no timer at all until something else changed. So: look again when the quiet time
+        // is really over, and if it is further off than it can be, the clock moved; forget it.
+        let quiet = quietUntil.timeIntervalSinceNow
+        if quiet > 0 {
+            guard quiet > settle + 1 else {
+                settleCheck?.cancel()
+                let again = DispatchWorkItem { [weak self] in self?.checkDue() }
+                settleCheck = again
+                DispatchQueue.main.asyncAfter(deadline: .now() + quiet + 0.1, execute: again)
+                return
+            }
+            quietUntil = .distantPast
+        }
         let current = now()
         let due = pending.filter { $0.due <= current }
         if !due.isEmpty {

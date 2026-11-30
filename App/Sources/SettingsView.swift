@@ -6,13 +6,15 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var preferences = Preferences.shared
-    @State private var devices: [OutputDevice] = outputDevices()
+    /// From the picture of the devices kept for the main thread (a window never asks the
+    /// sound system itself), brought up to date when the window appears.
+    @State private var devices: [OutputDevice] = AudioSystem.known.outputs
     @State private var appToAdd = ""
     @State private var ruleAppToAdd = ""
     @State private var newPresetName = ""
     @State private var presetAppToAdd = ""
     @State private var apiKey = ""
-    @State private var hasAPIKey = APIKey.current != nil
+    @State private var hasAPIKey = APIKey.isSet
     @State private var newSite = ""
 
     var body: some View {
@@ -32,7 +34,7 @@ struct SettingsView: View {
                 }
                 Text(String(localized: "Choose another device, such as AirPods, to hear VoiceOver privately while other sounds play on the current output."))
                     .font(.caption).foregroundStyle(.secondary)
-                Button(String(localized: "Refresh device list")) { devices = outputDevices() }
+                Button(String(localized: "Refresh device list")) { AudioSystem.refresh { devices = $0.outputs } }
                 Toggle(String(localized: "Ask before keeping sound changes"), isOn: $preferences.confirmSoundChanges)
                 Text(String(localized: "After a change that could stop you hearing your Mac, such as the output device, one-ear mode, the volume limit or the hearing profile, the app asks whether to keep it. If you don't answer within a minute, it goes back by itself."))
                     .font(.caption).foregroundStyle(.secondary)
@@ -364,7 +366,7 @@ struct SettingsView: View {
                     Button(String(localized: "Save key")) {
                         APIKey.save(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
                         apiKey = ""
-                        hasAPIKey = APIKey.current != nil
+                        hasAPIKey = APIKey.isSet
                         Announcer.say(String(localized: "Key saved"))
                     }
                     .disabled(apiKey.isEmpty)
@@ -412,6 +414,7 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 560, height: 720)
+        .onAppear { AudioSystem.refresh { devices = $0.outputs } }
     }
 
     /// "1.0 (202610221631)": the version and build, as shown in App Store Connect.

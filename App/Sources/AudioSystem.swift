@@ -32,6 +32,49 @@ enum AudioSystem {
         return "\(how), \(outputChannelCount(device)) channels, \(rate) Hz"
     }
 
+    // MARK: - What the main thread may know
+
+    /// The Mac's sound devices as last seen from the devices queue. The main thread reads
+    /// this picture and never asks the sound system itself (see `queue`): the menu, the
+    /// Settings window and the spoken descriptions all use it.
+    struct Known {
+        var outputs: [OutputDevice] = []
+        /// How the output in use is connected, its channels and its rate (never its name).
+        var outputKind = "unknown"
+        var inputName = "Microphone"
+    }
+
+    private static let knownDevices = OSAllocatedUnfairLock<Known>(uncheckedState: Known())
+    static var known: Known { knownDevices.withLockUnchecked { $0 } }
+
+    /// Looks at the devices again, on the devices queue. `done`, when given, hears the new
+    /// picture on the main thread.
+    static func refresh(then done: ((Known) -> Void)? = nil) {
+        queue.async {
+            let fresh = look()
+            if let done { DispatchQueue.main.async { done(fresh) } }
+        }
+    }
+
+    /// Takes the picture. On the devices queue.
+    @discardableResult
+    private static func look() -> Known {
+        let fresh = Known(outputs: outputDevices(), outputKind: kind(of: defaultOutputDevice()),
+                          inputName: readString(defaultInputDevice(), kAudioObjectPropertyName) ?? "Microphone")
+        knownDevices.withLockUnchecked { $0 = fresh }
+        return fresh
+    }
+
+    /// Devices change in bursts (a headset connecting fires several changes in a second):
+    /// one look once they settle. On the devices queue.
+    nonisolated(unsafe) private static var pendingLook: DispatchWorkItem?
+    private static func lookSoon() {
+        pendingLook?.cancel()
+        let work = DispatchWorkItem { look() }
+        pendingLook = work
+        queue.asyncAfter(deadline: .now() + 0.3, execute: work)
+    }
+
     // MARK: - Output device
 
     /// The device the user picked with the shortcut, held for a short time.
@@ -39,14 +82,14 @@ enum AudioSystem {
     /// a switch (for example while a call app is using audio); within this window
     /// the choice is put back, a few times at most.
     private static let heldChoice = OSAllocatedUnfairLock<(device: AudioDeviceID, from: AudioDeviceID, until: Date, restores: Int)?>(uncheckedState: nil)
-    /// Set by the shortcut on the main thread and looked at on the devices queue.
+    /// Set and looked at on the devices queue; let go of from the main thread too.
     private static var held: (device: AudioDeviceID, from: AudioDeviceID, until: Date, restores: Int)? {
         get { heldChoice.withLockUnchecked { $0 } }
         set { heldChoice.withLockUnchecked { $0 = newValue } }
     }
-    private static var watchingOutput = false
+    nonisolated(unsafe) private static var watchingOutput = false
 
-    /// Switches to the next output device and returns its name.
+    /// Switches to the next output device and returns its name. On the devices queue.
     static func nextOutputDevice() -> String? {
         let devices = outputDevices()
         guard !devices.isEmpty else { return nil }
@@ -69,9 +112,10 @@ enum AudioSystem {
         held = nil
     }
 
-    /// Sets both the main output and the alert-sound output.
+    /// Sets both the main output and the alert-sound output. On the devices queue.
     @discardableResult
     static func setDefaultOutput(_ device: AudioDeviceID) -> Bool {
+        MainThreadRule.check("changing the sound output")
         var id = device
         var addr = address(kAudioHardwarePropertyDefaultOutputDevice)
         let status = AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil,
@@ -134,16 +178,15 @@ enum AudioSystem {
         set { UserDefaults.standard.set(newValue, forKey: "savedMicVolumes") }
     }
 
-    private static var watchingInputs = false
+    nonisolated(unsafe) private static var watchingInputs = false
 
     private static func defaultInputDevice() -> AudioDeviceID {
         readValue(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultInputDevice,
                   default: AudioDeviceID(kAudioObjectUnknown))
     }
 
-    static var inputDeviceName: String {
-        readString(defaultInputDevice(), kAudioObjectPropertyName) ?? "Microphone"
-    }
+    /// The microphone in use, as last seen (see `known`): safe to ask on any thread.
+    static var inputDeviceName: String { known.inputName }
 
     /// Real microphones, leaving out virtual and aggregate devices.
     private static func inputDevices() -> [AudioDeviceID] {
@@ -159,29 +202,38 @@ enum AudioSystem {
         readString(device, kAudioDevicePropertyDeviceUID) ?? "\(device)"
     }
 
-    /// Call at launch: keeps microphones muted across restarts and device changes.
+    /// Call at launch: keeps microphones muted across restarts and device changes, and
+    /// keeps the picture of the devices up to date. Returns at once: all of it, the
+    /// listeners included, is set up on the devices queue. This is the app's first word with
+    /// the sound system, and at login, with a headset still connecting, that first word
+    /// can be slow to get an answer; the menu bar icon and the shortcuts don't wait for it.
     static func start() {
-        guard !watchingInputs else { return }
-        watchingInputs = true
         queue.async {
+            guard !watchingInputs else { return }
+            watchingInputs = true
+            look()
             if isMicMuted { _ = inputDevices().map { setMuted($0, true) } }
-        }
-        // A microphone that appears or becomes active while muted gets muted too.
-        for selector in [kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDevices] {
-            var addr = address(selector)
-            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, queue) { _, _ in
-                if isMicMuted { _ = inputDevices().map { setMuted($0, true) } }
-                // A microphone turned down while muted, and unplugged before unmuting, comes back at its volume.
-                else {
-                    let saved = savedVolumes
-                    // Nothing was turned down, so there is nothing to look for: most changes end here.
-                    guard !saved.isEmpty else { return }
-                    for device in inputDevices() where saved[deviceUID(device)] != nil { _ = setMuted(device, false) }
+            // A microphone that appears or becomes active while muted gets muted too.
+            for selector in [kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDevices] {
+                var addr = address(selector)
+                AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, queue) { _, _ in
+                    lookSoon()
+                    if isMicMuted { _ = inputDevices().map { setMuted($0, true) } }
+                    // A microphone turned down while muted, and unplugged before unmuting, comes back at its volume.
+                    else {
+                        let saved = savedVolumes
+                        // Nothing was turned down, so there is nothing to look for: most changes end here.
+                        guard !saved.isEmpty else { return }
+                        for device in inputDevices() where saved[deviceUID(device)] != nil { _ = setMuted(device, false) }
+                    }
                 }
             }
+            var output = address(kAudioHardwarePropertyDefaultOutputDevice)
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &output, queue) { _, _ in lookSoon() }
         }
     }
 
+    /// Mutes or unmutes every microphone. On the devices queue.
     static func toggleMicrophone() -> MicResult {
         let muting = !isMicMuted
         let results = inputDevices().map { setMuted($0, muting) }
@@ -193,6 +245,7 @@ enum AudioSystem {
     /// Mutes or unmutes one microphone, by its mute switch or, if it has none, by
     /// turning its volume to zero and back. Returns whether it worked.
     private static func setMuted(_ device: AudioDeviceID, _ muted: Bool) -> Bool {
+        MainThreadRule.check("muting a microphone")
         var settable: DarwinBoolean = false
         var muteAddr = address(kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeInput)
         if AudioObjectHasProperty(device, &muteAddr),
@@ -222,7 +275,8 @@ enum AudioSystem {
 
     // MARK: - What's playing
 
-    /// Names of the apps currently making sound, not counting VoiceOver or this app.
+    /// Names of the apps currently making sound, not counting VoiceOver or this app. On the
+    /// devices queue.
     static func appsPlaying() -> [String] {
         let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
         var names: [String] = []

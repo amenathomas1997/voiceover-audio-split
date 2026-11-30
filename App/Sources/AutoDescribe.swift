@@ -39,7 +39,7 @@ enum AutoDescribe {
         } else if !on, let running = timer {
             running.cancel()
             timer = nil
-            queue.async { candidate = nil; described = nil }
+            queue.async { candidate = nil; described = nil; lastLook = nil }
         }
     }
 
@@ -53,9 +53,28 @@ enum AutoDescribe {
         "\(pid)|\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width)),\(Int(frame.height))|\(name)"
     }
 
+    /// Where the cursor was at the last look, what was found there, and when that was asked.
+    nonisolated(unsafe) private static var lastLook: (bounds: CGRect, picture: (key: String, frame: CGRect)?, asked: Date)?
+    /// With the cursor resting in one place, the app under it is asked again this often.
+    static let askAgain: TimeInterval = 3
+
+    /// What the cursor is on, asking the app under it only when the cursor has moved (or
+    /// every few seconds while it rests): three times a second it was asked about the
+    /// element, its role, its children and each child's role, moved or not.
+    private static func pictureUnderCursor() -> (key: String, frame: CGRect)? {
+        guard let bounds = VoiceOverText.cursorBounds() else {
+            lastLook = nil
+            return nil
+        }
+        let now = Date()
+        if let lastLook, lastLook.bounds == bounds, now.timeIntervalSince(lastLook.asked) < askAgain { return lastLook.picture }
+        let found = AX.element(atMiddleOf: bounds).flatMap(picture(at:))
+        lastLook = (bounds, found, now)
+        return found
+    }
+
     private static func check() {
-        guard NSWorkspace.shared.isVoiceOverEnabled, let element = AX.underVoiceOverCursor(),
-              let picture = picture(at: element) else {
+        guard NSWorkspace.shared.isVoiceOverEnabled, let picture = pictureUnderCursor() else {
             candidate = nil
             described = nil
             cancelWork()
@@ -112,7 +131,8 @@ enum AutoDescribe {
         if role == kAXImageRole {
             image = element
         } else if [kAXCellRole, kAXGroupRole, "AXLink", kAXButtonRole].contains(role) {
-            image = AX.children(element).first { AX.string($0, kAXRoleAttribute) == kAXImageRole }
+            // (The first few children: a group can hold hundreds.)
+            image = AX.children(element).prefix(24).first { AX.string($0, kAXRoleAttribute) == kAXImageRole }
         } else {
             image = nil
         }

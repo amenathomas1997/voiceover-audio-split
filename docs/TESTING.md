@@ -104,6 +104,17 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] Scan Pages to an Accessible PDF, and Make a Picture or PDF Accessible: the saved PDF opens in Preview with selectable text, and Check a Document's Accessibility finds no problems.
 - [ ] VoiceOver Lessons: the six new lessons (Messages, Calendar, Finder, Zoom and Teams, braille displays, VoiceOver Utility) teach keys that work on your Mac. Import a Lesson accepts the sample lesson file; add a second student, finish a lesson, and export the report.
 
+## Staying alive
+
+These are the faults that once left the app stuck, slow, or starting itself again. Each takes a minute or two.
+
+- [ ] Open the app's menu with its shortcut (Right Option + M, or the key you chose) and leave it open for a full minute, moving through the submenus. The app must not say it "had stopped responding", and the menu must stay. Press a shortcut such as What's On while the menu is open: it answers at once, not when the menu closes.
+- [ ] Check for Updates when there is one, or Save a Diagnostics Report: leave the dialog unanswered for a minute. The app stays, and the dialog is still there.
+- [ ] Open VoiceOver Lessons, start a lesson, then switch to another app without stopping it and type and navigate there for a while. VoiceOver feels as quick as with the lessons window closed. Back in the lessons window, the lesson still takes its keys.
+- [ ] Log out and in again (start at login on): within a few seconds the shortcuts work, even with a wireless headset still connecting.
+- [ ] Close the lid for a minute and open it: speech is still in its ear a few seconds later. With Keep Audio Awake on, the first words after waking aren't cut off.
+- [ ] After a day of use, Save a Diagnostics Report and read its top: "Slow calls made on the main thread" should say none, and "Started again by its watchdog" should say never. If either says something else, send the report.
+
 ## Performance
 
 - [ ] After a few hours with the split on, "App performance" in the command palette reports a small processor share, ideally under 5 percent. Include the number in your feedback.

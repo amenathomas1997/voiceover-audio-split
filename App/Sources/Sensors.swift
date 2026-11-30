@@ -17,10 +17,17 @@ enum SensorWatch {
     static func update() {
         let wanted = Preferences.shared.announceCamera || Preferences.shared.announceMicrophone
         if wanted && timer == nil {
-            cameraOn = cameraInUse()
-            micApps = Set(appsUsingMicrophone())
+            // What is on already is noted first, so it isn't announced as news: on the queue,
+            // ahead of the first check, never here on the main thread. This runs at every
+            // launch, and it asks the sound system and the cameras, which at login (a headset
+            // still connecting) can be slow to answer: the menu bar icon and the shortcuts
+            // used to wait for it.
+            queue.async {
+                cameraOn = cameraInUse()
+                micApps = Set(appsUsingMicrophone())
+            }
             let timer = DispatchSource.makeTimerSource(queue: queue)
-            timer.schedule(deadline: .now() + 1, repeating: .seconds(1))
+            timer.schedule(deadline: .now() + 1, repeating: .seconds(1), leeway: .milliseconds(200))
             timer.setEventHandler { check() }
             timer.resume()
             self.timer = timer
@@ -72,7 +79,8 @@ enum SensorWatch {
 
     /// Whether another app has any camera on, including an iPhone through Continuity Camera.
     static func cameraInUse() -> Bool {
-        cameras.devices.contains { $0.isInUseByAnotherApplication }
+        MainThreadRule.check("looking for cameras")
+        return cameras.devices.contains { $0.isInUseByAnotherApplication }
     }
 
     /// One search for cameras, kept: it follows cameras coming and going by itself. (A new
@@ -82,6 +90,7 @@ enum SensorWatch {
 
     /// Names of the apps recording from any microphone, not counting this app.
     static func appsUsingMicrophone() -> [String] {
+        MainThreadRule.check("reading the sound system")
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList,
                                                  mScope: kAudioObjectPropertyScopeGlobal,
                                                  mElement: kAudioObjectPropertyElementMain)

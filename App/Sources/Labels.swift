@@ -197,9 +197,15 @@ enum PlaceMarkers {
 
     /// The element matching a signature: same identifier or text first, then the same place.
     static func find(_ signature: ElementSignature, in window: AXUIElement) -> AXUIElement? {
-        let candidates = AX.descendants(of: window).compactMap { element -> (AXUIElement, ElementSignature)? in
-            guard AX.string(element, kAXRoleAttribute) == signature.role, let found = ElementSignature(element) else { return nil }
-            return (element, found)
+        // The walk has a time limit of its own; so have the questions asked of each control
+        // after it, or an app that stops answering part-way holds every later place-marker
+        // command for as long as it takes to ask about every control, a second at a time.
+        let deadline = Date().addingTimeInterval(20)
+        var candidates: [(AXUIElement, ElementSignature)] = []
+        for element in AX.descendants(of: window) {
+            guard Date() < deadline else { break }
+            guard AX.string(element, kAXRoleAttribute) == signature.role, let found = ElementSignature(element) else { continue }
+            candidates.append((element, found))
         }
         // Of several controls with the same name (three Reply buttons), the one nearest the saved spot.
         func distance(_ other: ElementSignature) -> Int { abs(other.x - signature.x) + abs(other.y - signature.y) }

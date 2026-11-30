@@ -103,7 +103,8 @@ struct CommandPaletteView: View {
     private func run(_ entry: PaletteEntry?) {
         guard let entry else { return }
         close()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { entry.run() }
+        // (A command may open the menu or a dialog: see MainRunLoop.)
+        MainRunLoop.perform(after: 0.3) { entry.run() }
     }
 }
 

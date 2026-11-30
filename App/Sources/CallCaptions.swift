@@ -128,12 +128,31 @@ final class CallCaptions: ObservableObject {
         }.map(\.object))
     }
 
-    /// Taps the call apps' sound, again whenever their processes change.
+    /// One look at the call apps at a time.
+    private var looking = false
+    private var pacing = RecognitionPacing()
+
+    /// Taps the call apps' sound, again whenever their processes change. The look at which
+    /// apps are making sound, and at the output, asks the sound system, so it is made on the
+    /// devices queue: it happens every three seconds for as long as captions are on, and on
+    /// the main thread one slow answer (a headset asleep) would have held up the whole app.
     private func capture() {
+        guard isRunning, !looking else { return }
+        looking = true
+        let prefixes = Preferences.shared.callApps.map(\.bundleID)
+        AudioSystem.queue.async {
+            let processes = Self.callProcesses(prefixes: prefixes)
+            let output = defaultOutputDevice()
+            let rate = readValue(output, kAudioDevicePropertyNominalSampleRate, default: Float64(0))
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { CallCaptions.shared.captured(processes, output: output, rate: rate) }
+            }
+        }
+    }
+
+    private func captured(_ processes: Set<AudioObjectID>, output: AudioObjectID, rate: Float64) {
+        looking = false
         guard isRunning else { return }
-        let processes = Self.callProcesses(prefixes: Preferences.shared.callApps.map(\.bundleID))
-        let output = defaultOutputDevice()
-        let rate = readValue(output, kAudioDevicePropertyNominalSampleRate, default: Float64(0))
         // The capture is tied to the output device and its rate. Checked only against the
         // processes, captions went garbled or stopped when either changed mid-call, and a
         // capture that had failed was never tried again.
@@ -172,16 +191,20 @@ final class CallCaptions: ObservableObject {
         restartTimer = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { _ in
             MainActor.assumeIsolated { CallCaptions.shared.finishLine(); CallCaptions.shared.listen() }
         }
+        let began = Date()
         task = recognizer.recognitionTask(with: request) { result, error in
             let text = result?.bestTranscription.formattedString
             let final = result?.isFinal == true
+            let lasted = Date().timeIntervalSince(began), failed = error != nil
             DispatchQueue.main.async {
                 let captions = CallCaptions.shared
                 guard captions.isRunning, captions.currentRequest.withLock({ $0 }) === request else { return }
                 if let text { captions.partial = text }
                 if final || error != nil {
                     captions.finishLine()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    // Recognition that fails the moment it starts is tried less and less often.
+                    let wait = captions.pacing.delay(lasted: lasted, failed: failed, base: 0.5)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
                         if captions.isRunning, captions.currentRequest.withLock({ $0 }) === request { captions.listen() }
                     }
                 }

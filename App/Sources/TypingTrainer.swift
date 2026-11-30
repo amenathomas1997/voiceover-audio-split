@@ -187,6 +187,7 @@ final class TypingTrainer: ObservableObject {
         session += 1
         let thisSession = session
         Hotkeys.keyObserver = { [weak self] keyCode, flags, event in self?.handle(keyCode, flags, event?.characters ?? "") ?? false }
+        Hotkeys.keyObserverOnlyInThisApp = true
         Announcer.say(intro)
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
             guard let self, self.running, self.session == thisSession else { return }

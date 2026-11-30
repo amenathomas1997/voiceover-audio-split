@@ -175,6 +175,9 @@ private final class RecordingSession: NSObject, SCStreamDelegate, SCRecordingOut
         }
         // Wait for the file to be finished, so a caller that's about to quit can.
         for _ in 0..<200 where !reported { try? await Task.sleep(for: .milliseconds(50)) }
+        // Ten seconds on and still no word either way: say so rather than wait for good.
+        // Left at that, the recorder stayed "still saving" until the app was restarted.
+        if !reported { report(.failure(RecordingFailure(message: "the recording was not finished in time"))) }
     }
 
     private func report(_ result: Result<URL, Error>) {

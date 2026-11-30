@@ -78,6 +78,7 @@ func address(_ selector: AudioObjectPropertySelector,
 
 func readValue<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
                                    default value: T) -> T {
+    MainThreadRule.check("reading the sound system")
     var addr = address(selector)
     var result = value
     var size = UInt32(MemoryLayout<T>.size)
@@ -87,6 +88,7 @@ func readValue<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObj
 
 func readArray<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
                                    of _: T.Type) -> [T] {
+    MainThreadRule.check("reading the sound system")
     var addr = address(selector)
     var size: UInt32 = 0
     guard AudioObjectGetPropertyDataSize(object, &addr, 0, nil, &size) == noErr, size > 0 else { return [] }
@@ -98,6 +100,7 @@ func readArray<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObj
 }
 
 func readString(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> String? {
+    MainThreadRule.check("reading the sound system")
     var addr = address(selector)
     var value: Unmanaged<CFString>?
     var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
@@ -153,6 +156,7 @@ func outputChannelCount(_ device: AudioDeviceID) -> Int {
 }
 
 func channelCount(_ device: AudioDeviceID, scope: AudioObjectPropertyScope) -> Int {
+    MainThreadRule.check("reading the sound system")
     var addr = address(kAudioDevicePropertyStreamConfiguration, scope: scope)
     var size: UInt32 = 0
     guard AudioObjectGetPropertyDataSize(device, &addr, 0, nil, &size) == noErr, size > 0 else { return 0 }
@@ -178,13 +182,10 @@ func outputDevices() -> [OutputDevice] {
         }
 }
 
-func deviceName(uid: String) -> String? {
-    outputDevices().first { $0.uid == uid }?.name
-}
-
 /// The two channels a device plays stereo on, counted from 0. Usually its first two; an
 /// audio interface with more outputs can be set to another pair in Audio MIDI Setup.
 func stereoChannels(_ device: AudioDeviceID) -> (left: Int, right: Int) {
+    MainThreadRule.check("reading the sound system")
     var addr = address(kAudioDevicePropertyPreferredChannelsForStereo, scope: kAudioObjectPropertyScopeOutput)
     var pair: [UInt32] = [1, 2]
     var size = UInt32(MemoryLayout<UInt32>.size * 2)
@@ -289,10 +290,29 @@ final class Splitter: @unchecked Sendable {
         // Sound captured across a sleep doesn't always come back, and nothing may change to
         // prompt a rebuild. A few seconds after waking, see whether sound is still passing
         // through; only if it has stopped, build afresh.
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: nil) { [weak self] _ in
+            Splitter.control.async { self?.asleep = true }
+        }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { [weak self] _ in
+            Splitter.control.async {
+                self?.asleep = false
+                self?.flow = FlowTracker()
+            }
             Splitter.control.asyncAfter(deadline: .now() + 3) { [weak self] in
-                guard let self, self.running, self.aggregate != kAudioObjectUnknown else { return }
+                guard let self, self.running else { return }
+                // A setup that couldn't be built before the Mac slept (or as it woke) is
+                // worth another try now: waking is when a headset comes back, and nothing
+                // else may change to prompt one.
+                if self.failedPlan != nil {
+                    log("Awake again; trying the audio that couldn't start.")
+                    self.retries = 0
+                    // The user was told when it first failed: these tries don't say so again.
+                    self.quietFailuresUntil = Date().addingTimeInterval(120)
+                    return self.scheduleRebuild(force: true)
+                }
+                guard self.aggregate != kAudioObjectUnknown else { return }
                 let before = Splitter.renders
                 Splitter.control.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                     guard let self, self.running, self.aggregate != kAudioObjectUnknown, Splitter.renders == before else { return }
@@ -310,12 +330,92 @@ final class Splitter: @unchecked Sendable {
                 listeners.append(token)
             }
         }
+        watchFlow()
+    }
+
+    // MARK: Is sound still passing through?
+
+    /// Notices, from a count of passes that should keep rising, when sound stops passing
+    /// through the app and when it starts again. Apart from the clock and the audio itself,
+    /// for the tests.
+    struct FlowTracker {
+        enum Event: Equatable {
+            case stopped
+            /// With how long it had been stopped, in seconds.
+            case resumed(TimeInterval)
+        }
+
+        private var last: UInt64?
+        private var still = 0
+        private var stoppedAt: TimeInterval?
+
+        /// One look. `passes` is nil while nothing is built (there is nothing to stall).
+        /// Says "stopped" once, when the count hasn't moved for two looks in a row (one can
+        /// be chance: the audio was just rebuilt, the Mac just woke), and "resumed" once,
+        /// when it moves again after that.
+        mutating func look(passes: UInt64?, now: TimeInterval) -> Event? {
+            defer { last = passes }
+            guard let passes, let last else {
+                still = 0
+                stoppedAt = nil
+                return nil
+            }
+            guard passes == last else {
+                still = 0
+                defer { stoppedAt = nil }
+                return stoppedAt.map { .resumed(now - $0) }
+            }
+            still += 1
+            guard still == 2 else { return nil }
+            stoppedAt = now
+            return .stopped
+        }
+    }
+
+    /// Seconds between looks at whether sound is passing.
+    static let flowInterval: TimeInterval = 30
+
+    private var flowTimer: DispatchSourceTimer?
+    private var flow = FlowTracker()
+
+    /// While the audio is built, sound passes through the app a hundred times a second,
+    /// silence included. If the count of passes stops, VoiceOver's speech is no longer being
+    /// placed, and until now nothing recorded that it had happened, or for how long. It is
+    /// written to the log (and so to the diagnostics report), and nothing more: the usual
+    /// reason is an output that has gone to sleep, which comes back by itself, and taking
+    /// the audio apart then would only make things worse. Looked at twice a minute, and not
+    /// while the Mac sleeps.
+    private func watchFlow() {
+        let timer = DispatchSource.makeTimerSource(queue: Splitter.control)
+        timer.schedule(deadline: .now() + Splitter.flowInterval, repeating: Splitter.flowInterval, leeway: .seconds(2))
+        timer.setEventHandler { [weak self] in
+            guard let self, self.running, !self.asleep else { return }
+            let passes = self.aggregate != kAudioObjectUnknown && self.ioProc != nil ? Splitter.renders : nil
+            switch self.flow.look(passes: passes, now: Watchdog.awakeTime()) {
+            case .stopped:
+                log("Sound has stopped passing through the app (the output may be asleep or gone).")
+            case .resumed(let seconds):
+                log("Sound is passing through the app again, after \(Int(seconds)) seconds.")
+            case nil:
+                break
+            }
+        }
+        timer.resume()
+        flowTimer = timer
     }
 
     private var pendingRebuild: DispatchWorkItem?
     private var pendingForce = false
     private var running = false
     private var wakeObserver: Any?
+    private var sleepObserver: Any?
+    /// Between going to sleep and waking for the user. A sleeping Mac wakes by itself now
+    /// and then, for a few seconds, with its sound switched off: not a time to judge whether
+    /// sound is passing.
+    private var asleep = false
+    /// Failures until then aren't announced (tries made on waking, for a setup that had
+    /// already failed and been announced).
+    private var quietFailuresUntil = Date.distantPast
     /// Tries left for the setup that just failed.
     private var retries = 0
     /// The last setup that couldn't be built.
@@ -391,8 +491,12 @@ final class Splitter: @unchecked Sendable {
         pendingRebuild?.cancel()
         pendingRebuild = nil
         running = false
+        flowTimer?.cancel()
+        flowTimer = nil
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
         wakeObserver = nil
+        if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
+        sleepObserver = nil
         listeners.forEach(AudioListeners.remove)
         listeners.removeAll()
         teardown()
@@ -464,8 +568,12 @@ final class Splitter: @unchecked Sendable {
         } catch {
             log("Could not start audio: \(error)")
             teardown()
+            // A different setup from the one that failed last gets its own tries.
+            if failedPlan != nil, failedPlan != plan { retries = 0 }
             failedPlan = plan
-            DispatchQueue.main.async { NotificationCenter.default.post(name: Splitter.failed, object: nil) }
+            if Date() >= quietFailuresUntil {
+                DispatchQueue.main.async { NotificationCenter.default.post(name: Splitter.failed, object: nil) }
+            }
             // The same setup often works a moment later (a device still reconnecting after
             // waking). Left alone, it wasn't tried again until something else changed, which
             // could be never: two more tries, 3 and 15 seconds on.

@@ -55,6 +55,18 @@ The [README](README.md#project-layout) describes each file. In short:
 3. Add a menu item to the submenu it belongs in, in `AppDelegate.menuNeedsUpdate`. Keep the top of the menu for the split.
 4. If it has a key, add a line to the setup guide's shortcut list and the README's shortcut table. Describe it in the README either way, and add a step to `docs/TESTING.md`.
 
+## Threads: what must never wait
+
+The app runs all day, and every key pressed on the Mac passes through it. Three rules keep it from getting stuck or slowing the Mac down; each one comes from a fault that reached users.
+
+1. **The main thread never asks the sound system, another app, or the camera for anything.** Those can take seconds (a wireless headset asleep, the Mac just woken, an app showing a beach ball), and once took for ever. Core Audio calls go on `AudioSystem.queue` or a queue of their own; the main thread reads `AudioSystem.known`. AppleScript and accessibility questions to other apps go on a background queue. The slow calls check in with `MainThreadRule.check`, which writes any slip to the log and the diagnostics report.
+2. **Nothing that waits to be answered is opened from the main queue.** A menu, an alert or a save panel opened inside `DispatchQueue.main.async` (or a `Task` on the main actor) stops the main queue until it is closed. Use `MainRunLoop.perform` to get to the main thread for anything that may open one.
+3. **No sound engine is left running, and nothing loops.** An `AVAudioEngine` is made, started and stopped on a queue of its own and stopped when it has nothing to play. Silence and live tones are written as they play (`KeepAudioAwake`, `LiveTone`), never looped through a player. A "configuration changed" notice from an engine is not proof that it stopped: opening an engine can set one off by itself, so check that sound is still arriving before starting afresh, or each fresh start sets off the next (`VoiceCommand.microphoneChanged`).
+
+`python3 App/Tools/check_thread_rules.py` checks the source for these (CI runs it). When it fails on something new, check the new code against the rule it names, then raise the count for that file in the script.
+
+Development builds have self-checks that run in the real app and write their results to the log; each quits by itself: `--check-launch` (an ordinary start: what the main thread was caught waiting on), `--check-keys`, `--check-watchdog`, `--check-watchdog-modal`, `--check-keep-awake`, `--check-settings-load`.
+
 ## Translations
 
 The app is in English, Spanish, French and German. Every phrase is in `App/Resources/Localizable.xcstrings`, a String Catalog; the permission requests are in `App/Resources/InfoPlist.xcstrings`.

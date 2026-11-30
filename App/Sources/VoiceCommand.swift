@@ -53,6 +53,7 @@ final class VoiceCommand {
     private var answerTimer: Timer?
     /// Tries the microphone again after it couldn't be started.
     private var retryTimer: Timer?
+    private var pacing = RecognitionPacing()
     /// The microphone is opened and closed here, never on the main thread.
     private static let audio = DispatchQueue(label: "VoiceOverAudioSplit.voice-command", qos: .userInitiated)
     /// The microphone is being opened.
@@ -121,21 +122,35 @@ final class VoiceCommand {
         }
     }
 
+    /// Whether listening is still wanted: the setting is on, or a press of the voice command
+    /// key or a spoken question is still waiting for its answer.
+    private var stillWanted: Bool {
+        wanted || awaitingAnswer != nil || (oneShotUntil.map { $0 > Date() } ?? false)
+    }
+
     private func requestThenStart(oneShot: Bool = false) {
         SFSpeechRecognizer.requestAuthorization { status in
             DispatchQueue.main.async {
-                guard self.wanted || oneShot else { return }
+                // Looked at afresh each time, not as it was when the key was pressed: the
+                // first press shows two permission questions, and someone who took their
+                // time over them had the microphone opened after the wait for a command was
+                // over, with nothing left to close it again.
+                guard self.stillWanted else { return }
                 guard status == .authorized else {
                     return Announcer.say(String(localized: "Voice command needs Speech Recognition. Allow VoiceOver Audio Split in System Settings, Privacy and Security, Speech Recognition."))
                 }
                 AVCaptureDevice.requestAccess(for: .audio) { granted in
                     DispatchQueue.main.async {
-                        guard self.wanted || oneShot else { return }
+                        guard self.stillWanted else { return }
                         guard granted else {
                             return Announcer.say(String(localized: "Voice command needs the microphone. Allow VoiceOver Audio Split in System Settings, Privacy and Security, Microphone."))
                         }
                         // At login the microphone may not be there yet: it said it waits, so it does.
-                        self.start { if self.wanted, !self.isListening { self.retryLater() } }
+                        self.start {
+                            if self.wanted, !self.isListening { self.retryLater() }
+                            // Opened for one command whose time ran out while it opened: closed again.
+                            self.stopIfNotWanted()
+                        }
                     }
                 }
             }
@@ -163,18 +178,17 @@ final class VoiceCommand {
             say(String(localized: "Voice command isn't available: this Mac can't recognize speech on the device."))
             return started()
         }
-        guard let microphone = Self.builtInMicrophone() else {
-            if !quiet { log("Voice command: no built-in microphone; not listening, to keep Bluetooth headsets at full quality.") }
-            say(String(localized: "Voice command waits for a built-in or wired microphone, so your Bluetooth headphones keep their full sound quality."))
-            return started()
-        }
         starting = true
         startAgain = false
         let mine = stops
         let current = currentRequest
         let began = Date()
         Self.audio.async {
-            let opened = Self.openMicrophone(microphone, appendingTo: current)
+            // Looking for the microphone asks the sound system about every device, a
+            // sleeping headset included, so that is done here too, not on the main thread
+            // (where it ran at launch, on every change of microphone, and every try after).
+            let opened: Result<AVAudioEngine, MicrophoneFailure> = Self.builtInMicrophone()
+                .map { Self.openMicrophone($0, appendingTo: current) } ?? .failure(.none)
             DispatchQueue.main.async {
                 let took = Date().timeIntervalSince(began)
                 if took > 2 { log("Voice command: the microphone took \(Int(took)) seconds to open.") }
@@ -199,7 +213,7 @@ final class VoiceCommand {
         waiting.forEach { $0() }
     }
 
-    private enum MicrophoneFailure: Error { case device, format, start }
+    private enum MicrophoneFailure: Error { case none, device, format, start }
 
     /// Opens the built-in microphone, feeding whatever the current request is. On the audio queue.
     private static func openMicrophone(_ microphone: AudioDeviceID,
@@ -241,6 +255,12 @@ final class VoiceCommand {
     private func finishStart(_ opened: Result<AVAudioEngine, MicrophoneFailure>, recognizer: SFSpeechRecognizer, quiet: Bool) {
         let engine: AVAudioEngine
         switch opened {
+        case .failure(.none):
+            if !quiet {
+                log("Voice command: no built-in microphone; not listening, to keep Bluetooth headsets at full quality.")
+                Announcer.say(String(localized: "Voice command waits for a built-in or wired microphone, so your Bluetooth headphones keep their full sound quality."))
+            }
+            return
         case .failure(.device):
             if !quiet {
                 log("Voice command: couldn't choose the built-in microphone.")
@@ -259,20 +279,10 @@ final class VoiceCommand {
         self.engine = engine
         self.recognizer = recognizer
         isListening = true
-        // A microphone change (closing the lid, plugging something in) stops the engine: start again.
+        // A microphone change (closing the lid, plugging something in) stops the engine.
         configurationObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine,
                                                                        queue: .main) { [weak self] _ in
-            guard let self, self.isListening else { return }
-            let keep = (self.wanted, self.oneShotUntil, self.awaitingAnswer)
-            self.stop()
-            (self.oneShotUntil, self.awaitingAnswer) = (keep.1, keep.2)
-            guard keep.0 || keep.1 != nil || keep.2 != nil else { return }
-            self.start {
-                // A question still waiting is answered on the new request.
-                if self.awaitingAnswer?.request != nil { self.awaitingAnswer?.request = self.request }
-                // Always-on listening that couldn't restart (no microphone yet) tries again.
-                if self.wanted, !self.isListening { self.retryLater() }
-            }
+            self?.microphoneChanged(engine)
         }
         log("Voice command: listening on the device.")
         listen()
@@ -283,13 +293,74 @@ final class VoiceCommand {
         }
     }
 
+    // MARK: When the microphone changes
+
+    /// Counts what the microphone delivers, so it can be seen to be arriving. Written on the
+    /// audio thread and only compared for change elsewhere, so an exact value doesn't matter.
+    nonisolated(unsafe) private(set) static var buffersHeard: UInt64 = 0
+    /// How long the changes are left to settle before looking at what they did.
+    static let changeSettle: TimeInterval = 0.75
+    private var changeCheck: Timer?
+    private var changeRestarts = RestartLimit()
+
+    /// The engine says its microphone or output changed. Opening the microphone sets one of
+    /// these off by itself, a twentieth of a second after it opens, with nothing stopped. The
+    /// app used to answer every one by closing the microphone and opening it again, which
+    /// set off the next: measured on the user's Mac, six times a second for as long as voice
+    /// commands were on, hearing nothing. So the changes are left to settle, and then it is
+    /// the microphone that is asked: if sound is still arriving, there is nothing to do.
+    /// Only if it has stopped is listening started afresh, and not over and over.
+    private func microphoneChanged(_ changed: AVAudioEngine) {
+        guard isListening, engine === changed else { return }
+        changeCheck?.invalidate()
+        let before = Self.buffersHeard
+        let check = Timer(timeInterval: Self.changeSettle, repeats: false) { [weak self] _ in
+            guard let self, self.isListening, self.engine === changed else { return }
+            Self.audio.async {
+                var running = false
+                _ = VOACatchException({ running = changed.isRunning }, nil)
+                let arriving = running && Self.buffersHeard != before
+                DispatchQueue.main.async {
+                    guard self.isListening, self.engine === changed, !arriving else { return }
+                    self.startAfreshAfterChange()
+                }
+            }
+        }
+        RunLoop.main.add(check, forMode: .common)
+        changeCheck = check
+    }
+
+    private func startAfreshAfterChange() {
+        let allowed = changeRestarts.allow(now: Date())
+        let keep = (wanted, oneShotUntil, awaitingAnswer)
+        stop()
+        (oneShotUntil, awaitingAnswer) = (keep.1, keep.2)
+        guard keep.0 || keep.1 != nil || keep.2 != nil else { return }
+        guard allowed else {
+            // It keeps stopping: not again at once. Always-on listening tries later, quietly.
+            log("Voice command: the microphone keeps stopping; waiting before listening again.")
+            if wanted { retryLater() }
+            return
+        }
+        log("Voice command: the microphone changed; listening afresh.")
+        start {
+            // A question still waiting is answered on the new request.
+            if self.awaitingAnswer?.request != nil { self.awaitingAnswer?.request = self.request }
+            // Always-on listening that couldn't restart (no microphone yet) tries again.
+            if self.wanted, !self.isListening { self.retryLater() }
+        }
+    }
+
     /// Listens to the input with a format it accepts. Some Macs (and newer macOS versions)
     /// reject the format the input reports right after its device is changed, by throwing an
     /// Objective-C exception that would end the app: catch it, and try the formats in turn.
     private static func installTap(on engine: AVAudioEngine,
                                    appendingTo current: OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>) -> Bool {
         let input = engine.inputNode
-        let block: AVAudioNodeTapBlock = { buffer, _ in current.withLock { $0 }?.append(buffer) }
+        let block: AVAudioNodeTapBlock = { buffer, _ in
+            VoiceCommand.buffersHeard &+= 1
+            current.withLock { $0 }?.append(buffer)
+        }
         let hardware = input.inputFormat(forBus: 0)
         var candidates: [AVAudioFormat?] = [nil] // The input's own current format.
         if hardware.sampleRate > 0, hardware.channelCount > 0 { candidates.append(hardware) }
@@ -328,16 +399,24 @@ final class VoiceCommand {
         // so a command being said isn't cut in two by an older timer).
         restartTimer?.invalidate()
         restartTimer = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in self?.listen() }
+        let began = Date()
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             guard let self else { return }
             if let text = result?.bestTranscription.formattedString {
                 let final = result?.isFinal == true
-                DispatchQueue.main.async { if self.request === request { self.process(text, final: final, from: request) } }
+                // (A command may open the menu or a dialog: see MainRunLoop.)
+                MainRunLoop.perform { if self.request === request { self.process(text, final: final, from: request) } }
             }
             if error != nil || result?.isFinal == true {
                 // Ended (silence, a limit or an error): carry on listening.
                 // (A task replaced by a newer one also ends here; leave that one be.)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if self.isListening && self.request === request { self.listen() } }
+                let lasted = Date().timeIntervalSince(began), failed = error != nil
+                DispatchQueue.main.async {
+                    guard self.isListening, self.request === request else { return }
+                    let wait = self.pacing.delay(lasted: lasted, failed: failed, base: 1)
+                    if self.pacing.quickEnds == 5 { log("Voice command: speech recognition keeps ending at once; trying less often.") }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if self.isListening && self.request === request { self.listen() } }
+                }
             }
         }
     }
@@ -405,20 +484,25 @@ final class VoiceCommand {
             return
         }
         awaitingAnswer = nil
-        if yes, VoiceGuard.isAtRisk() {
-            // Someone in the call could have said it.
-            waiting.otherwise?()
-            Tones.play(.quieter)
-            Announcer.say(String(localized: "A call is playing through the speakers, so I can't take a spoken yes: someone in the call could have said it. Nothing was done."))
-        } else if yes {
-            Tones.play(.louder)
-            waiting.perform()
-        } else {
+        guard yes else {
             waiting.otherwise?()
             Announcer.say(String(localized: "Cancelled"))
+            listen()
+            return stopIfNotWanted()
         }
-        listen()
-        stopIfNotWanted()
+        VoiceGuard.check { [weak self] atRisk in
+            if atRisk {
+                // Someone in the call could have said it.
+                waiting.otherwise?()
+                Tones.play(.quieter)
+                Announcer.say(String(localized: "A call is playing through the speakers, so I can't take a spoken yes: someone in the call could have said it. Nothing was done."))
+            } else {
+                Tones.play(.louder)
+                waiting.perform()
+            }
+            self?.listen()
+            self?.stopIfNotWanted()
+        }
     }
 
     private func perform(_ command: String) {
@@ -431,7 +515,11 @@ final class VoiceCommand {
         guard Date().timeIntervalSince(lastHeard) > 2 else { return }
         lastHeard = Date()
         // With a call on the loudspeakers, the microphone hears the other people too.
-        let callCouldSayIt = !byKey && VoiceGuard.isAtRisk()
+        if byKey { return act(on: command, callCouldSayIt: false) }
+        VoiceGuard.check { [weak self] atRisk in self?.act(on: command, callCouldSayIt: atRisk) }
+    }
+
+    private func act(on command: String, callCouldSayIt: Bool) {
         defer {
             listen() // Start afresh, so the same words aren't heard again.
             stopIfNotWanted()
@@ -505,6 +593,8 @@ final class VoiceCommand {
         answerTimer = nil
         retryTimer?.invalidate()
         retryTimer = nil
+        changeCheck?.invalidate()
+        changeCheck = nil
         task?.cancel()
         task = nil
         request = nil
@@ -553,6 +643,7 @@ final class VoiceCommand {
 
     /// The Mac's built-in (or a wired USB) microphone, but never a Bluetooth one.
     static func builtInMicrophone() -> AudioDeviceID? {
+        MainThreadRule.check("reading the sound system")
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal,
                                                  mElement: kAudioObjectPropertyElementMain)
         var size: UInt32 = 0
@@ -573,11 +664,21 @@ final class VoiceCommand {
 /// that reveal you or act for you aren't taken by voice alone: the voice command key (which
 /// only the person at the Mac can press) still works, and so do headphones.
 enum VoiceGuard {
-    static func isAtRisk() -> Bool {
-        Preferences.shared.voiceCommandGuard && !outputIsHeadphones() && callIsOn()
+    /// Whether someone in a call could be heard by the microphone. Finding out asks the
+    /// sound system about the output and every app making sound, so it is done on the
+    /// devices queue; `done` hears the answer on the main thread. Call on the main thread.
+    static func check(then done: @escaping (Bool) -> Void) {
+        guard Preferences.shared.voiceCommandGuard else { return done(false) }
+        let prefixes = Preferences.shared.callApps.map(\.bundleID)
+        AudioSystem.queue.async {
+            let atRisk = !outputIsHeadphones() && callIsOn(prefixes: prefixes)
+            // What follows may open the menu or a dialog: see MainRunLoop.
+            MainRunLoop.perform { done(atRisk) }
+        }
     }
 
     static func outputIsHeadphones() -> Bool {
+        MainThreadRule.check("reading the sound system")
         let device = defaultOutputDevice()
         var addr = address(kAudioDevicePropertyDataSource, scope: kAudioObjectPropertyScopeOutput)
         var source: UInt32 = 0
@@ -609,14 +710,51 @@ enum VoiceGuard {
 
     /// Whether a call is going: a call app with sound running, or a web browser using the
     /// microphone (a meeting in a web page).
-    static func callIsOn() -> Bool {
+    static func callIsOn(prefixes: [String]) -> Bool {
         func running(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> Bool {
             readValue(object, selector, default: UInt32(0)) != 0
         }
-        let calls = CallCaptions.callProcesses(prefixes: Preferences.shared.callApps.map(\.bundleID))
+        let calls = CallCaptions.callProcesses(prefixes: prefixes)
         if calls.contains(where: { running($0, kAudioProcessPropertyIsRunning) }) { return true }
         return audioProcesses().contains { process in
             browsers.contains(where: process.bundleID.hasPrefix) && running(process.object, kAudioProcessPropertyIsRunningInput)
         }
+    }
+}
+
+// MARK: - Starting recognition again
+
+/// How long to wait before speech recognition is started again after it ends. A task that
+/// ends on its own (a pause, the one-minute limit) is followed by the next after the usual
+/// short wait. One that fails the moment it starts (speech recognition switched off or being
+/// updated, its service not answering) would otherwise be started again every second, all
+/// day, with the microphone open: each such failure in a row doubles the wait, up to half a
+/// minute, and the first task that runs properly puts it back.
+struct RecognitionPacing {
+    private(set) var quickEnds = 0
+
+    mutating func delay(lasted: TimeInterval, failed: Bool, base: TimeInterval) -> TimeInterval {
+        guard failed, lasted < 0.5 else {
+            quickEnds = 0
+            return base
+        }
+        quickEnds += 1
+        return min(30, base * pow(2, Double(min(quickEnds, 8))))
+    }
+}
+
+/// Lets something be started afresh a few times in a short while, and no more: for a
+/// restart that could set off the very thing it answers.
+struct RestartLimit {
+    var most = 3
+    var within: TimeInterval = 30
+    private var recent: [Date] = []
+
+    /// Whether another restart is allowed now; if so, it is counted.
+    mutating func allow(now: Date) -> Bool {
+        recent.removeAll { now.timeIntervalSince($0) >= within }
+        guard recent.count < most else { return false }
+        recent.append(now)
+        return true
     }
 }

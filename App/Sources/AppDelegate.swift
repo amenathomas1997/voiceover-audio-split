@@ -395,7 +395,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         // Starts voice commands as at launch with them on: logs whether listening started.
         if CommandLine.arguments.contains("--check-voice") {
-            log("Check: speech recognition allowed = \(SFSpeechRecognizer.authorizationStatus() == .authorized), microphone allowed = \(AVCaptureDevice.authorizationStatus(for: .audio) == .authorized), built-in microphone = \(VoiceCommand.builtInMicrophone() != nil)")
+            AudioSystem.queue.async {
+                log("Check: speech recognition allowed = \(SFSpeechRecognizer.authorizationStatus() == .authorized), microphone allowed = \(AVCaptureDevice.authorizationStatus(for: .audio) == .authorized), built-in microphone = \(VoiceCommand.builtInMicrophone() != nil)")
+            }
+            // Only where both are already allowed: this check must never put a permission
+            // question on the screen of someone who is busy with something else.
+            guard SFSpeechRecognizer.authorizationStatus() == .authorized,
+                  AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+                log("Check: voice commands: not allowed for this copy yet, so nothing was tried")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
+                return
+            }
             VoiceCommand.shared.update(enabled: true)
             // The microphone opens off the main thread, so listening begins a moment later.
             for seconds in [2.0, 6, 20] {
@@ -486,11 +496,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let asked = OSAllocatedUnfairLock(initialState: (count: 0, onMain: true))
                 DispatchQueue.main.sync {
                     Hotkeys.keyObserver = { keyCode, _, _ in
+                        // Only the check's own key (F20): someone typing while it runs isn't counted.
+                        guard keyCode == 0x5A else { return false }
                         asked.withLock { state in
                             state.count += 1
                             if !Thread.isMainThread { state.onMain = false }
                         }
-                        return keyCode == 0x5A
+                        return true
                     }
                 }
                 func plainPress() {
@@ -535,6 +547,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         // Keep Audio Awake: sends silence to the output in use for three seconds, and logs
         // that it ran and then stopped. Nothing is heard.
+        // A saved sound setting outside its range, as an imported settings file could hold:
+        // the first run saves one and quits; the second must start (it used to end as it
+        // started), with the number back in range, and puts the old one back.
+        // Run twice with: open -n <app> --args --check-settings-load
+        if CommandLine.arguments.contains("--check-settings-load") {
+            let defaults = UserDefaults.standard
+            if let before = defaults.object(forKey: "settingsLoadCheck") as? Int {
+                log("Check: settings load: started with ducking saved as 40; it was read as \(preferences.duckingAmount)")
+                defaults.removeObject(forKey: "settingsLoadCheck")
+                defaults.set(before, forKey: "duckingAmount")
+            } else {
+                defaults.set(preferences.duckingAmount, forKey: "settingsLoadCheck")
+                defaults.set(40, forKey: "duckingAmount")
+                log("Check: settings load: ducking saved as 40, out of its range of 3 to 30; run again")
+            }
+            CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
+            return
+        }
+        // Twenty-five seconds of solid work on the main thread, with the watchdog's patience
+        // at ten: slow isn't stuck, and the app must still be here at the end.
+        // Run with: open -n <app> --args --check-watchdog-working
+        if CommandLine.arguments.contains("--check-watchdog-working") {
+            Watchdog.start(patience: 10)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                let began = Date()
+                var sum = 0.0
+                while Date().timeIntervalSince(began) < 25 { for i in 1...100_000 { sum += sin(Double(i)) } }
+                log("Check: watchdog and a working main thread: still here after 25 seconds of work (\(sum.isFinite))")
+                NSApp.terminate(nil)
+            }
+            return
+        }
+        // Twenty-five seconds inside a loop of its own, started from a main-queue job (what
+        // the menu opened with its shortcut used to be), with the watchdog's patience at ten:
+        // the app must still be here at the end. Run with: open -n <app> --args --check-watchdog-modal
+        if CommandLine.arguments.contains("--check-watchdog-modal") {
+            Watchdog.start(patience: 10)
+            DispatchQueue.main.async {
+                var viaRunLoop = 0, viaQueue = 0
+                let ticker = DispatchSource.makeTimerSource(queue: .global())
+                ticker.schedule(deadline: .now() + 1, repeating: 1)
+                ticker.setEventHandler {
+                    MainRunLoop.perform { viaRunLoop += 1 }
+                    DispatchQueue.main.async { viaQueue += 1 }
+                }
+                ticker.resume()
+                let began = Date()
+                while Date().timeIntervalSince(began) < 25 {
+                    CFRunLoopRunInMode(CFRunLoopMode(RunLoop.Mode.modalPanel.rawValue as CFString), 1, false)
+                }
+                ticker.cancel()
+                log("Check: watchdog and a modal loop: still here after 25 seconds; jobs run through the main run loop = \(viaRunLoop), through the main queue = \(viaQueue)")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
+            }
+            return
+        }
         if CommandLine.arguments.contains("--check-keep-awake") {
             KeepAudioAwake.update(enabled: true)
             DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
@@ -561,6 +630,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         #endif
+        // First, before anything that could hold the main thread up: an app that sticks
+        // while it starts (the sound system slow to answer at login) is started again too.
+        Watchdog.start()
+        Performance.noteLaunch()
         NSApp.mainMenu = Self.editMenu()
         connectAssistant()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -591,9 +664,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self?.checkStatusItemVisible() }
         }
 
-        controller.restore()
+        // The shortcuts before the rest: they have a thread of their own, and don't wait
+        // for the sound to be set up.
         Hotkeys.start()
-        Watchdog.start()
+        controller.restore()
         Watchdog.reportRestart()
         if !preferences.finishedSetup { showSetupGuide() }
         Updater.shared.startAutomaticChecks()
@@ -601,6 +675,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MeetingHelpers.start()
         #if DEBUG
         if CommandLine.arguments.contains("--self-test") { selfTest() }
+        // An ordinary start, looked at after six seconds, then an ordinary quit: what was set
+        // up, and whether the main thread was caught waiting on the sound system or another
+        // app while it started. Run with: open -n <app> --args --check-launch
+        if CommandLine.arguments.contains("--check-launch") {
+            let began = Date()
+            MainRunLoop.perform { log("Check: launch: the main thread was free \(Int(Date().timeIntervalSince(began) * 1000)) ms after starting up") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [self] in
+                log("Check: launch: menu bar item made = \(statusItem != nil), listening for keys = \(Hotkeys.isListening), output devices known = \(AudioSystem.known.outputs.count), output = \(AudioSystem.known.outputKind), capture = \(Mixer.sources.count) sources, slow calls made on the main thread = \(MainThreadRule.summary)")
+                NSApp.terminate(nil)
+            }
+        }
         #endif
     }
 
@@ -662,7 +747,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try? await Task.sleep(for: .milliseconds(300))
             let headings = (try? await web.evaluateJavaScript("document.querySelectorAll('h1,h2').length")) as? Int
             log("Check: practice web page headings = \(headings ?? -1)")
-            log("Check: voice command on-device = \(SFSpeechRecognizer(locale: Locale(identifier: "en-US"))?.supportsOnDeviceRecognition ?? false), built-in microphone = \(VoiceCommand.builtInMicrophone() != nil)")
+            AudioSystem.queue.async {
+                log("Check: voice command on-device = \(SFSpeechRecognizer(locale: Locale(identifier: "en-US"))?.supportsOnDeviceRecognition ?? false), built-in microphone = \(VoiceCommand.builtInMicrophone() != nil)")
+            }
             log("Check: permissions = \(Permission.allCases.map { "\($0.rawValue) \($0.status())" }.joined(separator: ", "))")
             log("Check: camera in use = \(SensorWatch.cameraInUse()), microphone apps = \(SensorWatch.appsUsingMicrophone().count)")
             if let url = URL(string: "https://world.openfoodfacts.org/api/v2/product/3017620422003.json?fields=product_name,brands,quantity"),
@@ -688,8 +775,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Development builds only: tries the Mac-wide controls inside the sandbox
     /// and puts everything back. Run with: open -a <app> --args --self-test
     private func selfTest() {
-        log("Self-test: playing = \(AudioSystem.appsPlaying())")
-        log("Self-test: output devices = \(outputDevices().map(\.name))")
+        AudioSystem.queue.async {
+            log("Self-test: playing = \(AudioSystem.appsPlaying())")
+            log("Self-test: output devices = \(outputDevices().map(\.name))")
+        }
         // Lengths and counts only: never log what was copied or spoken.
         log("Self-test: clipboard description length = \(Clipboard.describe().count)")
         DispatchQueue.global().async {
@@ -698,7 +787,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
             log("Self-test: speech history phrases = \(SpeechHistory.shared.phrases.count)")
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        AudioSystem.queue.asyncAfter(deadline: .now() + 1) {
             log("Self-test: system status parts = \(SystemStatus.summary().components(separatedBy: ". ").count)")
         }
         log("Self-test: text analyzer = \(TextAnalyzer.analyze("This  is is a test (with a problem .\nSecond line "))")
@@ -709,27 +798,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 log("Self-test: \(source.title) = \(answer.prefix(70))")
             }
         }
-        let original = defaultOutputDevice()
-        let picked = AudioSystem.nextOutputDevice()
-        log("Self-test: next output = \(picked ?? "failed")")
-        // Check the choice survives automatic switching, then put everything back.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
-            let held = outputDevices().first { $0.id == defaultOutputDevice() }?.name
-            log("Self-test: output after 5 seconds = \(held ?? "unknown") (held: \(held == picked))")
-            AudioSystem.releaseHold()
-            AudioSystem.setDefaultOutput(original)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                log("Self-test: output restored = \(defaultOutputDevice() == original)")
+        AudioSystem.queue.async {
+            let original = defaultOutputDevice()
+            let picked = AudioSystem.nextOutputDevice()
+            log("Self-test: next output = \(picked ?? "failed")")
+            // Check the choice survives automatic switching, then put everything back.
+            AudioSystem.queue.asyncAfter(deadline: .now() + 5) {
+                let held = outputDevices().first { $0.id == defaultOutputDevice() }?.name
+                log("Self-test: output after 5 seconds = \(held ?? "unknown") (held: \(held == picked))")
+                AudioSystem.releaseHold()
+                AudioSystem.setDefaultOutput(original)
+                AudioSystem.queue.asyncAfter(deadline: .now() + 0.5) {
+                    log("Self-test: output restored = \(defaultOutputDevice() == original)")
+                }
+            }
+            let wasMuted = AudioSystem.isMicMuted
+            log("Self-test: mic toggle = \(AudioSystem.toggleMicrophone()), muted now = \(AudioSystem.isMicMuted)")
+            if AudioSystem.isMicMuted != wasMuted { _ = AudioSystem.toggleMicrophone() }
+            log("Self-test: mic restored = \(AudioSystem.isMicMuted == wasMuted)")
+            for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+                guard let id = app.bundleIdentifier else { continue }
+                let matched = audioProcesses().filter { belongs($0, to: id, appPIDs: pids(of: id)) }.map(\.bundleID)
+                if !matched.isEmpty { log("Self-test: \(id) audio comes from \(matched)") }
             }
         }
-        let wasMuted = AudioSystem.isMicMuted
-        log("Self-test: mic toggle = \(AudioSystem.toggleMicrophone()), muted now = \(AudioSystem.isMicMuted)")
-        if AudioSystem.isMicMuted != wasMuted { _ = AudioSystem.toggleMicrophone() }
-        log("Self-test: mic restored = \(AudioSystem.isMicMuted == wasMuted)")
-        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
-            guard let id = app.bundleIdentifier else { continue }
-            let matched = audioProcesses().filter { belongs($0, to: id, appPIDs: pids(of: id)) }.map(\.bundleID)
-            if !matched.isEmpty { log("Self-test: \(id) audio comes from \(matched)") }
+        // What the main thread was caught waiting on while all of that ran: should be none.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+            log("Self-test: slow calls made on the main thread = \(MainThreadRule.summary)")
         }
     }
     #endif
@@ -775,10 +870,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Shows the app's menu where the pointer is, for the menu shortcut. Works
     /// even when the menu bar item is hidden behind the notch or a full menu bar.
     func popUpMenu() {
-        let menu = NSMenu()
-        menuNeedsUpdate(menu)
-        NSApp.activate()
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        // The menu stays up until something is chosen, which for someone reading it with
+        // VoiceOver can be minutes: whoever asked for it, it is never opened as a job of the
+        // main queue (see MainRunLoop).
+        MainRunLoop.perform { [self] in
+            let menu = NSMenu()
+            menuNeedsUpdate(menu)
+            NSApp.activate()
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
     }
 
     // MARK: - Windows
@@ -894,16 +994,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @MainActor
     func confirmLeaveMeeting() {
         let question = MeetingHelpers.leaveNeedsConfirmation
-        // (Not by voice with the call on loudspeakers: someone in it could say yes.)
-        if VoiceCommand.shared.isListening, !VoiceGuard.isAtRisk() {
-            return VoiceCommand.shared.askYesNo(question) { MeetingHelpers.leave(confirmed: true) }
+        func askInADialog() {
+            NSApp.activate()
+            let alert = NSAlert()
+            alert.messageText = question
+            alert.addButton(withTitle: String(localized: "Leave"))
+            alert.addButton(withTitle: String(localized: "Stay"))
+            if alert.runModal() == .alertFirstButtonReturn { MeetingHelpers.leave(confirmed: true) }
         }
-        NSApp.activate()
-        let alert = NSAlert()
-        alert.messageText = question
-        alert.addButton(withTitle: String(localized: "Leave"))
-        alert.addButton(withTitle: String(localized: "Stay"))
-        if alert.runModal() == .alertFirstButtonReturn { MeetingHelpers.leave(confirmed: true) }
+        guard VoiceCommand.shared.isListening else { return askInADialog() }
+        // (Not by voice with the call on loudspeakers: someone in it could say yes.)
+        VoiceGuard.check { atRisk in
+            if atRisk { return askInADialog() }
+            VoiceCommand.shared.askYesNo(question) { MeetingHelpers.leave(confirmed: true) }
+        }
     }
 
     func showHearingProfile() {

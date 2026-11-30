@@ -153,12 +153,25 @@ final class PermissionsModel: ObservableObject {
         timer = nil
     }
 
+    private var checking = false
+
+    /// One look at a time: some of the checks ask another app and can wait on it, and a
+    /// new look every two seconds behind one that was waiting piled up threads for as long
+    /// as the Settings window stayed open. And nothing is published when nothing changed, so
+    /// the window isn't drawn again every two seconds for no reason.
     func refresh() {
+        guard !checking else { return }
+        checking = true
         DispatchQueue.global(qos: .utility).async {
             let found = Dictionary(uniqueKeysWithValues: Permission.allCases.map { ($0, $0.status()) })
-            DispatchQueue.main.async { self.statuses = found }
+            DispatchQueue.main.async {
+                self.checking = false
+                if found != self.statuses { self.statuses = found }
+            }
         }
     }
+
+    deinit { timer?.invalidate() }
 }
 
 struct PermissionsSection: View {

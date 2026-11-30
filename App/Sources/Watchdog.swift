@@ -19,8 +19,11 @@ import os
 enum Watchdog {
     /// Seconds between looks.
     static let interval: TimeInterval = 5
-    /// How long the main thread may go without answering.
+    /// How long the main thread may go without answering while it is waiting on something.
     static let patience: TimeInterval = 45
+    /// How long it may go without answering while it is hard at work (reading in a very long
+    /// document, say). Work that long is slow, not stuck; work without end is stuck.
+    static let workingPatience: TimeInterval = 300
     /// How long an audio thread may run flat out.
     static let busyPatience: TimeInterval = 300
     /// The audio threads are looked at once in this many looks.
@@ -37,12 +40,26 @@ enum Watchdog {
     /// Counts the looks the main thread hasn't answered. Apart from the clock, for the tests.
     struct AnswerTracker {
         private(set) var unanswered = 0
+        /// Of those, the looks at which it was waiting, not working.
+        private(set) var waiting = 0
 
-        /// One look: `answered` says whether the last question was answered. True when the
-        /// main thread has been silent for `patience`.
-        mutating func look(answered: Bool, interval: TimeInterval, patience: TimeInterval) -> Bool {
-            unanswered = answered ? 0 : unanswered + 1
-            return TimeInterval(unanswered) * interval >= patience
+        /// One look: `answered` says whether the last question was answered, `working`
+        /// whether the main thread spent most of the time since the last look computing.
+        /// True when it has been silent and waiting for `patience` (it is stuck behind
+        /// something, as it was the day the app went dead), or silent for `workingPatience`
+        /// whatever it was doing. A main thread that is silent because it is busy with a
+        /// long piece of real work is given that longer time, and not started again in the
+        /// middle of it.
+        mutating func look(answered: Bool, working: Bool = false, interval: TimeInterval, patience: TimeInterval,
+                           workingPatience: TimeInterval = Watchdog.workingPatience) -> Bool {
+            guard !answered else {
+                unanswered = 0
+                waiting = 0
+                return false
+            }
+            unanswered += 1
+            if !working { waiting += 1 }
+            return TimeInterval(waiting) * interval >= patience || TimeInterval(unanswered) * interval >= workingPatience
         }
     }
 
@@ -83,11 +100,16 @@ enum Watchdog {
     nonisolated(unsafe) private static var restarting = false
     nonisolated(unsafe) private static var heldBack = false
     nonisolated(unsafe) private static var mainPatience = patience
+    /// The main thread, and the processor time it had used at the last look.
+    nonisolated(unsafe) private static var mainThread: thread_act_t?
+    nonisolated(unsafe) private static var mainUsed: (time: TimeInterval, at: TimeInterval)?
 
-    /// Starts watching. `patience` is shortened by the self-check.
+    /// Starts watching. `patience` is shortened by the self-check. Call on the main thread.
     static func start(patience: TimeInterval = Watchdog.patience) {
+        let main = Thread.isMainThread ? mach_thread_self() : nil
         queue.async {
             guard timer == nil else { return }
+            mainThread = main
             mainPatience = patience
             let source = DispatchSource.makeTimerSource(queue: queue)
             source.schedule(deadline: .now() + interval, repeating: interval, leeway: .seconds(1))
@@ -107,13 +129,44 @@ enum Watchdog {
             state = false
             return was
         }
-        if wasAnswered { DispatchQueue.main.async { answered.withLock { $0 = true } } }
-        if answers.look(answered: wasAnswered, interval: interval, patience: mainPatience) {
+        // Asked through the main run loop, not the main queue: a menu or a dialog that is
+        // open runs a loop of its own, which answers this but would not serve the main
+        // queue, and an app with its menu open is not stuck (see MainRunLoop).
+        if wasAnswered { MainRunLoop.perform { answered.withLock { $0 = true } } }
+        if answers.look(answered: wasAnswered, working: mainIsWorking(), interval: interval, patience: mainPatience) {
             return restart(.mainThread)
         }
         if looks % busyEvery == 0, busy.look(audioThreadTimes(), now: awakeTime(), patience: busyPatience) {
             restart(.audioThread)
         }
+    }
+
+    /// Whether the main thread spent at least half the time since the last look computing.
+    private static func mainIsWorking() -> Bool {
+        guard let mainThread, let used = processorTime(of: mainThread) else { return false }
+        let now = awakeTime()
+        defer { mainUsed = (used, now) }
+        guard let last = mainUsed, now > last.at else { return false }
+        return isWorking(used: used - last.time, over: now - last.at)
+    }
+
+    /// Apart from the clock, for the tests.
+    static func isWorking(used: TimeInterval, over elapsed: TimeInterval) -> Bool {
+        elapsed > 0 && used / elapsed >= 0.5
+    }
+
+    /// Processor time a thread has used so far.
+    static func processorTime(of thread: thread_act_t) -> TimeInterval? {
+        var info = thread_basic_info()
+        var size = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<natural_t>.size)
+        let got = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(size)) {
+                thread_info(thread, thread_flavor_t(THREAD_BASIC_INFO), $0, &size)
+            }
+        }
+        guard got == KERN_SUCCESS else { return nil }
+        func seconds(_ time: time_value_t) -> TimeInterval { TimeInterval(time.seconds) + TimeInterval(time.microseconds) / 1_000_000 }
+        return seconds(info.user_time) + seconds(info.system_time)
     }
 
     /// Seconds the Mac has been awake. Time asleep isn't counted, so a night with the lid
@@ -196,6 +249,23 @@ enum Watchdog {
             // Not a tidy quit: this copy is stuck, and a tidy quit would wait on what it's stuck on.
             _exit(1)
         }
+        // If the Mac never says whether the new copy started, don't wait on that for good:
+        // look again, and try again once the gap between restarts allows.
+        queue.asyncAfter(deadline: .now() + restartWait) {
+            guard restarting else { return }
+            log("No word on starting the app again; watching it once more.")
+            restarting = false
+        }
+    }
+
+    /// How long to wait to hear whether the new copy started.
+    static let restartWait: TimeInterval = 60
+
+    /// When the watchdog last started the app again, for the diagnostics report.
+    static var lastRestart: String {
+        let at = UserDefaults.standard.double(forKey: restartedAtKey)
+        guard at > 0 else { return "never" }
+        return Date(timeIntervalSince1970: at).formatted(date: .abbreviated, time: .shortened)
     }
 
     /// At launch: if this copy was started by the last one's watchdog, says so, once.

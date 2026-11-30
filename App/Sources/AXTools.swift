@@ -97,6 +97,11 @@ enum AX {
     /// The element in the middle of what the VoiceOver cursor is on.
     static func underVoiceOverCursor() -> AXUIElement? {
         guard let bounds = VoiceOverText.cursorBounds() else { return nil }
+        return element(atMiddleOf: bounds)
+    }
+
+    /// The element in the middle of a rectangle on the screen.
+    static func element(atMiddleOf bounds: CGRect) -> AXUIElement? {
         var found: AXUIElement?
         let point = CGPoint(x: bounds.midX, y: bounds.midY)
         let system = AXUIElementCreateSystemWide()
@@ -116,6 +121,7 @@ enum AX {
     /// Every element below `root`, depth first, up to `limit` elements.
     /// Stops after `seconds` too, so a slow app can't hold things up for long.
     static func descendants(of root: AXUIElement, limit: Int = 6000, seconds: TimeInterval = 8) -> [AXUIElement] {
+        MainThreadRule.check("walking another app's controls")
         var result: [AXUIElement] = []
         var stack = [root]
         let deadline = Date().addingTimeInterval(seconds)

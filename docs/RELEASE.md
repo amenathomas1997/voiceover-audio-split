@@ -4,7 +4,7 @@ Text to paste into App Store Connect, and the steps for the TestFlight beta (by 
 
 ## 1. Before each upload
 
-1. In `App/project.yml`, set a higher `CURRENT_PROJECT_VERSION`. The date and time works well, for example `202610221631`. For a new public version, also raise `MARKETING_VERSION`, for example to `1.1`. Then run `xcodegen` in `App/`.
+1. In `App/project.yml`, set a higher `CURRENT_PROJECT_VERSION`. The date and time works well, for example `202610221631`. For a new public version, also raise `MARKETING_VERSION`, for example to `1.1`. Then run `xcodegen` in `App/`. Change these in `project.yml`, not in Xcode: the Xcode project is made from that file, so a version, display name or category typed into Xcode's General tab is lost the next time the project is made. (The app's name and category come from `App/Resources/Info.plist`, whatever the General tab says.)
 2. Make sure CI passes on the commit.
 3. In Xcode, choose Product > Archive, then Distribute App, then App Store Connect. Or run `App/release.sh upload`.
 4. Add a section for the version to `CHANGELOG.md`.
@@ -217,7 +217,7 @@ An external group can have up to 10,000 testers. Internal testing is only for pe
 
 ## 10. App Store release
 
-Version 1.3 (build 202611231046) was submitted for App Review on 29 November 2026. It took the place of version 1.2 (build 202611221820), which was submitted on 23 November 2026 and taken out of review after six days of waiting, before a reviewer had picked it up. The app has not been released yet, so the version page has no What's New box; that box appears from the first update on. What was entered, so the next version can match it:
+Version 1.4 (build 202611301036) was archived and uploaded from Xcode on 30 November 2026 and submitted for App Review the same day. It is 1.3 with the fixes for the app going dead and for slow keys (see the changelog), and it took the place of version 1.3 (build 202611231046), submitted on 29 November 2026. That one had itself replaced version 1.2 (build 202611221820), submitted on 23 November 2026 and taken out of review after six days of waiting. No reviewer had picked up either before it was replaced. The app has not been released yet, so the version page has no What's New box; that box appears from the first update on. What was entered for 1.2 and 1.3, so the next version can match it:
 
 - **App Information:** the subtitle, categories and custom license agreement from section 2. Content rights: yes, the app accesses third-party content (radio, podcasts, audiobooks, news, Wikipedia) and has the necessary rights. Age rating: "no" or "none" to every question, which gives 4+.
 - **Pricing and Availability:** free. Every country and region except China mainland, which needs a security assessment and an AI services filing first (App Compliance lists both).

@@ -2,6 +2,10 @@
 
 ## Next
 
+## 1.4, build 202611301051, 30 November 2026
+
+Out on 30 November 2026 as the GitHub release v1.4, which is what the website's download and Check for Updates offer, and, as build 202611301036, uploaded to the App Store for review. It is everything that was to be 1.3 (which went to TestFlight on 23 November and no further) together with the fixes found on 30 November.
+
 - **Fixed: the app going dead after a day or two, often noticed on opening the lid.** Found on a Mac where it had happened: the app was still there, but its menu and every shortcut were dead. Keep Audio Awake kept a headset awake by looping a silent recording through an audio player, and after a day or so that player's audio thread got stuck copying at full speed. It used a whole processor core, kept the Mac from sleeping (the battery went from full to 56% overnight) and held a lock that the rest of the app's sound, and then its main thread, waited on for good. Keep Audio Awake now sends silence straight to the output device, with no player and nothing that can loop.
 - **Fixed: VoiceOver feeling slow while the app is running.** Every key pressed on the Mac passes through the app's shortcut listener before VoiceOver or any app gets it. The listener was on the app's main thread, so each key waited for whatever the app was doing at that moment. It now has a thread of its own. Measured: a key passes in about 0.3 thousandths of a second, the same whether the main thread is free or held up for three seconds. A lesson, practice or the typing trainer is asked about a key for a quarter of a second at most; after that the key goes on to the app in front.
 - **Fixed: the app seeming not to have started after logging in or waking.** When the Mac's sound devices change (logging in, opening the lid, a headset waking), the app read them on its main thread, and a device that is slow to answer held up the menu and the shortcuts for as long as it took. They are read on a thread of their own now.

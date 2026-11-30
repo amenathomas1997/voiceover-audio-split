@@ -4,6 +4,7 @@
 // layer key. Digits 1 to 9 stay reserved for presets, slash for layer help.
 
 import AppKit
+import os
 
 enum Command: String, CaseIterable, Identifiable, Codable {
     case speechLeft, speechRight, speechLouder, othersLouder, status, menu
@@ -241,18 +242,25 @@ struct Key: Identifiable, Hashable {
 
 /// The current key for each command: the default, unless changed in Settings.
 enum KeyMap {
-    /// Read on the event tap thread; rebuilt on main when the setting changes.
-    nonisolated(unsafe) private(set) static var commandForKey: [Int64: Command] = build([:])
+    private struct Table {
+        var commands: [Int64: Command]
+        var users: [Int64: UUID]
+    }
+    /// Read on the key thread for every key pressed; rebuilt on the main thread when the
+    /// setting changes. Behind a lock, so neither ever sees the other halfway through.
+    private static let table = OSAllocatedUnfairLock<Table>(uncheckedState: Table(commands: build([:]), users: [:]))
+
+    static var commandForKey: [Int64: Command] { table.withLockUnchecked { $0.commands } }
     /// Keys of the user's own commands (scripts and shortcuts), on keys no built-in command uses.
-    nonisolated(unsafe) private(set) static var userCommandForKey: [Int64: UUID] = [:]
+    static var userCommandForKey: [Int64: UUID] { table.withLockUnchecked { $0.users } }
 
     static func update(custom: [String: Int64], userCommands: [UserCommand] = []) {
-        commandForKey = build(custom)
+        let commands = build(custom)
         var users: [Int64: UUID] = [:]
         for command in userCommands {
-            if let key = command.key, commandForKey[key] == nil { users[key] = command.id }
+            if let key = command.key, commands[key] == nil { users[key] = command.id }
         }
-        userCommandForKey = users
+        table.withLockUnchecked { $0 = Table(commands: commands, users: users) }
     }
 
     /// Keys the user chose always win. A command whose default key is already

@@ -116,20 +116,25 @@ enum SystemEvents {
 
     // MARK: Devices
 
+    /// The devices are read on the devices queue, never the main thread: a device that is
+    /// slow to answer (a headset asleep, the Mac just woken) must not hold up the app.
     private static func watchDevices() {
-        knownDevices = Set(outputDevices().map(\.name))
+        AudioSystem.queue.async { knownDevices = Set(outputDevices().map(\.name)) }
         var addr = address(kAudioHardwarePropertyDevices)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, .main) { _, _ in
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, AudioSystem.queue) { _, _ in
             // Device lists change in bursts while a device connects.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            AudioSystem.queue.asyncAfter(deadline: .now() + 1) {
                 let current = Set(outputDevices().map(\.name))
                 let added = current.subtracting(knownDevices), removed = knownDevices.subtracting(current)
                 knownDevices = current
-                guard Preferences.shared.announceDevices else { return }
-                var said: [String] = []
-                if !added.isEmpty { said.append(String(localized: "\(ListFormatter.localizedString(byJoining: added.sorted())) connected")) }
-                if !removed.isEmpty { said.append(String(localized: "\(ListFormatter.localizedString(byJoining: removed.sorted())) disconnected")) }
-                if !said.isEmpty { Announcer.say(said.joined(separator: ". ")) }
+                guard !added.isEmpty || !removed.isEmpty else { return }
+                DispatchQueue.main.async {
+                    guard Preferences.shared.announceDevices else { return }
+                    var said: [String] = []
+                    if !added.isEmpty { said.append(String(localized: "\(ListFormatter.localizedString(byJoining: added.sorted())) connected")) }
+                    if !removed.isEmpty { said.append(String(localized: "\(ListFormatter.localizedString(byJoining: removed.sorted())) disconnected")) }
+                    if !said.isEmpty { Announcer.say(said.joined(separator: ". ")) }
+                }
             }
         }
     }

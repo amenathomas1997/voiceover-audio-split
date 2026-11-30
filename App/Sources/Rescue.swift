@@ -7,79 +7,124 @@
 //     in the system voice while VoiceOver is off.
 
 import AppKit
-import AVFoundation
+import CoreAudio
 
+/// Keeps the output device running by sending it silence, so a headset doesn't fall asleep
+/// between phrases.
+///
+/// The silence is written straight to the device, with nothing in between. It used to be
+/// a one-second silent recording looped by an audio player, and on the user's Mac that
+/// player's own audio thread got stuck copying, at full speed, for a whole day: it used a
+/// processor core, kept the Mac from sleeping, and held a lock that the rest of the app's
+/// sound (and its main thread) then waited on for good. With no player there is nothing
+/// left here that can loop.
 enum KeepAudioAwake {
-    private static let engine = AVAudioEngine()
-    private static let player = AVAudioPlayerNode()
-    private static var observer: NSObjectProtocol?
-    /// Off the main thread, like the tones: starting sound on a sleeping wireless headset
-    /// can block for most of a minute, and the main thread carries the keyboard shortcuts.
+    /// Off the main thread: starting sound on a sleeping wireless headset can block for most
+    /// of a minute, and nothing else should wait for that. Everything below is used on this
+    /// queue only.
     private static let queue = DispatchQueue(label: "VoiceOverAudioSplit.keep-awake")
-    private static var wanted: Bool { UserDefaults.standard.bool(forKey: "keepAudioAwake") }
+    nonisolated(unsafe) private static var wanted = false
+    nonisolated(unsafe) private static var device = AudioDeviceID(kAudioObjectUnknown)
+    nonisolated(unsafe) private static var proc: AudioDeviceIOProcID?
+    nonisolated(unsafe) private static var listening = false
+    nonisolated(unsafe) private static var pending: DispatchWorkItem?
+    /// Tries left on an output that wouldn't start (just woken, still connecting).
+    nonisolated(unsafe) private static var triesLeft = 0
+    static let tries = 6
 
     static func update(enabled: Bool) {
-        queue.async { enabled ? start() : stop() }
+        queue.async {
+            wanted = enabled
+            if enabled { listen() }
+            triesLeft = tries
+            follow()
+        }
     }
 
-    private static func start(retry: Bool = true) {
-        guard !engine.isRunning else { return }
-        let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
-        // One second of digital silence, looped.
-        let silence = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44100)!
-        silence.frameLength = silence.frameCapacity
-        var playing = false
-        // Connecting, starting and playing all throw Objective-C exceptions on a broken
-        // graph; caught, not fatal.
-        let problem = Tones.caught {
-            // Connected again every time: after the output changes the old connection is
-            // dead, and a player left on it throws on every later start. (Skipping this once
-            // the player was attached, Keep Audio Awake stayed off after the first headset
-            // change until the app was restarted.)
-            if engine.attachedNodes.contains(player) {
-                player.stop()
-                engine.disconnectNodeOutput(player)
-            } else {
-                engine.attach(player)
-            }
-            engine.connect(player, to: engine.mainMixerNode, format: format)
-            do {
-                try engine.start()
-            } catch {
-                log("Keep audio awake could not start: \(error)")
-                return
-            }
-            player.scheduleBuffer(silence, at: nil, options: .loops)
-            player.play()
-            playing = true
+    /// Whether silence is being sent now. For the self-check.
+    static func isRunning() -> Bool { queue.sync { proc != nil } }
+
+    /// Counts every pass of silence, so the self-check can see it running. Written on the
+    /// audio thread and only compared for change elsewhere, so an exact value doesn't matter.
+    nonisolated(unsafe) private(set) static var passes: UInt64 = 0
+
+    /// Runs on the audio thread: nothing but clearing what is about to be played.
+    private static let silence: AudioDeviceIOBlock = { _, _, _, output, _ in
+        passes &+= 1
+        for buffer in UnsafeMutableAudioBufferListPointer(output) {
+            if let data = buffer.mData { memset(data, 0, Int(buffer.mDataByteSize)) }
         }
-        if let problem { log("Keep audio awake could not play: \(problem)") }
-        // A new output device (headphones plugged in) stops the engine; start again on it.
-        observer = observer ?? NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+    }
+
+    /// The output changes when headphones are plugged in, a headset wakes or the Mac does:
+    /// each time, look again, once the burst of changes has settled.
+    private static func listen() {
+        guard !listening else { return }
+        listening = true
+        for selector in [kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices] {
+            var addr = address(selector)
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, queue) { _, _ in
+                triesLeft = tries
+                followSoon(after: 0.5)
+            }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: nil
         ) { _ in
             queue.async {
-                guard wanted else { return }
-                stop()
-                start()
+                triesLeft = tries
+                followSoon(after: 3)
             }
         }
-        guard playing else {
-            engine.stop()
-            // The output may not be ready yet (just woken, still connecting): once more, shortly.
-            if retry {
-                queue.asyncAfter(deadline: .now() + 2) {
-                    if wanted { start(retry: false) }
+    }
+
+    private static func followSoon(after seconds: TimeInterval) {
+        pending?.cancel()
+        let work = DispatchWorkItem { follow() }
+        pending = work
+        queue.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    /// Sends silence to the output in use now; moves when the output does; stops when it's
+    /// no longer wanted.
+    private static func follow() {
+        pending?.cancel()
+        pending = nil
+        guard wanted else { return stop() }
+        let output = defaultOutputDevice()
+        if proc != nil, output == device, readValue(device, kAudioDevicePropertyDeviceIsAlive, default: UInt32(0)) != 0 { return }
+        stop()
+        var status = kAudioHardwareBadDeviceError
+        if output != kAudioObjectUnknown {
+            var made: AudioDeviceIOProcID?
+            status = AudioDeviceCreateIOProcIDWithBlock(&made, output, nil, silence)
+            if status == noErr, let made {
+                status = AudioDeviceStart(output, made)
+                if status == noErr {
+                    device = output
+                    proc = made
+                    log("Keeping audio awake.")
+                    return
                 }
+                AudioDeviceDestroyIOProcID(output, made)
             }
-            return
         }
-        log("Keeping audio awake.")
+        // The output may not be ready yet: a few more tries, then wait for it to change.
+        triesLeft -= 1
+        if triesLeft > 0 {
+            followSoon(after: 5)
+        } else {
+            log("Keep audio awake could not start (OSStatus \(status)); waiting for the output to change.")
+        }
     }
 
     private static func stop() {
-        _ = Tones.caught { player.stop() }
-        engine.stop()
+        if let proc, device != kAudioObjectUnknown {
+            AudioDeviceStop(device, proc)
+            AudioDeviceDestroyIOProcID(device, proc)
+        }
+        proc = nil
+        device = AudioDeviceID(kAudioObjectUnknown)
     }
 }
 

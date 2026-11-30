@@ -148,7 +148,8 @@ enum Agenda {
 
     /// Today's and this week's events, read off the main thread.
     private static func events(_ done: @escaping @MainActor ([AgendaEvent]) -> Void) {
-        let store = store
+        // The store is made to be used from any thread; the compiler isn't told so.
+        nonisolated(unsafe) let store = store
         DispatchQueue.global(qos: .userInitiated).async {
             let now = Date()
             let predicate = store.predicateForEvents(withStart: now.addingTimeInterval(-12 * 3600),

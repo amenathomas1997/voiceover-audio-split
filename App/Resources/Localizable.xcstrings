@@ -55985,6 +55985,28 @@
         }
       }
     },
+    "VoiceOver Audio Split had stopped responding, so it has started itself again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver Audio Split hat nicht mehr reagiert und hat sich deshalb selbst neu gestartet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver Audio Split había dejado de responder, así que se ha reiniciado solo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver Audio Split ne répondait plus et s’est donc relancé de lui-même."
+          }
+        }
+      }
+    },
     "VoiceOver Audio Split puts VoiceOver speech in one ear and other sounds in the other. A few permissions are needed first." : {
       "localizations" : {
         "de" : {

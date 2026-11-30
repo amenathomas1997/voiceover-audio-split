@@ -5,9 +5,16 @@
 // The left-hand key of the same kind is left alone, so for example Left Option +
 // arrows still move by word in text.
 // Needs Accessibility permission (System Settings > Privacy & Security).
+//
+// Every key pressed on the Mac passes through the listener here before it reaches
+// VoiceOver or any app, so the listener has a thread of its own. On the main thread
+// (where it used to be) each key waited for whatever the app was doing at that
+// moment, and VoiceOver felt slow; when the main thread was stuck, macOS switched
+// the listener off and the shortcuts were gone until the app was restarted.
 
 import AppKit
 import ApplicationServices
+import os
 
 enum Hotkeys {
     private enum Action: Equatable {
@@ -36,16 +43,33 @@ enum Hotkeys {
         }
     }
 
+    typealias KeyObserver = (Int64, CGEventFlags, NSEvent?) -> Bool
+
+    /// What the key thread needs to know, set from the main thread.
+    private struct Shared {
+        var modifier = ShortcutModifier.option
+        var observer: KeyObserver?
+        var answerWaiting = false
+    }
+    private static let shared = OSAllocatedUnfairLock<Shared>(uncheckedState: Shared())
+
+    /// The listener, and the two notes below it, belong to the key thread alone.
     nonisolated(unsafe) private static var tap: CFMachPort?
     /// Keys whose press was taken as a shortcut; their release is taken too, so
     /// VoiceOver and other apps never see half of a keystroke.
     nonisolated(unsafe) private static var swallowedKeys = Set<Int64>()
-    /// Read on the event tap thread; written on main when the setting changes.
-    nonisolated(unsafe) static var modifier = ShortcutModifier.option
+    /// The right-hand key that starts a shortcut. Set on the main thread when the setting changes.
+    static var modifier: ShortcutModifier {
+        get { shared.withLockUnchecked { $0.modifier } }
+        set { shared.withLockUnchecked { $0.modifier = newValue } }
+    }
     /// While set (VoiceOver lessons and practice, the typing trainer), sees every key press
-    /// first, with the key event for its characters; returning true takes the key.
-    nonisolated(unsafe) static var keyObserver: ((Int64, CGEventFlags, NSEvent?) -> Bool)? {
-        didSet {
+    /// first, with the key event for its characters; returning true takes the key. Set it
+    /// on the main thread; it is asked there too.
+    static var keyObserver: KeyObserver? {
+        get { shared.withLockUnchecked { $0.observer } }
+        set {
+            shared.withLockUnchecked { $0.observer = newValue }
             keyObserverGeneration &+= 1
             keyObserverIsBrief = false
             // Whoever had the keys can notice it no longer does (Screen OCR leaves its mode).
@@ -55,7 +79,16 @@ enum Hotkeys {
     /// While set (a sound change waiting to be kept or undone), the shortcut modifier with
     /// Return answers yes and with Escape answers no, wherever the keyboard is. That way
     /// the question doesn't have to take the keyboard away from the app being used.
-    nonisolated(unsafe) static var answer: ((Bool) -> Void)?
+    /// Set and called on the main thread.
+    nonisolated(unsafe) static var answer: ((Bool) -> Void)? {
+        didSet {
+            let waiting = answer != nil
+            shared.withLockUnchecked { $0.answerWaiting = waiting }
+        }
+    }
+    /// How long a key waits for an observer on the main thread before it goes on to the app
+    /// in front. Longer than this and typing itself would feel held up.
+    static let observerPatience: TimeInterval = 0.25
     /// Posted whenever the observer is set or cleared.
     static let observerChanged = Notification.Name("VoiceOverAudioSplit.keyObserverChanged")
     /// Set, after taking the keys, by an observer that only waits a few seconds for one key
@@ -67,17 +100,48 @@ enum Hotkeys {
 
     static var isTrusted: Bool { AXIsProcessTrusted() }
 
-    /// Asks for Accessibility permission if needed, then keeps trying until it is granted.
-    static func start() {
-        let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary)
-        if installTap() { return }
-        log("Waiting for Accessibility permission.")
-        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { timer in
-            if installTap() { timer.invalidate() }
+    nonisolated(unsafe) private static var started = false
+
+    /// Asks for Accessibility permission if needed, then listens on a thread of its own,
+    /// which keeps trying until the permission is granted. Call on the main thread.
+    static func start(askingForPermission: Bool = true) {
+        if askingForPermission {
+            let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+            _ = AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary)
         }
+        guard !started else { return }
+        started = true
+        let thread = Thread { run() }
+        thread.name = "VoiceOverAudioSplit.keys"
+        thread.qualityOfService = .userInteractive
+        thread.start()
     }
 
+    /// The key thread: makes the listener, waiting for permission if it has to, then serves it.
+    private static func run() {
+        var waiting = false
+        while !installTap() {
+            if !waiting { log("Waiting for Accessibility permission.") }
+            waiting = true
+            Thread.sleep(forTimeInterval: 2)
+        }
+        // macOS switches a listener off when the app is slow to answer, and says so only
+        // through the listener itself. Looked at every few seconds as well, a listener that
+        // stayed off is found and switched back on. (On this thread, so it still happens
+        // while the main thread is busy.)
+        let check = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + 10, 10, 0, 0) { _ in
+            guard let tap, !CGEvent.tapIsEnabled(tap: tap) else { return }
+            CGEvent.tapEnable(tap: tap, enable: true)
+            log("The shortcut listener was off; switched back on.")
+        }
+        CFRunLoopAddTimer(CFRunLoopGetCurrent(), check, .commonModes)
+        CFRunLoopRun()
+    }
+
+    /// Whether the calling thread is the one the listener runs on. For the self-check.
+    static var onKeyThread: Bool { Thread.current.name == "VoiceOverAudioSplit.keys" }
+
+    /// Makes the listener on the calling thread, which must be the key thread.
     private static func installTap() -> Bool {
         guard tap == nil else { return true }
         let mask = CGEventMask(1 << CGEventType.keyDown.rawValue) | CGEventMask(1 << CGEventType.keyUp.rawValue)
@@ -99,18 +163,46 @@ enum Hotkeys {
         }
         guard let newTap = created else { return false }
         tap = newTap
-        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, newTap, 0), .commonModes)
+        CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, newTap, 0), .commonModes)
         CGEvent.tapEnable(tap: newTap, enable: true)
         log("Listening for shortcuts at the \(level) level.")
-        // macOS switches a listener off when the app is slow to answer, and says so only
-        // through the listener itself. Looked at every few seconds as well, a listener that
-        // stayed off is found and switched back on.
-        Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in
-            guard let tap, !CGEvent.tapIsEnabled(tap: tap) else { return }
-            CGEvent.tapEnable(tap: tap, enable: true)
-            log("The shortcut listener was off; switched back on.")
-        }
         return true
+    }
+
+    /// Asks an observer about a key. Observers work with the app's windows, so they're asked
+    /// on the main thread; if that thread is busy for longer than a key should ever wait, the
+    /// key goes on to the app in front and the observer isn't asked about it after all.
+    private static func ask(_ observer: @escaping KeyObserver, _ keyCode: Int64, _ event: CGEvent) -> Bool {
+        enum Stage { case waiting, asking, givenUp }
+        final class Answer: @unchecked Sendable { var taken = false }
+        let stage = OSAllocatedUnfairLock(initialState: Stage.waiting)
+        let answer = Answer()
+        let done = DispatchSemaphore(value: 0)
+        let flags = event.flags
+        nonisolated(unsafe) let copy = event.copy()
+        DispatchQueue.main.async {
+            let go = stage.withLock { stage -> Bool in
+                guard stage == .waiting else { return false }
+                stage = .asking
+                return true
+            }
+            guard go else { return }
+            answer.taken = observer(keyCode, flags, copy.flatMap { NSEvent(cgEvent: $0) })
+            done.signal()
+        }
+        if done.wait(timeout: .now() + observerPatience) == .success { return answer.taken }
+        let givenUp = stage.withLock { stage -> Bool in
+            guard stage == .waiting else { return false }
+            stage = .givenUp
+            return true
+        }
+        if givenUp {
+            log("A key went on without its lesson or practice seeing it: the app was busy.")
+            return false
+        }
+        // It is being asked this very moment: its answer is on the way.
+        done.wait()
+        return answer.taken
     }
 
     private static func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
@@ -119,6 +211,12 @@ enum Hotkeys {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return Unmanaged.passUnretained(event)
         }
+        #if DEBUG
+        if event.getIntegerValueField(.eventSourceUserData) == checkMark {
+            if type == .keyDown { checkSeen?(onKeyThread) }
+            return nil
+        }
+        #endif
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         if type == .keyUp {
             return swallowedKeys.remove(keyCode) != nil ? nil : Unmanaged.passUnretained(event)
@@ -130,8 +228,8 @@ enum Hotkeys {
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         if isRepeat && swallowedKeys.contains(keyCode) { return nil }
 
-        if let observer = keyObserver, event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
-           observer(keyCode, event.flags, NSEvent(cgEvent: event)) {
+        let state = shared.withLockUnchecked { $0 }
+        if let observer = state.observer, !isRepeat, ask(observer, keyCode, event) {
             swallowedKeys.insert(keyCode)
             return nil
         }
@@ -151,9 +249,9 @@ enum Hotkeys {
         }
 
         let flags = event.flags
-        let (flag, rightBit, leftBit) = bits(for: modifier)
+        let (flag, rightBit, leftBit) = bits(for: state.modifier)
         let otherModifiers = CGEventFlags([.maskCommand, .maskControl, .maskShift, .maskAlternate]).subtracting(flag)
-        if answer != nil, keyCode == Key.returnKey || keyCode == Key.escape,
+        if state.answerWaiting, keyCode == Key.returnKey || keyCode == Key.escape,
            flags.contains(flag), flags.rawValue & rightBit != 0, flags.rawValue & leftBit == 0,
            flags.intersection(otherModifiers).isEmpty {
             swallowedKeys.insert(keyCode)
@@ -184,6 +282,15 @@ enum Hotkeys {
         }
         return nil
     }
+
+    #if DEBUG
+    /// Marks the self-check's own key presses, so the listener takes them and no app sees them.
+    static let checkMark: Int64 = 0x564F4153
+    /// Called on the key thread when a marked key arrives; says whether it came on that thread.
+    nonisolated(unsafe) static var checkSeen: ((Bool) -> Void)?
+    /// Whether the listener exists yet. For the self-check.
+    static var isListening: Bool { tap != nil }
+    #endif
 
     private static func perform(_ action: Action) {
         // In input help, every key except input help itself says what it does instead.

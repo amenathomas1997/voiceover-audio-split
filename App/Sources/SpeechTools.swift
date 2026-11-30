@@ -45,7 +45,7 @@ final class SpeechHistory: ObservableObject {
     private func poll() {
         guard NSWorkspace.shared.isVoiceOverEnabled,
               // Checked several times a second, so failures aren't logged.
-              let text = VoiceOverText.run("return content of last phrase", logErrors: false),
+              let text = VoiceOverText.run("return content of last phrase", logErrors: false, keep: true),
               !text.isEmpty, text != lastText else { return }
         lastText = text
         let phrase = SpokenPhrase(time: Date(), text: text)
@@ -77,6 +77,10 @@ enum AppleScriptRunner {
 
     /// Apps that didn't answer in time, and until when they're left alone.
     private static let resting = OSAllocatedUnfairLock(initialState: [String: Date]())
+    /// Scripts kept ready to run again, by their text. Used on the queue only.
+    nonisolated(unsafe) private static var kept: [String: NSAppleScript] = [:]
+    /// How many scripts are kept (for the tests).
+    static var keptCount: Int { queue.sync { kept.count } }
 
     /// The script inside AppleScript's own time limit.
     static func limited(_ source: String) -> String {
@@ -97,14 +101,22 @@ enum AppleScriptRunner {
     /// `target` names the app the script talks to: one that doesn't answer within the time
     /// limit isn't asked again for a while, so the scripts queued behind it fail at once
     /// instead of each waiting its turn to time out.
+    /// `keep` is for a fixed script that is run over and over (VoiceOver is asked for its
+    /// last phrase three times a second): it is made once and kept. Making it afresh each
+    /// time took a hundred times as long and set off a round of the system's security
+    /// checks every time, all day.
     @discardableResult
-    static func run(_ source: String, target: String? = nil, logErrors: Bool = true) -> String? {
+    static func run(_ source: String, target: String? = nil, logErrors: Bool = true, keep: Bool = false) -> String? {
         queue.sync {
             // Checked here, on the queue: scripts that queued up behind a hung one see its result.
             if let target, isResting(target) { return nil }
             var error: NSDictionary?
-            let result = NSAppleScript(source: limited(source))?.executeAndReturnError(&error)
+            let script = (keep ? kept[source] : nil) ?? NSAppleScript(source: limited(source))
+            if keep { kept[source] = script }
+            let result = script?.executeAndReturnError(&error)
             if let error {
+                // A kept script that failed is made afresh next time.
+                kept[source] = nil
                 if let target, (error[NSAppleScript.errorNumber] as? Int) == timedOut {
                     rest(target, until: Date().addingTimeInterval(restSeconds))
                     log("AppleScript: \(target) didn't answer in \(timeoutSeconds) seconds; leaving it alone for \(Int(restSeconds)).")
@@ -122,8 +134,9 @@ enum VoiceOverText {
     /// Runs one line of AppleScript inside `tell application "VoiceOver"` and
     /// returns the text result, or nil on failure. Don't call from the main thread.
     @discardableResult
-    static func run(_ line: String, logErrors: Bool = true) -> String? {
-        AppleScriptRunner.run("tell application id \"com.apple.VoiceOver\" to \(line)", target: "com.apple.VoiceOver", logErrors: logErrors)
+    static func run(_ line: String, logErrors: Bool = true, keep: Bool = false) -> String? {
+        AppleScriptRunner.run("tell application id \"com.apple.VoiceOver\" to \(line)", target: "com.apple.VoiceOver",
+                              logErrors: logErrors, keep: keep)
     }
 
     /// Escapes text for use inside an AppleScript string.
@@ -139,7 +152,7 @@ enum VoiceOverText {
     /// Where the VoiceOver cursor is, in top-left based screen coordinates.
     static func cursorBounds() -> CGRect? {
         guard let text = run("set b to bounds of vo cursor\nreturn (item 1 of b as text) & \",\" & (item 2 of b as text) & \",\" "
-                             + "& (item 3 of b as text) & \",\" & (item 4 of b as text)", logErrors: false) else { return nil }
+                             + "& (item 3 of b as text) & \",\" & (item 4 of b as text)", logErrors: false, keep: true) else { return nil }
         let values = text.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
         guard values.count == 4 else { return nil }
         return CGRect(x: values[0], y: values[1], width: values[2] - values[0], height: values[3] - values[1])

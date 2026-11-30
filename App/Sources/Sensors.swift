@@ -72,10 +72,13 @@ enum SensorWatch {
 
     /// Whether another app has any camera on, including an iPhone through Continuity Camera.
     static func cameraInUse() -> Bool {
-        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
-                                         mediaType: .video, position: .unspecified)
-            .devices.contains { $0.isInUseByAnotherApplication }
+        cameras.devices.contains { $0.isInUseByAnotherApplication }
     }
+
+    /// One search for cameras, kept: it follows cameras coming and going by itself. (A new
+    /// search was made every second, which is far more work than asking the one already there.)
+    private static let cameras = AVCaptureDevice.DiscoverySession(
+        deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera], mediaType: .video, position: .unspecified)
 
     /// Names of the apps recording from any microphone, not counting this app.
     static func appsUsingMicrophone() -> [String] {

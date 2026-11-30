@@ -4,8 +4,15 @@
 
 import AppKit
 import CoreAudio
+import os
 
 enum AudioSystem {
+    /// Where the app looks at the Mac's sound devices when they change. Never the main
+    /// thread: reading a device can wait a long time (a wireless headset asleep, the Mac
+    /// just woken), and once it waited for good, which left the menu and every shortcut
+    /// dead until the app was restarted.
+    static let queue = DispatchQueue(label: "VoiceOverAudioSplit.devices", qos: .utility)
+
     /// What kind of device it is, for logs and the diagnostics report: how it's connected,
     /// its channels and its rate, which help find a problem, and not its name, which is
     /// often the owner's.
@@ -31,7 +38,12 @@ enum AudioSystem {
     /// AirPods automatic switching can take the sound back a second or two after
     /// a switch (for example while a call app is using audio); within this window
     /// the choice is put back, a few times at most.
-    private static var held: (device: AudioDeviceID, from: AudioDeviceID, until: Date, restores: Int)?
+    private static let heldChoice = OSAllocatedUnfairLock<(device: AudioDeviceID, from: AudioDeviceID, until: Date, restores: Int)?>(uncheckedState: nil)
+    /// Set by the shortcut on the main thread and looked at on the devices queue.
+    private static var held: (device: AudioDeviceID, from: AudioDeviceID, until: Date, restores: Int)? {
+        get { heldChoice.withLockUnchecked { $0 } }
+        set { heldChoice.withLockUnchecked { $0 = newValue } }
+    }
     private static var watchingOutput = false
 
     /// Switches to the next output device and returns its name.
@@ -75,7 +87,7 @@ enum AudioSystem {
         guard !watchingOutput else { return }
         watchingOutput = true
         var addr = address(kAudioHardwarePropertyDefaultOutputDevice)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, .main) { _, _ in
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, queue) { _, _ in
             guard let choice = held, choice.until > Date() else { return }
             let current = defaultOutputDevice()
             guard current != choice.device, outputDevices().contains(where: { $0.id == choice.device }),
@@ -91,13 +103,15 @@ enum AudioSystem {
             }
             let taker = outputDevices().first { $0.id == current }?.name ?? "Another device"
             if choice.restores < 8 {
-                held?.restores += 1
+                heldChoice.withLockUnchecked { $0?.restores += 1 }
                 log("Output taken back by another device; restoring the chosen one.")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { setDefaultOutput(choice.device) }
+                queue.asyncAfter(deadline: .now() + 0.3) { setDefaultOutput(choice.device) }
             } else {
                 held = nil
                 log("Output keeps being taken back by another device; giving up.")
-                Announcer.say(String(localized: "\(taker) keeps taking the sound back. To stop this, open \(taker) in System Settings and set Connect to This Mac to When Last Connected to This Mac."))
+                DispatchQueue.main.async {
+                    Announcer.say(String(localized: "\(taker) keeps taking the sound back. To stop this, open \(taker) in System Settings and set Connect to This Mac to When Last Connected to This Mac."))
+                }
             }
         }
     }
@@ -149,15 +163,19 @@ enum AudioSystem {
     static func start() {
         guard !watchingInputs else { return }
         watchingInputs = true
-        if isMicMuted { _ = inputDevices().map { setMuted($0, true) } }
+        queue.async {
+            if isMicMuted { _ = inputDevices().map { setMuted($0, true) } }
+        }
         // A microphone that appears or becomes active while muted gets muted too.
         for selector in [kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDevices] {
             var addr = address(selector)
-            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, .main) { _, _ in
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, queue) { _, _ in
                 if isMicMuted { _ = inputDevices().map { setMuted($0, true) } }
                 // A microphone turned down while muted, and unplugged before unmuting, comes back at its volume.
                 else {
                     let saved = savedVolumes
+                    // Nothing was turned down, so there is nothing to look for: most changes end here.
+                    guard !saved.isEmpty else { return }
                     for device in inputDevices() where saved[deviceUID(device)] != nil { _ = setMuted(device, false) }
                 }
             }

@@ -12,6 +12,10 @@ import WebKit
 
 @main
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    #if DEBUG
+    /// For the Keep Audio Awake self-check: how many audio threads the watchdog could see.
+    nonisolated(unsafe) static var audioThreadsWhileAwake = 0
+    #endif
     private var statusItem: NSStatusItem!
     /// Said once per launch when the menu bar has no room for the icon.
     private var saidIconHidden = false
@@ -430,6 +434,94 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
+        // The keyboard listener keeps answering while the main thread is busy. Sends key
+        // presses of its own, marked so that the listener takes them and no app ever sees
+        // them: first with the main thread free, then with it held for three seconds. Logs
+        // how long each took to arrive. Needs Accessibility permission for this copy.
+        if CommandLine.arguments.contains("--check-keys") {
+            Hotkeys.start(askingForPermission: false)
+            DispatchQueue.global(qos: .userInitiated).async {
+                var waited = 0.0
+                while !Hotkeys.isListening && waited < 8 {
+                    Thread.sleep(forTimeInterval: 0.25)
+                    waited += 0.25
+                }
+                guard Hotkeys.isListening else {
+                    log("Check: keys: no listener after \(Int(waited)) seconds (this copy needs Accessibility permission)")
+                    return DispatchQueue.main.async { NSApp.terminate(nil) }
+                }
+                let seen = DispatchSemaphore(value: 0)
+                let onKeyThread = OSAllocatedUnfairLock(initialState: true)
+                Hotkeys.checkSeen = { there in
+                    if !there { onKeyThread.withLock { $0 = false } }
+                    seen.signal()
+                }
+                // F20: a key nothing uses, in case the listener didn't take it after all.
+                func press() -> String {
+                    guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 0x5A, keyDown: true),
+                          let up = CGEvent(keyboardEventSource: nil, virtualKey: 0x5A, keyDown: false) else { return "no event" }
+                    down.setIntegerValueField(.eventSourceUserData, value: Hotkeys.checkMark)
+                    up.setIntegerValueField(.eventSourceUserData, value: Hotkeys.checkMark)
+                    let sent = DispatchTime.now()
+                    down.post(tap: .cghidEventTap)
+                    let arrived = seen.wait(timeout: .now() + 4) == .success
+                    let took = Double(DispatchTime.now().uptimeNanoseconds - sent.uptimeNanoseconds) / 1_000_000
+                    up.post(tap: .cghidEventTap)
+                    Thread.sleep(forTimeInterval: 0.15)
+                    return arrived ? String(format: "%.1f", took) : "lost"
+                }
+                Thread.sleep(forTimeInterval: 0.5)
+                let free = (0..<5).map { _ in press() }
+                DispatchQueue.main.async {
+                    log("Check: keys: holding the main thread for three seconds")
+                    Thread.sleep(forTimeInterval: 3)
+                }
+                Thread.sleep(forTimeInterval: 0.4)
+                let held = (0..<5).map { _ in press() }
+                log("Check: keys: milliseconds to arrive, main thread free = \(free.joined(separator: ", ")); main thread held = \(held.joined(separator: ", ")); on the key thread = \(onKeyThread.withLock { $0 })")
+                DispatchQueue.main.async { NSApp.terminate(nil) }
+            }
+            return
+        }
+        // The watchdog: holds the main thread for good, and expects the app to start itself
+        // again within a quarter of a minute. The new copy logs that it was started, and quits.
+        if CommandLine.arguments.contains("--check-watchdog") {
+            UserDefaults.standard.removeObject(forKey: "watchdogRestartedAt")
+            // A sandboxed app can't hand its new copy any arguments, so a note is left for it.
+            UserDefaults.standard.set(true, forKey: "watchdogCheck")
+            Watchdog.start(patience: 10)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                log("Check: watchdog: holding the main thread for good")
+                while true { Thread.sleep(forTimeInterval: 1) }
+            }
+            return
+        }
+        if UserDefaults.standard.bool(forKey: "watchdogCheck") {
+            UserDefaults.standard.removeObject(forKey: "watchdogCheck")
+            let reason = UserDefaults.standard.string(forKey: "watchdogReason") ?? "none"
+            UserDefaults.standard.removeObject(forKey: "watchdogReason")
+            log("Check: watchdog: this copy was started by the last one's watchdog, reason = \(reason)")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
+            return
+        }
+        // Keep Audio Awake: sends silence to the output in use for three seconds, and logs
+        // that it ran and then stopped. Nothing is heard.
+        if CommandLine.arguments.contains("--check-keep-awake") {
+            KeepAudioAwake.update(enabled: true)
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
+                let running = KeepAudioAwake.isRunning(), passes = KeepAudioAwake.passes
+                KeepAudioAwake.update(enabled: false)
+                Thread.sleep(forTimeInterval: 1)
+                let after = KeepAudioAwake.passes
+                Thread.sleep(forTimeInterval: 1)
+                log("Check: keep awake: running = \(running), passes of silence in three seconds = \(passes), still running after it was turned off = \(KeepAudioAwake.isRunning()), passes after that = \(KeepAudioAwake.passes - after), audio threads seen by the watchdog while it ran = \(Self.audioThreadsWhileAwake)")
+                DispatchQueue.main.async { NSApp.terminate(nil) }
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+                Self.audioThreadsWhileAwake = Watchdog.audioThreadTimes().count
+            }
+            return
+        }
         // Run with VOAS_CAPTION_PIDS set to a process playing speech: logs the captions it hears.
         if CommandLine.arguments.contains("--check-captions") {
             CallCaptions.shared.start()
@@ -472,6 +564,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         controller.restore()
         Hotkeys.start()
+        Watchdog.start()
+        Watchdog.reportRestart()
         if !preferences.finishedSetup { showSetupGuide() }
         Updater.shared.startAutomaticChecks()
         Reminders.shared.start()

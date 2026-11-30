@@ -217,7 +217,11 @@ An external group can have up to 10,000 testers. Internal testing is only for pe
 
 ## 10. App Store release
 
-Version 1.4 (build 202611301036) was archived and uploaded from Xcode on 30 November 2026 and submitted for App Review the same day. It is 1.3 with the fixes for the app going dead and for slow keys (see the changelog), and it took the place of version 1.3 (build 202611231046), submitted on 29 November 2026. That one had itself replaced version 1.2 (build 202611221820), submitted on 23 November 2026 and taken out of review after six days of waiting. No reviewer had picked up either before it was replaced. The app has not been released yet, so the version page has no What's New box; that box appears from the first update on. What was entered for 1.2 and 1.3, so the next version can match it:
+As App Store Connect showed it on the afternoon of 30 November 2026: version 1.3 (build 202611231046) is the one waiting for App Review, submitted on 29 November 2026. It had replaced version 1.2 (build 202611221820), submitted on 23 November 2026 and taken out of review after six days of waiting; no reviewer had picked that one up. Version 1.3 still has the faults fixed in 1.4 and 1.4.1 (the app going dead after a day or two, slow keys), so it should be replaced before a reviewer approves it: the steps are below.
+
+Two newer builds are in App Store Connect and have not been put into App Review. Version 1.4 (build 202611301036) was archived and uploaded from Xcode on the morning of 30 November 2026 and went to the eight TestFlight testers, who are added to each build one by one (there are no tester groups). Version 1.4.1 (build 202611301640), with the fixes from the audit (see the changelog), was uploaded that afternoon with `App/release.sh upload`.
+
+The app has not been released yet, so the version page has no What's New box; that box appears from the first update on. What was entered for 1.2 and 1.3, so the next version can match it:
 
 - **App Information:** the subtitle, categories and custom license agreement from section 2. Content rights: yes, the app accesses third-party content (radio, podcasts, audiobooks, news, Wikipedia) and has the necessary rights. Age rating: "no" or "none" to every question, which gives 4+.
 - **Pricing and Availability:** free. Every country and region except China mainland, which needs a security assessment and an AI services filing first (App Compliance lists both).

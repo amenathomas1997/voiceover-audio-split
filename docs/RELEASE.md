@@ -23,7 +23,7 @@ Text to paste into App Store Connect, and the steps for the TestFlight beta (by 
 - **Keywords (up to 100 characters):** voiceover,screen reader,blind,low vision,accessibility,audio,split,speech,braille,lessons,hearing
 - **Description:**
 
-> VoiceOver Audio Split puts VoiceOver's speech in one ear and everything else in the other, like the audio split in JAWS. Listen to a meeting, a video or music while VoiceOver keeps talking, without the two getting in each other's way. It also brings favorite features from JAWS, NVDA and SuperNova to the Mac, and every one of them works from the keyboard.
+> VoiceOver Audio Split puts VoiceOver's speech in one ear and everything else in the other, like the audio split in JAWS. Listen to a meeting, a video or music while VoiceOver keeps talking. It also brings favorite features from JAWS, NVDA and SuperNova to the Mac, and every one of them works from the keyboard.
 >
 > AUDIO SPLIT
 > • Speech in one ear and other sounds in the other, or speech in both ears with other sounds in one.
@@ -51,29 +51,32 @@ Text to paste into App Store Connect, and the steps for the TestFlight beta (by 
 > • Doc Reader: large-print reading with the spoken word highlighted, in high-contrast colors.
 > • Scan and Read: read printed text with the camera.
 > • Screen OCR: read and click text in apps built without accessibility, in shared screens and in videos.
+> • Watch a window VoiceOver can't read, and hear when its text changes.
 > • An audio hub for radio, podcasts, audiobooks and news.
 >
 > EVERYDAY TOOLS
-> • Read barcodes, QR codes and medicine labels with the camera, and find an object or a word on a sign.
-> • Identify colors, and detect light.
+> • Read barcodes, QR codes and medicine labels with the camera, identify colors and light, and find an object or a word on a sign.
+> • What's next on your calendar, with its meeting link opened for you.
 > • Timers and reminders, a clipboard history, a window switcher and a resource monitor.
+> • Progress bar tones and, for code, indentation tones.
 > • Check Word documents and PDFs for accessibility problems, and make accessible PDFs from scans.
 > • Save text as a braille file (.brf) for embossers and notetakers.
 > • Record the screen with the Mac's sound and VoiceOver.
-> • Hear when an app turns on the camera or microphone, when downloads finish and when devices connect.
+> • Hear when an app uses the camera or microphone, a download finishes or a device connects.
 >
 > WORKING WITH APPS
 > • Give your own names to unlabeled buttons, and hear them when VoiceOver reaches them.
 > • Place markers to jump back to a spot on a web page.
 >
 > LEARN VOICEOVER
-> • VoiceOver Lessons: 30 spoken lessons from the very beginning, up to Mail, Pages, Numbers, Keynote, Safari, Messages, Calendar, Finder, Zoom and Teams, braille displays and VoiceOver Utility.
-> • Learn on your own, with detailed feedback and hints, or with a trainer, with a session report.
-> • Daily practice that brings keys back on a schedule, and a one-minute challenge.
+> • VoiceOver Lessons: 30 spoken lessons from the very beginning, up to Mail, Pages, Numbers, Keynote, Safari, Messages, Zoom, Teams and braille displays.
+> • Learn on your own, with feedback and hints, or with a trainer and a session report.
+> • Daily practice on a schedule, and a one-minute challenge.
 > • VoiceOver practice and a talking typing trainer.
 >
 > VOICE COMMANDS
 > • Say "Audio Split" and a command, such as "quiet everything" or "what time is it?". Speech is recognized on your Mac.
+> • Or use Siri and Shortcuts.
 >
 > OPTIONAL AI
 > • Describe images and videos, ask questions about what's on screen, identify money, or ask for a control by name, with Apple Intelligence on your Mac, or with Claude and your own Anthropic API key. Everything else works without it.
@@ -85,6 +88,18 @@ Text to paste into App Store Connect, and the steps for the TestFlight beta (by 
 > • No accounts, no analytics, no tracking. Audio is processed on your Mac and never recorded.
 >
 > Available in English, Spanish, French and German. Free and open source under the GNU General Public License.
+
+### What's New in This Version (for an update)
+
+For 1.3:
+
+> New in 1.3:
+> • Progress bar tones: a short tone rises as a progress bar fills, so you can hear a download or an installer move along.
+> • Indentation tones for reading code, and a command that says how far a line is indented.
+> • Watch a window: for a window VoiceOver can't read, hear when its text changes.
+> • What's Next: your next calendar event, and its Zoom, Teams, Google Meet, Webex or FaceTime link opened for you.
+> • Siri and Shortcuts: "Hey Siri, speech left with VoiceOver Audio Split", or add any of fourteen commands to a shortcut.
+> The new tones are off until you turn them on in Settings, under Everyday tools.
 
 ## 3. App privacy ("nutrition label")
 
@@ -128,6 +143,8 @@ The **Review Notes** box holds 4,000 characters. Paste the short version into it
 > - Camera: reading text, barcodes, colors, light and finding objects, all on the Mac. Pictures are never saved; one picture goes to Anthropic only for the optional money identifier, with the user's own key and consent.
 > - Downloads folder (read-only): announcing finished downloads. Movies folder: saving the user's own screen recordings. User-selected files: opening documents and saving text where the user chooses.
 > - Network: optional lookups (Wikipedia, weather, Open Food Facts), internet radio, podcasts, audiobooks and news, and optional AI requests with the user's own Anthropic API key. With Apple Intelligence, the AI features run on the Mac.
+> - Calendars (full access, read only): "What's Next" reads the coming week's events on the Mac, only when the user asks, to say the current and next event; asked again, it opens that event's meeting link (https links to Zoom, Teams, Google Meet, Webex or FaceTime only). Nothing is stored or sent, and the calendar is never changed.
+> - Progress bar tones and indentation tones (off by default) hear, through the accessibility interface, a progress bar's value and which line the text cursor is on. Siri and Shortcuts actions (App Intents) run the same commands as the keyboard shortcuts.
 > - Notifications: timers and reminders the user sets.
 > - This build doesn't download or install code; updates come only through the App Store.
 >
@@ -200,13 +217,20 @@ An external group can have up to 10,000 testers. Internal testing is only for pe
 
 ## 10. App Store release
 
-Version 1.2 (build 202611221820) was submitted for App Review on 23 November 2026. What was entered, so the next version can match it:
+Version 1.3 (build 202611231046) was submitted for App Review on 29 November 2026. It took the place of version 1.2 (build 202611221820), which was submitted on 23 November 2026 and taken out of review after six days of waiting, before a reviewer had picked it up. The app has not been released yet, so the version page has no What's New box; that box appears from the first update on. What was entered, so the next version can match it:
 
 - **App Information:** the subtitle, categories and custom license agreement from section 2. Content rights: yes, the app accesses third-party content (radio, podcasts, audiobooks, news, Wikipedia) and has the necessary rights. Age rating: "no" or "none" to every question, which gives 4+.
 - **Pricing and Availability:** free. Every country and region except China mainland, which needs a security assessment and an AI services filing first (App Compliance lists both).
 - **App Privacy:** the privacy policy URL from section 2, and Data Not Collected, published.
-- **Version page:** five screenshots at 2880 by 1800, made with the app's `--screenshots` self-check (Debug build) and a caption added above each; the short review notes from section 6; under App Sandbox Information, the entitlement `com.apple.security.temporary-exception.apple-events` with the reason for VoiceOver, Safari and Chrome; release automatically once approved.
+- **Version page:** five screenshots at 2880 by 1800, made with the app's `--screenshots` self-check (Debug build) and a caption added above each; the description from section 2; the short review notes from section 6, without their last line, because no file was attached (attach the full version yourself under App Review Information > Attachment if a reviewer asks for more); under App Sandbox Information, the entitlement `com.apple.security.temporary-exception.apple-events` with the reason for VoiceOver, Safari and Chrome; release automatically once approved.
 - Keywords must not name other products (such as other screen readers): Apple's rules don't allow it.
+
+To replace a version that is still waiting for review with a newer one:
+
+1. On the version page, choose "remove this version from review", then Remove. Its status becomes Developer Rejected, and the page can be edited again.
+2. Change the version number to the new build's (for example 1.3), and bring the description and review notes up to date.
+3. In the Build section, move the pointer over the build's row to show its Delete button, delete the old build, then choose Add Build and pick the new one.
+4. Save, then Add for Review, then Submit for Review in the panel that opens. The status should read Waiting for Review.
 
 The steps, for a later version:
 

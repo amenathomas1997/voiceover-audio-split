@@ -479,6 +479,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 Thread.sleep(forTimeInterval: 0.4)
                 let held = (0..<5).map { _ in press() }
                 log("Check: keys: milliseconds to arrive, main thread free = \(free.joined(separator: ", ")); main thread held = \(held.joined(separator: ", ")); on the key thread = \(onKeyThread.withLock { $0 })")
+                // A lesson or the typing trainer is asked about a key on the main thread, and
+                // can take it. With the main thread held, the key goes on after a quarter of
+                // a second and the observer is never asked about it. (These presses are not
+                // marked, so they go the way real keys do.)
+                let asked = OSAllocatedUnfairLock(initialState: (count: 0, onMain: true))
+                DispatchQueue.main.sync {
+                    Hotkeys.keyObserver = { keyCode, _, _ in
+                        asked.withLock { state in
+                            state.count += 1
+                            if !Thread.isMainThread { state.onMain = false }
+                        }
+                        return keyCode == 0x5A
+                    }
+                }
+                func plainPress() {
+                    CGEvent(keyboardEventSource: nil, virtualKey: 0x5A, keyDown: true)?.post(tap: .cghidEventTap)
+                    Thread.sleep(forTimeInterval: 0.1)
+                    CGEvent(keyboardEventSource: nil, virtualKey: 0x5A, keyDown: false)?.post(tap: .cghidEventTap)
+                }
+                plainPress()
+                Thread.sleep(forTimeInterval: 0.4)
+                let free1 = asked.withLock { $0 }
+                DispatchQueue.main.async { Thread.sleep(forTimeInterval: 1.5) }
+                Thread.sleep(forTimeInterval: 0.2)
+                plainPress()
+                Thread.sleep(forTimeInterval: 2.2)
+                let after = asked.withLock { $0 }
+                DispatchQueue.main.sync { Hotkeys.keyObserver = nil }
+                log("Check: keys: observer asked with the main thread free = \(free1.count) time(s), on the main thread = \(free1.onMain); asked about the key pressed while the main thread was held = \(after.count > free1.count)")
                 DispatchQueue.main.async { NSApp.terminate(nil) }
             }
             return

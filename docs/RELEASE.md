@@ -215,11 +215,17 @@ There's no public link: people ask to join by email, with the email address of t
 
 An external group can have up to 10,000 testers. Internal testing is only for people on your App Store Connect team.
 
+As it is actually set up (seen on 30 November 2026): there is no group. The eight testers were each added by email and are attached to every build one by one, so a new build reaches nobody until this is done:
+
+1. Wait for the upload to finish processing (TestFlight > macOS Builds; about 20 minutes), then open the build.
+2. Under Individual Testers choose Add Testers, then Add Existing Testers; tick everyone and choose Next.
+3. Write What to Test, leave "Automatically notify testers" ticked, and choose Submit for Review. The build then shows Waiting for Review; for a new version number Apple's beta review comes first (1.4 took a few hours), and the testers are told when it passes.
+
 ## 10. App Store release
 
 As App Store Connect showed it on the afternoon of 30 November 2026: version 1.3 (build 202611231046) is the one waiting for App Review, submitted on 29 November 2026. It had replaced version 1.2 (build 202611221820), submitted on 23 November 2026 and taken out of review after six days of waiting; no reviewer had picked that one up. Version 1.3 still has the faults fixed in 1.4 and 1.4.1 (the app going dead after a day or two, slow keys), so it should be replaced before a reviewer approves it: the steps are below.
 
-Two newer builds are in App Store Connect and have not been put into App Review. Version 1.4 (build 202611301036) was archived and uploaded from Xcode on the morning of 30 November 2026 and went to the eight TestFlight testers, who are added to each build one by one (there are no tester groups). Version 1.4.1 (build 202611301640), with the fixes from the audit (see the changelog), was uploaded that afternoon with `App/release.sh upload`.
+Two newer builds are in App Store Connect and have not been put into App Review. Version 1.4 (build 202611301036) was archived and uploaded from Xcode on the morning of 30 November 2026 and went to the eight TestFlight testers, who are added to each build one by one (there are no tester groups). Version 1.4.1 (build 202611301640), with the fixes from the audit (see the changelog), was uploaded that afternoon with `App/release.sh upload`, given the same eight testers and a What to Test note about the two faults it fixes, and submitted for TestFlight's beta review (a new version number needs one before testers get it). TestFlight notifies the testers by itself once that review passes.
 
 The app has not been released yet, so the version page has no What's New box; that box appears from the first update on. What was entered for 1.2 and 1.3, so the next version can match it:
 

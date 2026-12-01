@@ -966,7 +966,10 @@ extension MeetingHelpers {
             if wanted && chatTimer == nil {
                 let timer = DispatchSource.makeTimerSource(queue: queue)
                 timer.schedule(deadline: .now() + 2, repeating: .seconds(2))
-                timer.setEventHandler { checkChat() }
+                // Reading a chat asks the meeting app up to hundreds of questions, and
+                // looking for one asks thousands: a look that took long is followed by a
+                // rest in proportion (see Sparing), so the call itself isn't slowed.
+                timer.setEventHandler { Sparing.ask("meeting chat") { checkChat() } }
                 timer.resume()
                 chatTimer = timer
             } else if !wanted, let timer = chatTimer {

@@ -1226,12 +1226,17 @@ final class LessonRunner: ObservableObject {
             if mission.needsAccessibility {
                 // One check at a time, so slow AppleScript doesn't pile up behind the announcements.
                 guard !self.checkingMission else { return }
+                // The other app is asked once a second; if it is slow to answer, less often
+                // (see Sparing). A look left out is made a second later.
+                guard Sparing.mayAsk("lesson mission") else { return }
                 self.checkingMission = true
                 let counting = mission == .safariMoreTabs || mission == .safariFewerTabs
                 DispatchQueue.global(qos: .userInitiated).async {
+                    let asking = Sparing.clock
                     // Tab tasks count from the first time Safari can be asked.
                     let count = counting && self.missionStart == nil ? Mission.safariTabCount() : nil
                     let done = !counting || self.missionStart != nil ? mission.isDone(self) : false
+                    Sparing.asked("lesson mission", from: asking)
                     DispatchQueue.main.async {
                         self.checkingMission = false
                         guard self.session == thisSession, self.index == step else { return }

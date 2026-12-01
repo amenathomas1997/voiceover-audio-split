@@ -23,6 +23,8 @@ enum Diagnostics {
         Keyboard shortcuts allowed: \(Hotkeys.isTrusted ? "yes" : "no")
         Other apps' controls can be read: \(AX.reach == .refused ? "no, macOS refuses it" : AX.reach.rawValue)
         Announcements to VoiceOver: \(Announcer.voiceOverSummary)
+        Progress and indentation tones: \(FrontAppEvents.summary)
+        Questions to other apps: \(Sparing.summary)
         Slow calls made on the main thread: \(MainThreadRule.summary)
         Questions about its own windows answered off the main thread: \(ScreenPlace.answeredHereCount == 0 ? "none" : "\(ScreenPlace.answeredHereCount)")
         Started again by its watchdog: \(Watchdog.lastRestart)

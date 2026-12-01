@@ -68,7 +68,14 @@ enum AutoDescribe {
         }
         let now = Date()
         if let lastLook, lastLook.bounds == bounds, now.timeIntervalSince(lastLook.asked) < askAgain { return lastLook.picture }
-        let found = AX.element(atMiddleOf: bounds).flatMap(picture(at:))
+        // Within the budget of the app under the cursor (see Sparing). While it rests, a
+        // cursor that hasn't moved is still on what it was on, and one that has is looked
+        // at again at the next check.
+        var found: (key: String, frame: CGRect)?
+        let target = NSWorkspace.shared.frontmostApplication.map { Sparing.key($0.processIdentifier) } ?? "nothing in front"
+        guard Sparing.ask(target, { found = AX.element(atMiddleOf: bounds).flatMap(picture(at:)) }) else {
+            return lastLook.flatMap { $0.bounds == bounds ? $0.picture : nil }
+        }
         lastLook = (bounds, found, now)
         return found
     }

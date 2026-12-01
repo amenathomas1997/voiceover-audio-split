@@ -21,6 +21,7 @@
 		14D9E7F3586F3DD93CC656D0 /* Lessons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B65139BFCC75912B4B05F59 /* Lessons.swift */; };
 		22106D245F20B3428BAD7141 /* AppActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6744E0021831C39CFDA5CB7B /* AppActions.swift */; };
 		225B61063558E7E948734724 /* Controller.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB4D4325032A8A5C2F10B256 /* Controller.swift */; };
+		24CFD3E890FBC98D46477B39 /* Sparing.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD5D271659B9BB253AF4F3D /* Sparing.swift */; };
 		2512DB4E3ABD3D5821517BC3 /* Readers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 165F1A73BF2EF3A425305B99 /* Readers.swift */; };
 		269348370431DB47D1C43D57 /* Announcer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 143EEC48CDDA1B2D057D775C /* Announcer.swift */; };
 		2C91D4461C89722C9B5D2612 /* SpeechTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C2756EF9F338EDC6F94254 /* SpeechTools.swift */; };
@@ -186,6 +187,7 @@
 		9C254E12144E2A8EB417323D /* Timers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Timers.swift; sourceTree = "<group>"; };
 		A313189C956DAA97F93B38F8 /* AutoDescribe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoDescribe.swift; sourceTree = "<group>"; };
 		A51294BFC7A2A2C6B104F15D /* Splitter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Splitter.swift; sourceTree = "<group>"; };
+		ABD5D271659B9BB253AF4F3D /* Sparing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sparing.swift; sourceTree = "<group>"; };
 		B023FC949563E9D8606496D2 /* ScanReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanReader.swift; sourceTree = "<group>"; };
 		B27B5E2185E81A6810622AA5 /* AwarenessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwarenessTests.swift; sourceTree = "<group>"; };
 		B30592014E2ED93CBCAA2F43 /* AudioHub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioHub.swift; sourceTree = "<group>"; };
@@ -287,6 +289,7 @@
 				760BD6D213BAE3CF4CB72D2B /* SettingsView.swift */,
 				3770D09DFA7F496E78745E46 /* SetupGuideView.swift */,
 				6E653A429F5FB39F468ED4E8 /* SoundSafety.swift */,
+				ABD5D271659B9BB253AF4F3D /* Sparing.swift */,
 				76C2756EF9F338EDC6F94254 /* SpeechTools.swift */,
 				A51294BFC7A2A2C6B104F15D /* Splitter.swift */,
 				1CF3299924E24F7F6C46A876 /* SystemStatus.swift */,
@@ -553,6 +556,7 @@
 				3CC805809ABFF018748764F3 /* SettingsView.swift in Sources */,
 				5081EC69FD1B5F7281A5DCCF /* SetupGuideView.swift in Sources */,
 				F49226EA59B0EE891F767169 /* SoundSafety.swift in Sources */,
+				24CFD3E890FBC98D46477B39 /* Sparing.swift in Sources */,
 				2C91D4461C89722C9B5D2612 /* SpeechTools.swift in Sources */,
 				2CEE7D82566DA7C7A6364698 /* Splitter.swift in Sources */,
 				3BDE91278AEBE6414BA5BAD6 /* SystemStatus.swift in Sources */,
@@ -662,7 +666,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612011608;
+				CURRENT_PROJECT_VERSION = 202612011716;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -769,7 +773,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612011608;
+				CURRENT_PROJECT_VERSION = 202612011716;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_NS_ASSERTIONS = NO;

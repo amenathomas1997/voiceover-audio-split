@@ -43,10 +43,13 @@ final class SpeechHistory: ObservableObject {
     }
 
     private func poll() {
-        guard NSWorkspace.shared.isVoiceOverEnabled, !Away.isAway,
-              // Checked several times a second, so failures aren't logged.
-              let text = VoiceOverText.run("return content of last phrase", logErrors: false, keep: true),
-              !text.isEmpty, text != lastText else { return }
+        guard NSWorkspace.shared.isVoiceOverEnabled, !Away.isAway else { return }
+        // VoiceOver answers on its main thread: when it is slow to, it is asked less often
+        // (see Sparing), and a phrase may be missed sooner than VoiceOver held up.
+        var answer: String?
+        // Checked several times a second, so failures aren't logged.
+        Sparing.ask(VoiceOverText.bundleID) { answer = VoiceOverText.run("return content of last phrase", logErrors: false, keep: true) }
+        guard let text = answer, !text.isEmpty, text != lastText else { return }
         lastText = text
         let phrase = SpokenPhrase(time: Date(), text: text)
         DispatchQueue.main.async {
@@ -203,10 +206,19 @@ enum VoiceOverText {
         if let recent = cursorMemory.withLock({ $0.recall(at: ProcessInfo.processInfo.systemUptime, within: maxAge) }) {
             return recent
         }
-        let bounds = askCursorBounds()
+        // To answer, VoiceOver asks the app the cursor is in. While VoiceOver is resting
+        // from this app's questions (see Sparing), the last answer serves a little longer:
+        // the frame and the labels follow the cursor a moment late rather than slow it.
+        var bounds: CGRect?
+        guard Sparing.ask(bundleID, { bounds = askCursorBounds() }) else {
+            return cursorMemory.withLock { $0.recall(at: ProcessInfo.processInfo.systemUptime, within: cursorStaleAfter) } ?? nil
+        }
         cursorMemory.withLock { $0.remember(bounds, at: ProcessInfo.processInfo.systemUptime) }
         return bounds
     }
+
+    /// How old an answer about the cursor may be and still serve while VoiceOver rests.
+    static let cursorStaleAfter: TimeInterval = 5
 
     private static func askCursorBounds() -> CGRect? {
         guard let text = run("set b to bounds of vo cursor\nreturn (item 1 of b as text) & \",\" & (item 2 of b as text) & \",\" "

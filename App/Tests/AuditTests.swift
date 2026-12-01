@@ -708,6 +708,120 @@ final class RunningOnTests: XCTestCase {
         XCTAssertNotEqual(Announcer.lockedStartNotice, Announcer.refusalNotice)
     }
 
+    // "It actually happens when VoiceOver Audio Split is running": VoiceOver slow in Mail's
+    // message list. The tones asked the app in front about every notification it sent.
+
+    func testAQuestionIsFollowedByARestInProportionToHowLongItTook() {
+        var budget = AskBudget()
+        XCTAssertTrue(budget.mayAsk(now: 100))
+        // A slow answer, a twentieth of a second: the asking stays a twentieth of the time.
+        budget.asked(from: 100, to: 100.05)
+        XCTAssertFalse(budget.mayAsk(now: 100.5))
+        XCTAssertFalse(budget.mayAsk(now: 100.99))
+        XCTAssertTrue(budget.mayAsk(now: 101.0))
+        XCTAssertEqual((0.05 + 0.95) * AskBudget.share, 0.05, accuracy: 1e-9)
+    }
+
+    func testQuickAnswersAreStillFewInASecond() {
+        var budget = AskBudget()
+        var now = 0.0, rounds = 0
+        // An app that answers in a thousandth of a second, and a notification every hundredth.
+        while now < 10 {
+            if budget.mayAsk(now: now) {
+                rounds += 1
+                budget.asked(from: now, to: now + 0.001, least: 1 / AskBudget.mostASecond)
+            }
+            now += 0.01
+        }
+        XCTAssertLessThanOrEqual(rounds, Int(AskBudget.mostASecond * 10) + 1)
+        XCTAssertGreaterThan(rounds, 60, "a progress bar is still heard several times a second")
+    }
+
+    func testAPollRestsOnlyAsLongAsItsShareNeeds() {
+        // VoiceOver answering "what did you last say" in three thousandths of a second:
+        // asked again well within the third of a second between polls.
+        var budget = AskBudget()
+        budget.asked(from: 10, to: 10.003)
+        XCTAssertFalse(budget.mayAsk(now: 10.03))
+        XCTAssertTrue(budget.mayAsk(now: 10.003 + 0.057 + 0.0001))
+        // The same question taking a tenth of a second, because VoiceOver is busy: two seconds' rest.
+        budget.asked(from: 20, to: 20.1)
+        XCTAssertFalse(budget.mayAsk(now: 21.9))
+        XCTAssertTrue(budget.mayAsk(now: 22.0001))
+    }
+
+    func testEveryFeatureSharesOneBudgetForAnApp() {
+        Sparing.forgetAll()
+        let mail = Sparing.key(4242), other = Sparing.key(4243)
+        XCTAssertTrue(Sparing.mayAsk(mail))
+        // The tones ask Mail something; for the next eighth of a second nobody asks Mail.
+        Sparing.asked(mail, from: Sparing.clock, least: 1 / AskBudget.mostASecond)
+        XCTAssertFalse(Sparing.mayAsk(mail), "the labels wait their turn")
+        XCTAssertTrue(Sparing.mayAsk(other), "another app has its own budget")
+        var asked = false
+        XCTAssertFalse(Sparing.ask(mail) { asked = true })
+        XCTAssertFalse(asked)
+        XCTAssertTrue(Sparing.ask(other) { asked = true })
+        XCTAssertTrue(asked)
+        Sparing.forgetAll()
+    }
+
+    func testAnElementIsAskedWhatItIsOnlyOnce() {
+        var roles = RoleMemory()
+        let bar = AXUIElementCreateApplication(1), text = AXUIElementCreateApplication(2)
+        XCTAssertNil(roles.role(of: bar))
+        roles.remember(bar, role: kAXProgressIndicatorRole)
+        roles.remember(text, role: kAXStaticTextRole)
+        // Another reference to the same element is the same element.
+        XCTAssertEqual(roles.role(of: AXUIElementCreateApplication(1)), kAXProgressIndicatorRole)
+        XCTAssertEqual(roles.role(of: text), kAXStaticTextRole)
+        roles.remember(bar, role: kAXProgressIndicatorRole)
+        XCTAssertEqual(roles.count, 2, "remembered once")
+        // The newest are kept, and no more than a few dozen.
+        for pid in 100..<(100 + pid_t(RoleMemory.most)) { roles.remember(AXUIElementCreateApplication(pid), role: kAXButtonRole) }
+        XCTAssertEqual(roles.count, RoleMemory.most)
+        XCTAssertNil(roles.role(of: bar))
+        roles.forget()
+        XCTAssertEqual(roles.count, 0)
+    }
+
+    func testAnAppThatSendsNotificationsByTheDozenWithNothingForTheTonesIsLeftAlone() {
+        // Mail's message list: dozens a second, none a progress bar.
+        var chatty = ChattyApp()
+        XCTAssertFalse(chatty.came(20, at: 100))
+        XCTAssertFalse(chatty.came(20, at: 100.5), "forty exactly is not more than forty")
+        XCTAssertTrue(chatty.came(5, at: 101))
+        // Listened to again after the pause, it is judged afresh.
+        XCTAssertFalse(chatty.came(30, at: 101 + ChattyApp.pause))
+        XCTAssertTrue(chatty.came(30, at: 102 + ChattyApp.pause))
+    }
+
+    func testAFewNotificationsASecondAreNotTooMany() {
+        // Typing, or a progress bar filling: a handful a second, for a long time.
+        var chatty = ChattyApp()
+        var now = 0.0
+        while now < 600 {
+            XCTAssertFalse(chatty.came(1, at: now))
+            now += 0.125
+        }
+    }
+
+    func testAnAppWithAProgressBarOrAMovingTextCursorIsNeverLeft() {
+        var chatty = ChattyApp()
+        chatty.heardWanted(at: 50)
+        // A page scrolled while a download's bar fills: by the dozen, and still listened to.
+        XCTAssertFalse(chatty.came(200, at: 51))
+        XCTAssertFalse(chatty.came(200, at: 50 + ChattyApp.interestLasts - 1))
+        // Half a minute after the last sign of the bar, it counts again.
+        XCTAssertTrue(chatty.came(200, at: 50 + ChattyApp.interestLasts + 3))
+    }
+
+    func testOnlyTheElementsTheTonesReadAreAskedAbout() {
+        XCTAssertEqual(FrontAppEvents.wanted(kAXValueChangedNotification), kAXProgressIndicatorRole)
+        XCTAssertEqual(FrontAppEvents.wanted(kAXSelectedTextChangedNotification), kAXTextAreaRole)
+        XCTAssertNil(FrontAppEvents.wanted(kAXTitleChangedNotification))
+    }
+
     func testTheProcessStartTimeOfThisVeryProcessIsInThePast() {
         let started = Announcer.startDate(of: getpid())
         XCTAssertNotNil(started)

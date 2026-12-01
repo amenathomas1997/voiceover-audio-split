@@ -565,10 +565,15 @@ final class Controller {
         // One question at a time: a browser slow to answer would otherwise collect a new
         // waiting thread every two seconds.
         guard !checkingSite else { return }
+        // A browser slow to answer is asked less often (see Sparing). A check left out
+        // changes nothing: the preset in effect stays.
+        guard Sparing.mayAsk(bundleID) else { return }
         checkingSite = true
         DispatchQueue.global(qos: .utility).async { [weak self] in
+            let began = Sparing.clock
             // Asked every two seconds, so the script is made once and kept.
             let host = AppleScriptRunner.run(script, target: bundleID, logErrors: false, keep: true).flatMap { URL(string: $0)?.host() }
+            Sparing.asked(bundleID, from: began)
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.checkingSite = false

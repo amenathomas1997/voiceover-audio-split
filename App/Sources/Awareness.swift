@@ -10,6 +10,67 @@ import AppKit
 import ApplicationServices
 import os
 
+// MARK: - What is remembered of the app in front, and when it is left alone
+
+/// What the elements that sent notifications are (their roles). An element's role doesn't
+/// change, so each is asked once; after that a scroll bar or a line of text that reports
+/// every change is dismissed without a question. The newest are kept.
+struct RoleMemory {
+    static let most = 48
+    private var known: [(element: AXUIElement, role: String)] = []
+
+    var count: Int { known.count }
+
+    func role(of element: AXUIElement) -> String? {
+        known.last { CFEqual($0.element, element) }?.role
+    }
+
+    mutating func remember(_ element: AXUIElement, role: String) {
+        known.removeAll { CFEqual($0.element, element) }
+        known.append((element, role))
+        if known.count > Self.most { known.removeFirst(known.count - Self.most) }
+    }
+
+    mutating func forget() { known.removeAll() }
+}
+
+/// When to stop listening to an app for a while. Sending a notification costs the app
+/// too, before any question is asked: measured in Mail on 1 December 2026, a twelfth of
+/// its main thread went to telling this app about changes in its message list, none of
+/// them a progress bar. So an app that sends them by the dozen, with nothing among them
+/// that the tones read, is left alone for a short while and then listened to again: a
+/// progress bar that appears meanwhile is picked up a few seconds late. An app that has
+/// just shown a progress bar, or has the text cursor moving, is never left.
+/// Apart from the clock, for the tests.
+struct ChattyApp: Equatable {
+    /// More than this many notifications within this long is "by the dozen".
+    static let tooMany = 40
+    static let window: TimeInterval = 2
+    /// How long the app is left alone.
+    static let pause: TimeInterval = 20
+    /// For this long after something the tones read was heard from, nothing is too many.
+    static let interestLasts: TimeInterval = 30
+
+    private var windowBegan: TimeInterval = 0
+    private var inWindow = 0
+    private var lastWanted: TimeInterval = -.infinity
+
+    /// Something the tones read (a progress bar, the text cursor) sent a notification.
+    mutating func heardWanted(at now: TimeInterval) { lastWanted = now }
+
+    /// Notes `count` more notifications. True when the app should be left alone now.
+    mutating func came(_ count: Int, at now: TimeInterval) -> Bool {
+        if now - windowBegan > Self.window {
+            windowBegan = now
+            inWindow = 0
+        }
+        inWindow += count
+        guard inWindow > Self.tooMany, now - lastWanted > Self.interestLasts else { return false }
+        inWindow = 0
+        return true
+    }
+}
+
 // MARK: - Hearing from the app in front
 
 /// One accessibility observer on the app in front, for the notifications the features
@@ -25,6 +86,33 @@ enum FrontAppEvents {
     /// Notifications waiting to be looked at. A scrolling list sends dozens a second;
     /// past a few, the rest are dropped rather than queued.
     private static let waiting = OSAllocatedUnfairLock(initialState: 0)
+    /// Notifications that have arrived and not been counted yet (most are never looked at).
+    private static let arrived = OSAllocatedUnfairLock(initialState: 0)
+    /// Used on the queue only.
+    nonisolated(unsafe) private static var roles = RoleMemory()
+    nonisolated(unsafe) private static var chatty = ChattyApp()
+    /// Apps being left alone, and until when (by the clock that stands still in sleep).
+    nonisolated(unsafe) private static var leftAlone: [pid_t: TimeInterval] = [:]
+    /// Apps whose first pause has been written to the log: once each is enough.
+    nonisolated(unsafe) private static var saidOf: Set<pid_t> = []
+    /// How many notifications came, how many led to questions, how many were dropped for
+    /// the other app's sake, and how often an app was left alone, since this app started.
+    /// For the diagnostics report.
+    private static let counts = OSAllocatedUnfairLock(initialState: (came: 0, asked: 0, rested: 0, pauses: 0))
+    static var summary: String {
+        let counts = counts.withLock { $0 }
+        guard counts.came > 0 else { return "no notifications from the app in front" }
+        return "\(counts.came) notifications from apps in front, questions asked about \(counts.asked), \(counts.rested) left unasked to spare the app, an app left alone \(counts.pauses) times"
+    }
+
+    /// The role that matters for a notification: the one whose element the tones read.
+    static func wanted(_ notification: String) -> String? {
+        switch notification {
+        case kAXValueChangedNotification: kAXProgressIndicatorRole
+        case kAXSelectedTextChangedNotification: kAXTextAreaRole
+        default: nil
+        }
+    }
 
     #if DEBUG
     /// For the self-check: listen to this process instead of the app in front, and hear
@@ -57,6 +145,10 @@ enum FrontAppEvents {
         if let want, let watched, watched.pid == want.pid, watched.names == want.names { return }
         stop()
         guard let want else { return }
+        // An app being left alone is listened to again by the timer set when it was left.
+        let now = ProcessInfo.processInfo.systemUptime
+        leftAlone = leftAlone.filter { $0.value > now }
+        guard leftAlone[want.pid] == nil else { return }
         var created: AXObserver?
         let callback: AXObserverCallback = { _, element, notification, _ in
             FrontAppEvents.received(element, notification as String)
@@ -79,17 +171,36 @@ enum FrontAppEvents {
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
         observer = created
         watched = want
+        chatty = ChattyApp()
+        _ = arrived.withLock { count -> Int in defer { count = 0 }; return count }
         IndentTones.reset()
         DispatchQueue.main.async { ProgressTones.reset() }
+    }
+
+    /// On the queue: stops listening to an app that sends notifications by the dozen with
+    /// nothing for the tones among them, and listens again after the pause.
+    private static func leaveAlone(_ pid: pid_t, at now: TimeInterval) {
+        leftAlone[pid] = now + ChattyApp.pause
+        counts.withLock { $0.pauses += 1 }
+        if saidOf.insert(pid).inserted {
+            log("The app in front sends more than \(ChattyApp.tooMany) notifications in \(Int(ChattyApp.window)) seconds, none from a progress bar or a text cursor: not listening to it for \(Int(ChattyApp.pause)) seconds at a time, so as not to slow it.")
+        }
+        stop()
+        queue.asyncAfter(deadline: .now() + ChattyApp.pause + 0.1) {
+            guard watched == nil, let wanted else { return }
+            follow(wanted, mayRetry: false)
+        }
     }
 
     private static func stop() {
         if let observer { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes) }
         observer = nil
         watched = nil
+        roles.forget()
     }
 
     private static func received(_ element: AXUIElement, _ notification: String) {
+        arrived.withLock { $0 += 1 }
         let room = waiting.withLock { count -> Bool in
             guard count < 6 else { return false }
             count += 1
@@ -98,6 +209,30 @@ enum FrontAppEvents {
         guard room else { return }
         queue.async {
             waiting.withLock { $0 -= 1 }
+            let began = ProcessInfo.processInfo.systemUptime
+            let came = arrived.withLock { count -> Int in defer { count = 0 }; return count }
+            counts.withLock { $0.came += came }
+            guard let app = watched else { return }
+            if chatty.came(came, at: began) { return leaveAlone(app.pid, at: began) }
+            guard let wanted = wanted(notification) else { return }
+            // Something already known to be of no interest costs the other app nothing.
+            let known = roles.role(of: element)
+            if let known, known != wanted { return }
+            // The app's one budget (see Sparing), shared with whatever else asks it unasked.
+            let target = Sparing.key(app.pid)
+            guard Sparing.mayAsk(target) else { return counts.withLock { $0.rested += 1 } }
+            counts.withLock { $0.asked += 1 }
+            let asking = Sparing.clock
+            defer { Sparing.asked(target, from: asking, least: 1 / AskBudget.mostASecond) }
+            var role = known
+            if role == nil {
+                let answer = AX.string(element, kAXRoleAttribute)
+                // No answer (the app was busy, or the element has gone) is not remembered.
+                if !answer.isEmpty { roles.remember(element, role: answer) }
+                role = answer
+            }
+            guard role == wanted else { return }
+            chatty.heardWanted(at: began)
             switch notification {
             case kAXValueChangedNotification: ProgressTones.changed(element)
             case kAXSelectedTextChangedNotification: IndentTones.moved(in: element)
@@ -135,9 +270,9 @@ enum ProgressTones {
         return moved >= 0.1 || (moved >= 0.02 && secondsSinceLast >= 0.25)
     }
 
-    /// On the events queue: something's value changed in the app in front.
+    /// On the events queue: a progress bar's value changed in the app in front. (That it is
+    /// a progress bar has been asked already, once for each element.)
     static func changed(_ element: AXUIElement) {
-        guard AX.string(element, kAXRoleAttribute) == kAXProgressIndicatorRole else { return }
         func number(_ attribute: String) -> Double? {
             var value: CFTypeRef?
             guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
@@ -253,8 +388,9 @@ enum IndentTones {
 
     /// On the events queue: the text cursor or selection moved in the app in front.
     static func moved(in element: AXUIElement) {
-        // Only where text has lines: a text area, not a search field.
-        guard AX.string(element, kAXRoleAttribute) == kAXTextAreaRole, let line = currentLine(in: element) else { return }
+        // Only where text has lines: a text area, not a search field. (Asked already, once
+        // for each element.)
+        guard let line = currentLine(in: element) else { return }
         let sameText = lastElement.map { CFEqual($0, element) } ?? false
         if !sameText {
             lastElement = element

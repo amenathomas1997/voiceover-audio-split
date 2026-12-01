@@ -141,6 +141,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
+        // A window of this app's own whose sixty labels report a change a hundred times a
+        // second, none of them a progress bar, as Mail's message list does. Logs how many
+        // notifications came, how few questions were asked about them, and that the window's
+        // app was left alone. The window takes no keyboard and nothing is played or said.
+        // Run with: open -g -n <app> --args --check-chatty
+        if CommandLine.arguments.contains("--check-chatty") {
+            let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 420, height: 260),
+                                  styleMask: [.titled], backing: .buffered, defer: false)
+            window.title = "Chatty check"
+            var fields: [NSTextField] = []
+            for index in 0..<60 {
+                let field = NSTextField(labelWithString: "\(index)")
+                field.frame = NSRect(x: 10 + (index % 10) * 40, y: 10 + (index / 10) * 40, width: 36, height: 20)
+                window.contentView?.addSubview(field)
+                fields.append(field)
+            }
+            window.orderFront(nil)
+            FrontAppEvents.checkPID = getpid()
+            let saved = preferences.progressTones
+            preferences.progressTones = true
+            FrontAppEvents.update()
+            // Listening is set up; with the setting off again, nothing is played.
+            preferences.progressTones = false
+            log("Check: chatty listening, accessibility allowed = \(Hotkeys.isTrusted)")
+            var sent = 0
+            let timer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { _ in
+                let field = fields[sent % fields.count]
+                field.stringValue = "\(sent)"
+                NSAccessibility.post(element: field, notification: .valueChanged)
+                sent += 1
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [preferences] in
+                timer.invalidate()
+                log("Check: chatty sent \(sent) changes; tones: \(FrontAppEvents.summary); all: \(Sparing.summary)")
+                preferences.progressTones = saved
+                NSApp.terminate(nil)
+            }
+            return
+        }
         // Progress bar tones and indentation tones, tried on a window of this app's own: a
         // progress bar that fills and a text view whose cursor moves down indented lines.
         // Logs what was heard through the accessibility interface. No tones are played.

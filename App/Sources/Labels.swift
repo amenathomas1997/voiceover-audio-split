@@ -58,8 +58,13 @@ enum CustomLabels {
             return
         }
         guard let bounds = VoiceOverText.cursorBounds(), bounds != lastBounds else { return }
+        // The app under the cursor is asked what the control is, within its budget (see
+        // Sparing); while it rests, the place counts as not looked at yet.
+        var signature: ElementSignature?
+        let target = NSWorkspace.shared.frontmostApplication.map { Sparing.key($0.processIdentifier) } ?? front
+        guard Sparing.ask(target, { signature = AX.underVoiceOverCursor().flatMap(ElementSignature.init) }) else { return }
         lastBounds = bounds
-        let match = AX.underVoiceOverCursor().flatMap(ElementSignature.init).flatMap { signature in
+        let match = signature.flatMap { signature in
             labels.first { $0.element.matches(signature) }
         }
         defer { lastSpoken = match?.id }

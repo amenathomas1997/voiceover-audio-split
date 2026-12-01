@@ -452,3 +452,204 @@ final class CrashReportTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(Tones.keptPerPlayer, 2)
     }
 }
+
+/// The second round after the audit: work that went on while nobody was there, features
+/// with no end, big documents on the main thread, and a runaway nobody would have seen.
+final class RunningOnTests: XCTestCase {
+    // MARK: A lot of processor for a long time
+
+    /// One look a minute; `share` of a core is used throughout.
+    private func looks(_ watch: inout ProcessorWatch, minutes: ClosedRange<Int>, share: Double, usedBefore: Double = 0) -> [Int] {
+        var warnedAt: [Int] = []
+        for minute in minutes {
+            let now = TimeInterval(minute * 60)
+            if watch.look(used: usedBefore + now * share, at: now) != nil { warnedAt.append(minute) }
+        }
+        return warnedAt
+    }
+
+    func testARunawayIsWrittenDownAfterTenMinutesAndThenOnceAnHour() {
+        var watch = ProcessorWatch()
+        // Flat out from the start: nothing until ten minutes are known, then once, then hourly.
+        XCTAssertEqual(looks(&watch, minutes: 0...135, share: 1.0), [10, 70, 130])
+    }
+
+    func testOrdinaryWorkIsNotARunaway() {
+        var watch = ProcessorWatch()
+        XCTAssertEqual(looks(&watch, minutes: 0...120, share: 0.05), [], "the split at work uses a few percent")
+        // A burst is work, not a runaway, however hard: eight minutes flat out (reading a
+        // very long document) among quiet ones is never busy through all of ten.
+        var burst = ProcessorWatch()
+        var used = 0.0, warned = false
+        for minute in 0...60 {
+            used += (20...27).contains(minute) ? 60 : 1
+            if burst.look(used: used, at: TimeInterval(minute * 60)) != nil { warned = true }
+        }
+        XCTAssertFalse(warned)
+        // Half a core, on and off but never resting for a whole minute, is one.
+        var steady = ProcessorWatch()
+        XCTAssertEqual(looks(&steady, minutes: 0...20, share: 0.5), [10])
+    }
+
+    func testTheShareIsOfTheLastTenMinutesOnly() {
+        var watch = ProcessorWatch()
+        // An hour of nothing, then flat out: seen ten minutes later, not diluted by the hour.
+        for minute in 0...60 { XCTAssertNil(watch.look(used: 0, at: TimeInterval(minute * 60))) }
+        var first: Int?
+        for minute in 61...80 where first == nil {
+            if let share = watch.look(used: TimeInterval((minute - 60) * 60), at: TimeInterval(minute * 60)) {
+                first = minute
+                XCTAssertGreaterThan(share, 0.9)
+            }
+        }
+        XCTAssertNotNil(first)
+        XCTAssertLessThanOrEqual(first ?? 99, 71)
+    }
+
+    func testTheBusiestThreadsAreNamed() {
+        XCTAssertEqual(ProcessorWatch.busiest([("a", 0.2), ("com.apple.audio.IOThread.client", 0.97), ("idle", 0.001), ("b", 0.5), ("c", 0.3)]),
+                       "com.apple.audio.IOThread.client 97%, b 50%, c 30%")
+        XCTAssertEqual(ProcessorWatch.busiest([("idle", 0.001)]), "none stood out")
+    }
+
+    // MARK: Nobody at the Mac
+
+    func testAsleepLockedOrAnotherUserMeansAway() {
+        var state = Away.State()
+        XCTAssertFalse(state.isAway)
+        state = Away.after(.locked, state)
+        XCTAssertTrue(state.isAway)
+        state = Away.after(.willSleep, state)
+        state = Away.after(.didWake, state)
+        XCTAssertTrue(state.isAway, "awake again, but still locked")
+        state = Away.after(.unlocked, state)
+        XCTAssertFalse(state.isAway)
+        state = Away.after(.sessionResigned, state)
+        XCTAssertTrue(state.isAway)
+        state = Away.after(.sessionBecameActive, state)
+        XCTAssertFalse(state.isAway)
+    }
+
+    /// A notification missed must not leave the app waiting for good: one of its commands
+    /// being run is someone at the Mac.
+    func testACommandMeansSomeoneIsHere() {
+        var state = Away.after(.willSleep, Away.after(.locked, Away.State()))
+        XCTAssertTrue(state.isAway)
+        state = Away.after(.acted, state)
+        XCTAssertEqual(state, Away.State())
+    }
+
+    // MARK: One answer for several askers
+
+    func testAnAnswerServesForAMomentOnly() {
+        var memory = ShortMemory<CGRect?>()
+        XCTAssertNil(memory.recall(at: 10, within: 0.14), "nothing asked yet")
+        let rect = CGRect(x: 1, y: 2, width: 3, height: 4)
+        memory.remember(rect, at: 10)
+        XCTAssertEqual(memory.recall(at: 10.1, within: 0.14), .some(rect))
+        XCTAssertNil(memory.recall(at: 10.2, within: 0.14), "too old: VoiceOver is asked again")
+        // "No cursor" is an answer too, and serves the others as well.
+        memory.remember(nil, at: 11)
+        XCTAssertEqual(memory.recall(at: 11.05, within: 0.14), .some(nil))
+        XCTAssertNil(memory.recall(at: 10.9, within: 0.14), "never from before it was given")
+    }
+
+    // MARK: Limits
+
+    func testAnAnswerIsNotWaitedForBeyondItsLimit() async throws {
+        let quick = try await TimeLimit.wait(seconds: 2) { 42 }
+        XCTAssertEqual(quick, 42)
+        // Work that takes no notice of being cancelled can't hold the caller.
+        let began = Date()
+        do {
+            _ = try await TimeLimit.wait(seconds: 0.1) {
+                await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) { done.resume() }
+                }
+                return 1
+            }
+            XCTFail("the limit should have passed")
+        } catch is TimeLimit.Passed {
+            XCTAssertLessThan(Date().timeIntervalSince(began), 1)
+        }
+        // A failure of the work itself comes through as it is.
+        struct Failed: Error {}
+        do {
+            _ = try await TimeLimit.wait(seconds: 2) { () async throws -> Int in throw Failed() }
+            XCTFail("the failure should have come through")
+        } catch is Failed {}
+    }
+
+    func testCallCaptionsEndAfterFifteenQuietMinutes() {
+        let spoke = Date(timeIntervalSinceReferenceDate: 1000)
+        XCTAssertFalse(CallCaptions.hasGoneQuiet(since: spoke, now: spoke.addingTimeInterval(14 * 60)))
+        XCTAssertTrue(CallCaptions.hasGoneQuiet(since: spoke, now: spoke.addingTimeInterval(15 * 60)))
+        // A night asleep counts: the call is over.
+        XCTAssertTrue(CallCaptions.hasGoneQuiet(since: spoke, now: spoke.addingTimeInterval(8 * 3600)))
+    }
+
+    func testARecordingIsRemindedOfHourlyAndStoppedBeforeTheDiskIsFull() {
+        typealias Recorder = ScreenRecorder
+        XCTAssertEqual(Recorder.look(free: 50_000_000_000, elapsed: 59 * 60, reminded: 0), .nothing)
+        XCTAssertEqual(Recorder.look(free: 50_000_000_000, elapsed: 60 * 60 + 5, reminded: 0), .remind(minutes: 60))
+        XCTAssertEqual(Recorder.look(free: 50_000_000_000, elapsed: 61 * 60, reminded: 1), .nothing, "said once")
+        XCTAssertEqual(Recorder.look(free: 50_000_000_000, elapsed: 2 * 3600 + 5, reminded: 1), .remind(minutes: 120))
+        XCTAssertEqual(Recorder.look(free: Recorder.lowDisk - 1, elapsed: 30, reminded: 0), .stopForDisk)
+        XCTAssertEqual(Recorder.look(free: nil, elapsed: 30, reminded: 0), .nothing, "a disk that doesn't say isn't taken for full")
+    }
+
+    func testACameraIsTurnedOffAtItsLimitAndNotAfterBeingCancelled() {
+        let ended = expectation(description: "ended")
+        let limit = CameraLimit()
+        limit.start(seconds: 0.1) { reason in
+            XCTAssertEqual(reason, .time)
+            ended.fulfill()
+        }
+        wait(for: [ended], timeout: 3)
+        let cancelled = CameraLimit()
+        var called = false
+        cancelled.start(seconds: 0.1) { _ in called = true }
+        cancelled.cancel()
+        let later = expectation(description: "later")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { later.fulfill() }
+        wait(for: [later], timeout: 3)
+        XCTAssertFalse(called)
+        XCTAssertFalse(CameraLimit.awayMessage.isEmpty)
+    }
+
+    // MARK: Big documents
+
+    func testAShortTextShowsAtOnceAndALongOneOffTheMainThread() {
+        let reader = DocReaderModel()
+        reader.load("One paragraph.\nAnother one.")
+        XCTAssertFalse(reader.loading)
+        XCTAssertEqual(reader.layout.paragraphs.count, 2, "there when load returns, as before")
+
+        let book = String(repeating: "A sentence in a long book. And another one.\n", count: 4000)
+        XCTAssertGreaterThan(book.utf8.count, DocReaderModel.quickLength)
+        let shown = expectation(description: "shown")
+        reader.load(book) {
+            XCTAssertTrue(Thread.isMainThread)
+            shown.fulfill()
+        }
+        XCTAssertTrue(reader.loading, "laid out elsewhere: the main thread goes on")
+        XCTAssertEqual(reader.layout.paragraphs.count, 2, "the old text stays until the new one is ready")
+        wait(for: [shown], timeout: 20)
+        XCTAssertFalse(reader.loading)
+        XCTAssertEqual(reader.layout.paragraphs.count, 4000)
+    }
+
+    func testALoadOvertakenByANewerOneIsDropped() {
+        let reader = DocReaderModel()
+        let book = String(repeating: "A sentence in a long book. And another one.\n", count: 4000)
+        var firstShown = false
+        reader.load(book) { firstShown = true }
+        reader.load("Short and newer.")
+        let later = expectation(description: "later")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { later.fulfill() }
+        wait(for: [later], timeout: 10)
+        XCTAssertFalse(firstShown)
+        XCTAssertEqual(reader.text, "Short and newer.")
+        XCTAssertFalse(reader.loading)
+    }
+}

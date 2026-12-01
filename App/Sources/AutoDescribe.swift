@@ -74,6 +74,7 @@ enum AutoDescribe {
     }
 
     private static func check() {
+        guard !Away.isAway else { return }
         guard NSWorkspace.shared.isVoiceOverEnabled, let picture = pictureUnderCursor() else {
             candidate = nil
             described = nil

@@ -350,18 +350,34 @@ enum AccessiblePDF {
         panel.message = String(localized: "Save the accessible PDF")
         NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard let data = document(pages: pages, title: title) else { return Announcer.say(String(localized: "Couldn't make the PDF")) }
+        // Drawing every page, writing the file and reading it back to check it took
+        // seconds for a long document, on the main thread. Only the panel needs that thread.
+        let notice = StillWorking(String(localized: "Still making the PDF…"))
+        Task.detached(priority: .userInitiated) {
+            let spoken = write(pages, title: title, to: url)
+            await MainActor.run {
+                notice.done()
+                Announcer.say(spoken)
+            }
+        }
+    }
+
+    /// Makes the PDF, writes it, then reads it back and checks it. Returns what to say.
+    /// For any thread but the main one.
+    nonisolated static func write(_ pages: [[Block]], title: String, to url: URL) -> String {
+        MainThreadRule.check("making a PDF")
+        guard let data = document(pages: pages, title: title) else { return String(localized: "Couldn't make the PDF") }
         do {
             try data.write(to: url, options: .atomic)
         } catch {
-            return Announcer.say(String(localized: "Couldn't save the file"))
+            return String(localized: "Couldn't save the file")
         }
         let headings = pages.joined().filter { if case .heading = $0 { true } else { false } }.count
         var spoken = String(localized: "Saved \(url.lastPathComponent). Headings found: \(headings).")
         if let saved = PDFDocument(url: url) {
             spoken += " " + DocumentCheck.summary(DocumentCheck.checkPDF(saved), name: url.deletingPathExtension().lastPathComponent)
         }
-        Announcer.say(spoken)
+        return spoken
     }
 
     private static var window: NSWindow?
@@ -398,7 +414,8 @@ final class PDFScanModel: ObservableObject {
         nonisolated(unsafe) var previous = ""
         nonisolated(unsafe) var lastGuidance = Date.distantPast
         nonisolated(unsafe) var done = false
-        feed.start(preset: .high, { [weak self] pixels in
+        let limit = (seconds: 120.0, message: String(localized: "No page could be read in two minutes, so the camera was turned off. Press Scan Page to try again."))
+        feed.start(preset: .high, limit: limit, { [weak self] pixels in
             frame += 1
             // About twice a second.
             guard !done, frame % 15 == 0 else { return }

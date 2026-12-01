@@ -31,6 +31,8 @@ enum Watchdog {
     /// No second restart within this long, so something that sticks again at once can't
     /// turn into the app starting over and over.
     static let restartGap: TimeInterval = 600
+    /// The whole app's processor use is looked at once in this many looks (once a minute).
+    static let processorEvery = 12
 
     enum Reason: String {
         case mainThread = "main thread"
@@ -103,6 +105,11 @@ enum Watchdog {
     /// The main thread, and the processor time it had used at the last look.
     nonisolated(unsafe) private static var mainThread: thread_act_t?
     nonisolated(unsafe) private static var mainUsed: (time: TimeInterval, at: TimeInterval)?
+    nonisolated(unsafe) private static var processor = ProcessorWatch()
+    nonisolated(unsafe) private static var processorLooks = processorEvery
+    nonisolated(unsafe) private static var processorWindow = ProcessorWatch.window
+    /// Every thread's processor time when the warning was written, for the line that follows.
+    nonisolated(unsafe) private static var threadsAtWarning: (times: [UInt64: (name: String, used: TimeInterval)], at: TimeInterval)?
 
     /// Starts watching. `patience` is shortened by the self-check. Call on the main thread.
     static func start(patience: TimeInterval = Watchdog.patience) {
@@ -137,9 +144,50 @@ enum Watchdog {
             return restart(.mainThread)
         }
         if looks % busyEvery == 0, busy.look(audioThreadTimes(), now: awakeTime(), patience: busyPatience) {
-            restart(.audioThread)
+            return restart(.audioThread)
+        }
+        if threadsAtWarning != nil { nameBusiestThreads() }
+        if looks % processorLooks == 0 { lookAtProcessor() }
+    }
+
+    // MARK: A lot of processor for a long time
+
+    /// Writes a line in the log when the app has used a lot of processor for ten minutes.
+    /// Nothing is stopped or restarted: this is so the next runaway is read in a
+    /// diagnostics report, not found by a hot Mac and an empty battery.
+    private static func lookAtProcessor() {
+        let now = awakeTime()
+        guard let share = processor.look(used: Performance.cpuSeconds(), at: now, window: processorWindow) else { return }
+        let percent = Int((share * 100).rounded())
+        Performance.noteHighUse(percent: percent)
+        log("High processor use: \(percent)% of one core on average over the last \(Int(processorWindow)) seconds, and busy through all of them. Audio capture: \(Mixer.sources.count) sources. The busiest threads follow.")
+        threadsAtWarning = (threadTimes(), now)
+    }
+
+    /// One look after the warning: which threads did the work in the seconds between.
+    private static func nameBusiestThreads() {
+        guard let before = threadsAtWarning else { return }
+        threadsAtWarning = nil
+        let now = awakeTime()
+        let elapsed = max(now - before.at, 0.001)
+        let main = mainThread.flatMap(threadNumber(of:))
+        let shares = threadTimes().compactMap { number, thread -> (name: String, share: Double)? in
+            guard let earlier = before.times[number] else { return nil }
+            let name = number == main ? "the main thread" : (thread.name.isEmpty ? "an unnamed thread" : thread.name)
+            return (name, (thread.used - earlier.used) / elapsed)
+        }
+        log("Busiest threads over \(Int(elapsed.rounded())) seconds: \(ProcessorWatch.busiest(shares))")
+    }
+
+    #if DEBUG
+    /// For the self-check: the stretch looked at is `seconds`, and it is looked at every time.
+    static func watchProcessor(over seconds: TimeInterval) {
+        queue.async {
+            processorWindow = seconds
+            processorLooks = 1
         }
     }
+    #endif
 
     /// Whether the main thread spent at least half the time since the last look computing.
     private static func mainIsWorking() -> Bool {
@@ -177,6 +225,11 @@ enum Watchdog {
 
     /// Processor time used so far by each of the app's audio threads, by thread number.
     static func audioThreadTimes() -> [UInt64: TimeInterval] {
+        threadTimes().filter { $0.value.name.contains("audio.IOThread") }.mapValues(\.used)
+    }
+
+    /// The name and the processor time used so far of every thread of the app, by thread number.
+    static func threadTimes() -> [UInt64: (name: String, used: TimeInterval)] {
         var list: thread_act_array_t?
         var count = mach_msg_type_number_t(0)
         guard task_threads(mach_task_self_, &list, &count) == KERN_SUCCESS, let list else { return [:] }
@@ -184,7 +237,7 @@ enum Watchdog {
             vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: list)),
                           vm_size_t(Int(count) * MemoryLayout<thread_act_t>.stride))
         }
-        var times: [UInt64: TimeInterval] = [:]
+        var times: [UInt64: (name: String, used: TimeInterval)] = [:]
         for index in 0..<Int(count) {
             let thread = list[index]
             defer { mach_port_deallocate(mach_task_self_, thread) }
@@ -195,22 +248,25 @@ enum Watchdog {
                     thread_info(thread, thread_flavor_t(THREAD_EXTENDED_INFO), $0, &size)
                 }
             }
-            guard got == KERN_SUCCESS else { continue }
+            guard got == KERN_SUCCESS, let number = threadNumber(of: thread) else { continue }
             let name = withUnsafeBytes(of: &info.pth_name) { raw in
                 String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
             }
-            guard name.contains("audio.IOThread") else { continue }
-            var identity = thread_identifier_info()
-            var identitySize = mach_msg_type_number_t(MemoryLayout<thread_identifier_info>.size / MemoryLayout<natural_t>.size)
-            let identified = withUnsafeMutablePointer(to: &identity) {
-                $0.withMemoryRebound(to: integer_t.self, capacity: Int(identitySize)) {
-                    thread_info(thread, thread_flavor_t(THREAD_IDENTIFIER_INFO), $0, &identitySize)
-                }
-            }
-            guard identified == KERN_SUCCESS else { continue }
-            times[identity.thread_id] = TimeInterval(info.pth_user_time + info.pth_system_time) / 1_000_000_000
+            times[number] = (name, TimeInterval(info.pth_user_time + info.pth_system_time) / 1_000_000_000)
         }
         return times
+    }
+
+    /// The number that stays with a thread for as long as it lives.
+    static func threadNumber(of thread: thread_act_t) -> UInt64? {
+        var identity = thread_identifier_info()
+        var size = mach_msg_type_number_t(MemoryLayout<thread_identifier_info>.size / MemoryLayout<natural_t>.size)
+        let got = withUnsafeMutablePointer(to: &identity) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(size)) {
+                thread_info(thread, thread_flavor_t(THREAD_IDENTIFIER_INFO), $0, &size)
+            }
+        }
+        return got == KERN_SUCCESS ? identity.thread_id : nil
     }
 
     // MARK: Starting again
@@ -280,5 +336,51 @@ enum Watchdog {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
             Announcer.say(String(localized: "VoiceOver Audio Split had stopped responding, so it has started itself again."))
         }
+    }
+}
+
+/// Notices when the app as a whole has used a lot of processor for a long time. Version 1.3
+/// kept a processor core busy for a day and nothing was written anywhere: it was found by a
+/// hot Mac. Nothing is stopped here; the watchdog writes a line in the log, and the
+/// diagnostics report says when it last happened.
+struct ProcessorWatch {
+    /// The stretch of awake time looked at.
+    static let window: TimeInterval = 600
+    /// The share of one processor core that, kept up through every minute of that stretch,
+    /// is worth a line in the log. The app at work with the split on uses a few percent.
+    /// A burst doesn't count, however hard: reading a long document flat out for five
+    /// minutes is work, not a runaway.
+    static let share = 0.25
+    /// No second line within this long, however long it goes on.
+    static let repeatEvery: TimeInterval = 3600
+
+    private var samples: [(used: TimeInterval, at: TimeInterval)] = []
+    private var warned: TimeInterval?
+
+    /// Takes the processor time the app has used so far and the time the Mac has been awake.
+    /// Returns the share of one core used over the last `window`, when the app was busy
+    /// through all of it and that is worth writing down now.
+    mutating func look(used: TimeInterval, at now: TimeInterval, window: TimeInterval = ProcessorWatch.window,
+                       share: Double = ProcessorWatch.share, repeatEvery: TimeInterval = ProcessorWatch.repeatEvery) -> Double? {
+        samples.append((used, now))
+        // The oldest look kept is the last one from before the stretch began.
+        while samples.count > 2, now - samples[1].at >= window { samples.removeFirst() }
+        guard let first = samples.first, now - first.at >= window else { return nil }
+        // Busy throughout: every stretch between two looks had its share.
+        let throughout = zip(samples, samples.dropFirst()).allSatisfy { earlier, later in
+            later.at > earlier.at && (later.used - earlier.used) / (later.at - earlier.at) >= share
+        }
+        guard throughout else { return nil }
+        if let warned, now - warned < repeatEvery { return nil }
+        warned = now
+        return (used - first.used) / (now - first.at)
+    }
+
+    /// The three threads that did the most, as "name 97%", busiest first; those that did
+    /// next to nothing are left out.
+    static func busiest(_ shares: [(name: String, share: Double)]) -> String {
+        let top = shares.filter { $0.share >= 0.01 }.sorted { $0.share > $1.share }.prefix(3)
+        guard !top.isEmpty else { return "none stood out" }
+        return top.map { "\($0.name) \(Int(($0.share * 100).rounded()))%" }.joined(separator: ", ")
     }
 }

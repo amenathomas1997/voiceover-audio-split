@@ -181,6 +181,9 @@ enum OnDeviceAI {
         return ([["type": "text", "text": text]], text)
     }
 
+    /// The longest an answer from the model on this Mac is waited for.
+    static let answerLimit: TimeInterval = 120
+
     /// Asks the on-device model, with instructions, text and pictures.
     static func respond(_ parts: [Part], instructions: String) async throws -> String {
         #if canImport(FoundationModels)
@@ -201,8 +204,14 @@ enum OnDeviceAI {
                 }
             })
             do {
-                let reply = try await session.respond(to: prompt).content.trimmingCharacters(in: .whitespacesAndNewlines)
+                // The model has no time limit of its own. An answer that never came left the
+                // Assistant "thinking" and Do It for Me busy until the app was started again.
+                let reply = try await TimeLimit.wait(seconds: answerLimit) { try await session.respond(to: prompt).content }
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
                 return reply.isEmpty ? String(localized: "No answer was returned.") : reply
+            } catch is TimeLimit.Passed {
+                log("On-device AI gave no answer in \(Int(answerLimit)) seconds.")
+                throw Claude.Failure(message: String(localized: "The AI on this Mac took too long to answer, so I stopped waiting. Try again."))
             } catch let error as LanguageModelError {
                 log("On-device AI failed: \(error).")
                 switch error {

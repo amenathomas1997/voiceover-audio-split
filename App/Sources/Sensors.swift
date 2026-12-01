@@ -1,7 +1,8 @@
 // Sensors.swift — says when another app starts or stops using the camera or the
 // microphone. Sighted people see a green or orange light; this says it, and for
 // the microphone it names the app. This app's own camera and microphone use
-// (scanning, the microphone check) is left out. Checked once a second.
+// (scanning, the microphone check) is left out. Checked every two seconds, and not at
+// all while nobody is at the Mac (see Away).
 
 import AppKit
 import AVFoundation
@@ -27,7 +28,7 @@ enum SensorWatch {
                 micApps = Set(appsUsingMicrophone())
             }
             let timer = DispatchSource.makeTimerSource(queue: queue)
-            timer.schedule(deadline: .now() + 1, repeating: .seconds(1), leeway: .milliseconds(200))
+            timer.schedule(deadline: .now() + 1, repeating: .seconds(2), leeway: .milliseconds(500))
             timer.setEventHandler { check() }
             timer.resume()
             self.timer = timer
@@ -38,6 +39,8 @@ enum SensorWatch {
     }
 
     private static func check() {
+        // What changed meanwhile is said at the first check after the person is back.
+        guard !Away.isAway else { return }
         let camera = cameraInUse()
         let apps = Set(appsUsingMicrophone())
         var messages: [String] = []

@@ -98,6 +98,11 @@ enum AudioMouse {
     nonisolated(unsafe) private static var level: Double = 0
     nonisolated(unsafe) private static var phase: Double = 0
     private static var fadeWork: DispatchWorkItem?
+    /// With the pointer still for this long the sound engine is stopped; the next movement
+    /// starts it again. It used to run, writing silence, for as long as Audio Mouse was on.
+    static let idleSeconds: TimeInterval = 8
+    private static var restWork: DispatchWorkItem?
+    private(set) static var resting = false
 
     static var isOn: Bool { on }
 
@@ -155,13 +160,36 @@ enum AudioMouse {
 
     private static func stop() {
         on = false
+        restWork?.cancel()
+        resting = false
         monitors.forEach(NSEvent.removeMonitor)
         monitors.removeAll()
         player.stop()
         Announcer.say(String(localized: "Audio mouse off"))
     }
 
+    /// Stops the engine while the pointer is still, and starts it at the next movement.
+    private static func restWhenStill() {
+        if resting {
+            resting = false
+            let thisRun = run
+            player.start(channels: 2, render: render, done: { playing in
+                // Not started: the next movement tries again.
+                if on, run == thisRun, !playing { resting = true }
+            })
+        }
+        restWork?.cancel()
+        let work = DispatchWorkItem {
+            guard on else { return }
+            resting = true
+            player.stop()
+        }
+        restWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + idleSeconds, execute: work)
+    }
+
     private static func moved() {
+        restWhenStill()
         let point = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(point) } ?? NSScreen.main
         guard let frame = screen?.frame else { return }

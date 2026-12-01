@@ -114,8 +114,12 @@ These are the faults that once left the app stuck, slow, or starting itself agai
 - [ ] Log out and in again (start at login on): within a few seconds the shortcuts work, even with a wireless headset still connecting.
 - [ ] Close the lid for a minute and open it: speech is still in its ear a few seconds later. With Keep Audio Awake on, the first words after waking aren't cut off.
 - [ ] Open the window switcher from the command palette: it lists the windows of your other apps, and Return brings one forward. In a Zoom, Teams or FaceTime call, ask "Am I muted?". If either says macOS isn't letting the app read other apps' controls, save a diagnostics report and send it: its line "Other apps' controls can be read" should say yes.
+- [ ] Open a very long PDF or Word file in Doc Reader. While it opens, the menu (Right Option + M) still opens at once; after a moment the app says "Still opening", then how many paragraphs it loaded.
+- [ ] Start Scan and Read and hold nothing up to the camera. After two minutes it says scanning stopped, and the camera's light goes off. Start it again, lock the screen, unlock: the camera is off and the app says why.
+- [ ] Turn on call captions with no call running. After fifteen minutes they say they turned themselves off.
+- [ ] Lock the screen for a few minutes and unlock it. Speech history, the focus frame and custom labels carry on as before. If an app started using the camera or microphone meanwhile, the app says so shortly after you are back.
 - [ ] Turn on automatic image descriptions (if your Mac offers them), open Settings and move the VoiceOver cursor through it for a minute, then do the same in the menu. The app stays.
-- [ ] After a day of use, Save a Diagnostics Report and read its top: "Slow calls made on the main thread" and "Questions about its own windows answered off the main thread" should say none, and "Started again by its watchdog" should say never. If either says something else, send the report.
+- [ ] After a day of use, Save a Diagnostics Report and read its top: "Slow calls made on the main thread" and "Questions about its own windows answered off the main thread" should say none, and "Started again by its watchdog" and "A lot of processor for a long time" should say never. If either says something else, send the report.
 
 ## Performance
 

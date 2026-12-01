@@ -49,7 +49,7 @@ enum CustomLabels {
     }
 
     private static func check() {
-        guard NSWorkspace.shared.isVoiceOverEnabled,
+        guard NSWorkspace.shared.isVoiceOverEnabled, !Away.isAway,
               let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return }
         guard labels.contains(where: { $0.element.bundleID == front }) else {
             // Coming back to the labelled control after another app says its label again.

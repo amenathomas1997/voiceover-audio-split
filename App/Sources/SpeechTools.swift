@@ -43,7 +43,7 @@ final class SpeechHistory: ObservableObject {
     }
 
     private func poll() {
-        guard NSWorkspace.shared.isVoiceOverEnabled,
+        guard NSWorkspace.shared.isVoiceOverEnabled, !Away.isAway,
               // Checked several times a second, so failures aren't logged.
               let text = VoiceOverText.run("return content of last phrase", logErrors: false, keep: true),
               !text.isEmpty, text != lastText else { return }
@@ -175,8 +175,24 @@ enum VoiceOverText {
         run("return text under cursor of vo cursor")
     }
 
-    /// Where the VoiceOver cursor is, in top-left based screen coordinates.
-    static func cursorBounds() -> CGRect? {
+    /// How long one answer about the cursor serves everyone. The focus frame, custom
+    /// labels and automatic image descriptions each ask several times a second; within
+    /// this long of one another they share an answer, so VoiceOver is asked once.
+    static let cursorFreshFor: TimeInterval = 0.14
+    private static let cursorMemory = OSAllocatedUnfairLock(initialState: ShortMemory<CGRect?>())
+
+    /// Where the VoiceOver cursor is, in top-left based screen coordinates. An answer up
+    /// to `maxAge` seconds old is given again without asking.
+    static func cursorBounds(maxAge: TimeInterval = cursorFreshFor) -> CGRect? {
+        if let recent = cursorMemory.withLock({ $0.recall(at: ProcessInfo.processInfo.systemUptime, within: maxAge) }) {
+            return recent
+        }
+        let bounds = askCursorBounds()
+        cursorMemory.withLock { $0.remember(bounds, at: ProcessInfo.processInfo.systemUptime) }
+        return bounds
+    }
+
+    private static func askCursorBounds() -> CGRect? {
         guard let text = run("set b to bounds of vo cursor\nreturn (item 1 of b as text) & \",\" & (item 2 of b as text) & \",\" "
                              + "& (item 3 of b as text) & \",\" & (item 4 of b as text)", logErrors: false, keep: true) else { return nil }
         let values = text.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }

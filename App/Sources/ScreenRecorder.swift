@@ -17,6 +17,73 @@ final class ScreenRecorder: ObservableObject {
     private var starting = false
     private var stopping = false
 
+    // A recording that was forgotten had no end: it went on until the disk was full.
+    private var watch: Timer?
+    private var began = Date()
+    private var reminded = 0
+    private var sleepObserver: NSObjectProtocol?
+    /// With less free space than this on the disk, the recording is stopped and saved.
+    nonisolated static let lowDisk: Int64 = 2_000_000_000
+    /// A reminder that the recording is still going is spoken this often.
+    nonisolated static let remindEvery: TimeInterval = 3600
+
+    enum Look: Equatable {
+        case nothing
+        case remind(minutes: Int)
+        case stopForDisk
+    }
+
+    /// What a look at a running recording calls for. Apart from the clock and the disk,
+    /// for the tests. `free` is nil when the disk didn't say.
+    nonisolated static func look(free: Int64?, elapsed: TimeInterval, reminded: Int) -> Look {
+        if let free, free < lowDisk { return .stopForDisk }
+        let due = Int(elapsed / remindEvery)
+        return due > reminded ? .remind(minutes: due * Int(remindEvery / 60)) : .nothing
+    }
+
+    private func startWatching() {
+        began = Date()
+        reminded = 0
+        watch = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
+            // The disk is asked off the main thread.
+            DispatchQueue.global(qos: .utility).async {
+                let free = (try? Self.folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+                    .volumeAvailableCapacityForImportantUsage
+                DispatchQueue.main.async { MainActor.assumeIsolated { ScreenRecorder.shared.looked(free: free) } }
+            }
+        }
+        // The movie is finished before the Mac sleeps: left open, it may not play.
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                ScreenRecorder.shared.stop(saying: String(localized: "The Mac is going to sleep, so the recording is being stopped."))
+            }
+        }
+    }
+
+    private func stopWatching() {
+        watch?.invalidate()
+        watch = nil
+        if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
+        sleepObserver = nil
+    }
+
+    private func looked(free: Int64?) {
+        guard isRecording, !stopping else { return }
+        switch Self.look(free: free, elapsed: Date().timeIntervalSince(began), reminded: reminded) {
+        case .nothing:
+            break
+        case .remind(let minutes):
+            reminded = minutes / Int(Self.remindEvery / 60)
+            Tones.play(.status)
+            Announcer.say(String(localized: "Still recording: \(minutes) minutes so far. Use the same command again to stop."))
+        case .stopForDisk:
+            log("Screen recording: the disk is nearly full; stopping.")
+            stop(saying: String(localized: "The disk is nearly full, so the recording is being stopped."))
+        }
+    }
+
     /// Movies, VoiceOver Audio Split Recordings, in the user's real home folder (the
     /// app's own container has a Movies folder of its own, which nobody would find).
     nonisolated static var folder: URL {
@@ -52,6 +119,7 @@ final class ScreenRecorder: ObservableObject {
                 }
                 session = recording
                 isRecording = true
+                startWatching()
                 log("Screen recording started.")
                 Tones.play(.status)
                 // Said each time, so a recording never includes your voice (or leaves it out) by surprise.
@@ -67,13 +135,14 @@ final class ScreenRecorder: ObservableObject {
         }
     }
 
-    func stop() {
+    func stop(saying message: String = String(localized: "Stopping the recording.")) {
         guard isRecording else { return }
         // Pressing the key again while the movie is being finished mustn't stop it twice:
         // the second stop would fail, and report a good recording as a bad one.
         guard !stopping else { return Announcer.say(String(localized: "Still saving the recording.")) }
         stopping = true
-        Announcer.say(String(localized: "Stopping the recording."))
+        stopWatching()
+        Announcer.say(message)
         if #available(macOS 15.0, *), let recording = session as? RecordingSession {
             Task { await recording.stop() }
         }
@@ -100,6 +169,7 @@ final class ScreenRecorder: ObservableObject {
         session = nil
         isRecording = false
         stopping = false
+        stopWatching()
         switch saved {
         case .success(let url):
             log("Screen recording saved.")

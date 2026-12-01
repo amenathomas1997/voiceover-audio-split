@@ -67,6 +67,15 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     @Published private(set) var highlight: NSRange?
     @Published private(set) var speaking = false
     @Published private(set) var paused = false
+    /// True while a file, or a long text, is being read off the main thread.
+    @Published private(set) var loading = false
+
+    /// Counts loads, so one overtaken by a newer one is dropped.
+    private var generation = 0
+    /// Texts longer than this (in bytes) are split into paragraphs and sentences off the
+    /// main thread. A book takes seconds, and the menu, the shortcuts' answers and every
+    /// window would wait for it.
+    static let quickLength = 60_000
 
     private let synthesizer = AVSpeechSynthesizer()
     /// Where the current utterance starts in the whole text.
@@ -79,10 +88,35 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         synthesizer.delegate = self
     }
 
-    func load(_ newText: String) {
+    /// Shows `newText`. A short text is there when this returns; a long one is laid out
+    /// off the main thread first. `done` is called on the main thread once it shows.
+    func load(_ newText: String, then done: (() -> Void)? = nil) {
         stop()
+        generation += 1
+        guard newText.utf8.count > Self.quickLength else {
+            loading = false
+            show(newText, TextLayout(newText))
+            done?()
+            return
+        }
+        let mine = generation
+        loading = true
+        let notice = StillWorking(String(localized: "Still opening…"))
+        DispatchQueue.global(qos: .userInitiated).async {
+            let layout = TextLayout(newText)
+            DispatchQueue.main.async {
+                notice.done()
+                guard mine == self.generation else { return }
+                self.loading = false
+                self.show(newText, layout)
+                done?()
+            }
+        }
+    }
+
+    private func show(_ newText: String, _ newLayout: TextLayout) {
         text = newText
-        layout = TextLayout(newText)
+        layout = newLayout
         position = 0
         highlight = nil
     }
@@ -91,20 +125,37 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         guard let string = Clipboard.textForTool() else {
             return Announcer.say(Clipboard.holdsSecret ? Clipboard.secretNotice : String(localized: "The clipboard has no text"))
         }
-        load(string)
-        Announcer.say(String(localized: "Clipboard loaded. \(layout.paragraphs.count) paragraphs."))
+        load(string) { [self] in
+            Announcer.say(String(localized: "Clipboard loaded. \(layout.paragraphs.count) paragraphs."))
+        }
     }
 
-    /// Reads a text, Word, RTF, HTML or PDF file chosen by the user.
+    /// Reads a text, Word, RTF, HTML or PDF file chosen by the user. The file is read and
+    /// laid out off the main thread: a long PDF or Word file took seconds, during which
+    /// the whole app stood still.
     func open(_ url: URL) {
+        stop()
+        generation += 1
+        let mine = generation
+        loading = true
+        let notice = StillWorking(String(localized: "Still opening…"))
         let accessing = url.startAccessingSecurityScopedResource()
-        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-        let loaded = Self.text(of: url)
-        guard let loaded, !loaded.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return Announcer.say(String(localized: "No text found in \(url.lastPathComponent). For scanned pages, use Scan and Read."))
+        DispatchQueue.global(qos: .userInitiated).async {
+            let loaded = Self.text(of: url)
+            if accessing { url.stopAccessingSecurityScopedResource() }
+            let usable = loaded.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+            let layout = usable.map { TextLayout($0) }
+            DispatchQueue.main.async {
+                notice.done()
+                guard mine == self.generation else { return }
+                self.loading = false
+                guard let usable, let layout else {
+                    return Announcer.say(String(localized: "No text found in \(url.lastPathComponent). For scanned pages, use Scan and Read."))
+                }
+                self.show(usable, layout)
+                Announcer.say(String(localized: "\(url.deletingPathExtension().lastPathComponent) loaded. \(layout.paragraphs.count) paragraphs."))
+            }
         }
-        load(loaded)
-        Announcer.say(String(localized: "\(url.deletingPathExtension().lastPathComponent) loaded. \(layout.paragraphs.count) paragraphs."))
     }
 
     /// The text of a file, by its kind. Each kind is read as what its name says it is:
@@ -112,6 +163,7 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     /// and styles they link to from the internet (telling those sites the page was opened)
     /// and can stall the window while it waits for them.
     static func text(of url: URL) -> String? {
+        MainThreadRule.check("reading a document")
         let ext = url.pathExtension.lowercased()
         let type = UTType(filenameExtension: ext)
         if ext == "pdf" { return PDFDocument(url: url)?.string }
@@ -207,7 +259,10 @@ struct DocReaderView: View {
             ScrollViewReader { scroll in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: CGFloat(preferences.readerLineSpacing) * 2) {
-                        if model.text.isEmpty {
+                        if model.loading {
+                            Text(String(localized: "Opening…"))
+                                .font(.system(size: CGFloat(preferences.readerFontSize)))
+                        } else if model.text.isEmpty {
                             Text(String(localized: "Paste text from the clipboard or open a file to start reading."))
                                 .font(.system(size: CGFloat(preferences.readerFontSize)))
                         }

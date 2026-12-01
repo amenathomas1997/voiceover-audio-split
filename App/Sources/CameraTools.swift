@@ -5,6 +5,7 @@
 // real changes, so they are locked once the picture has settled, where the
 // camera allows it. Results are a close guide, not a measurement.
 
+import AppKit
 import AVFoundation
 
 /// Which camera to use: an iPhone through Continuity Camera when one is nearby
@@ -19,6 +20,47 @@ enum CameraChoice {
             return phone
         }
         return devices.first { $0.deviceType != .continuityCamera } ?? devices.first
+    }
+}
+
+/// Turns a camera off when nobody can be using it: the Mac goes to sleep, its screen is
+/// locked, another user takes over, or a time limit passes. A camera tool that was
+/// forgotten, or that waited for a page that never came, used to leave the camera (and its
+/// green light) on until the app was quit. Main thread.
+final class CameraLimit {
+    enum Reason {
+        case time, away
+    }
+
+    static var awayMessage: String {
+        String(localized: "The camera was turned off because the Mac went to sleep or its screen was locked.")
+    }
+
+    private var timer: DispatchWorkItem?
+    private var observers: [(center: NotificationCenter, observer: NSObjectProtocol)] = []
+
+    /// `ended` is called on the main thread, once, with why. `seconds` nil means no time limit.
+    func start(seconds: TimeInterval?, ended: @escaping (Reason) -> Void) {
+        cancel()
+        if let seconds {
+            let timer = DispatchWorkItem { ended(.time) }
+            self.timer = timer
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: timer)
+        }
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            observers.append((workspace, workspace.addObserver(forName: name, object: nil, queue: .main) { _ in ended(.away) }))
+        }
+        let everywhere = DistributedNotificationCenter.default()
+        observers.append((everywhere, everywhere.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil,
+                                                             queue: .main) { _ in ended(.away) }))
+    }
+
+    func cancel() {
+        timer?.cancel()
+        timer = nil
+        observers.forEach { $0.center.removeObserver($0.observer) }
+        observers = []
     }
 }
 
@@ -38,13 +80,18 @@ final class CameraFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var handler: ((CVPixelBuffer) -> Void)?
     private var firstFrame: (() -> Void)?
 
+    private let limits = CameraLimit()
+
     /// Also true while the permission question is open, so a second press doesn't start twice.
     var isRunning: Bool { session != nil || asking }
 
     /// Calls `handler` on a background queue with each frame, after the camera has settled.
     /// `started` runs on the main thread when the first picture arrives. If none comes
-    /// within 10 seconds, the feed stops and `failed` says so.
-    func start(preset: AVCaptureSession.Preset = .medium, _ handler: @escaping (CVPixelBuffer) -> Void,
+    /// within 10 seconds, the feed stops and `failed` says so. It also stops, and `failed`
+    /// says why, when the Mac goes to sleep or its screen is locked, and after `limit`
+    /// seconds for a tool that would otherwise wait for ever for what it is looking for.
+    func start(preset: AVCaptureSession.Preset = .medium, limit: (seconds: TimeInterval, message: String)? = nil,
+               _ handler: @escaping (CVPixelBuffer) -> Void,
                started: (() -> Void)? = nil, failed: @escaping (String) -> Void) {
         guard !isRunning else { return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -56,7 +103,7 @@ final class CameraFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                     // Stopped while the question was open: don't start afterwards.
                     guard self.asking else { return }
                     self.asking = false
-                    granted ? self.start(preset: preset, handler, started: started, failed: failed)
+                    granted ? self.start(preset: preset, limit: limit, handler, started: started, failed: failed)
                             : failed(String(localized: "Camera access was not allowed"))
                 }
             }
@@ -83,6 +130,11 @@ final class CameraFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         noPicture = watchdog
         DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: watchdog)
+        limits.start(seconds: limit?.seconds) { [weak self] reason in
+            guard let self, self.session === session else { return }
+            self.stop()
+            failed(reason == .away ? CameraLimit.awayMessage : (limit?.message ?? CameraLimit.awayMessage))
+        }
         queue.async {
             self.frames = 0
             self.device = camera
@@ -98,6 +150,7 @@ final class CameraFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     func stop() {
         asking = false
         noPicture?.cancel()
+        limits.cancel()
         guard let session else { return }
         self.session = nil
         queue.async {

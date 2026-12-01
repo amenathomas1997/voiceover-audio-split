@@ -11264,6 +11264,28 @@
         }
       }
     },
+    "Call captions turned themselves off: nobody has spoken for fifteen minutes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anrufuntertitel haben sich selbst ausgeschaltet: Seit fünfzehn Minuten hat niemand gesprochen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los subtítulos de llamadas se desactivaron solos: nadie ha hablado en quince minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les sous-titres d'appel se sont désactivés d'eux-mêmes : personne n'a parlé depuis quinze minutes."
+          }
+        }
+      }
+    },
     "Call captions: see what people in a call say" : {
       "localizations" : {
         "de" : {
@@ -30884,6 +30906,28 @@
         }
       }
     },
+    "No page could be read in two minutes, so the camera was turned off. Press Scan Page to try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In zwei Minuten konnte keine Seite gelesen werden, deshalb wurde die Kamera ausgeschaltet. Drücke „Seite scannen“, um es noch einmal zu versuchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer ninguna página en dos minutos, así que la cámara se apagó. Pulsa Escanear página para intentarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune page n'a pu être lue en deux minutes ; la caméra a donc été éteinte. Appuyez sur Numériser la page pour réessayer."
+          }
+        }
+      }
+    },
     "No pages yet. Press Scan Page first." : {
       "localizations" : {
         "de" : {
@@ -31056,6 +31100,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun résumé disponible pour %@"
+          }
+        }
+      }
+    },
+    "No text could be read in two minutes, so scanning stopped. Press Start Scanning to try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In zwei Minuten konnte kein Text gelesen werden, deshalb wurde das Scannen beendet. Drücke „Scannen starten“, um es noch einmal zu versuchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer ningún texto en dos minutos, así que el escaneo se detuvo. Pulsa Empezar a escanear para intentarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun texte n'a pu être lu en deux minutes ; la numérisation s'est donc arrêtée. Appuyez sur Commencer la numérisation pour réessayer."
           }
         }
       }
@@ -34352,6 +34418,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouverture du programme d'installation. Suivez ses étapes ; VoiceOver Audio Split se ferme pendant l'installation et se rouvre ensuite."
+          }
+        }
+      }
+    },
+    "Opening…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geöffnet…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abriendo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouverture…"
           }
         }
       }
@@ -45857,6 +45945,50 @@
         }
       }
     },
+    "Still making the PDF…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das PDF wird noch erstellt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía se está creando el PDF…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le PDF est toujours en cours de création…"
+          }
+        }
+      }
+    },
+    "Still opening…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird noch geöffnet…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía se está abriendo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouverture toujours en cours…"
+          }
+        }
+      }
+    },
     "Still recognizing" : {
       "localizations" : {
         "de" : {
@@ -45881,6 +46013,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reconnaissance en cours"
+          }
+        }
+      }
+    },
+    "Still recording: %lld minutes so far. Use the same command again to stop." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufnahme läuft noch: bisher %lld Minuten. Nutze denselben Befehl noch einmal zum Stoppen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue grabando: %lld minutos hasta ahora. Usa el mismo comando otra vez para detener."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement toujours en cours : %lld minutes jusqu'ici. Utilisez la même commande pour arrêter."
           }
         }
       }
@@ -47795,6 +47949,28 @@
         }
       }
     },
+    "The AI on this Mac took too long to answer, so I stopped waiting. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI auf diesem Mac hat zu lange für die Antwort gebraucht, deshalb habe ich nicht länger gewartet. Versuche es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA de esta Mac tardó demasiado en responder, así que dejé de esperar. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'IA de ce Mac a mis trop de temps à répondre ; j'ai donc cessé d'attendre. Réessayez."
+          }
+        }
+      }
+    },
     "The API key was not accepted. Check it in Settings." : {
       "localizations" : {
         "de" : {
@@ -47885,6 +48061,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le Mac est un peu chaud."
+          }
+        }
+      }
+    },
+    "The Mac is going to sleep, so the recording is being stopped." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Mac geht in den Ruhezustand, deshalb wird die Aufnahme beendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La Mac va a entrar en reposo, así que se está deteniendo la grabación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Mac se met en veille ; l'enregistrement est donc arrêté."
           }
         }
       }
@@ -48497,6 +48695,28 @@
         }
       }
     },
+    "The camera couldn't get a picture of the money, so it was turned off. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kamera konnte kein Bild vom Geld aufnehmen, deshalb wurde sie ausgeschaltet. Versuche es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara no pudo tomar una imagen del dinero, así que se apagó. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La caméra n'a pas pu prendre d'image de l'argent ; elle a donc été éteinte. Réessayez."
+          }
+        }
+      }
+    },
     "The camera faces me" : {
       "localizations" : {
         "de" : {
@@ -48603,6 +48823,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La caméra n’envoie pas d’image. Vérifiez qu’elle est connectée et pas utilisée, puis réessayez."
+          }
+        }
+      }
+    },
+    "The camera was turned off because the Mac went to sleep or its screen was locked." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kamera wurde ausgeschaltet, weil der Mac in den Ruhezustand gegangen ist oder sein Bildschirm gesperrt wurde."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara se apagó porque la Mac entró en reposo o se bloqueó su pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La caméra a été éteinte parce que le Mac s'est mis en veille ou que son écran a été verrouillé."
           }
         }
       }
@@ -48741,6 +48983,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le contrôle est %@."
+          }
+        }
+      }
+    },
+    "The disk is nearly full, so the recording is being stopped." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Laufwerk ist fast voll, deshalb wird die Aufnahme beendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El disco está casi lleno, así que se está deteniendo la grabación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le disque est presque plein ; l'enregistrement est donc arrêté."
           }
         }
       }

@@ -35,6 +35,18 @@ final class CallCaptions: ObservableObject {
     private var builtRate: Float64 = 0
     private var panel: NSPanel?
     private static let maxLines = 200
+    /// When someone in the call was last heard to speak (or captions were turned on).
+    private var lastSpeech = Date()
+    /// Captions with nobody speaking for this long turn themselves off. Nothing else ended
+    /// them: left on after a call, they kept a recognizer, a timer and the on-screen strip
+    /// going until the app was quit.
+    nonisolated static let quietLimit: TimeInterval = 15 * 60
+
+    /// Whether captions have been quiet for long enough to end. By the clock on the wall,
+    /// so a night asleep counts: the call is over by then.
+    nonisolated static func hasGoneQuiet(since lastSpeech: Date, now: Date = Date(), limit: TimeInterval = quietLimit) -> Bool {
+        now.timeIntervalSince(lastSpeech) >= limit
+    }
 
     private var starting = false
 
@@ -64,6 +76,7 @@ final class CallCaptions: ObservableObject {
         isRunning = true
         lines = []
         partial = ""
+        lastSpeech = Date()
         showPanel()
         Tones.play(.status)
         Announcer.say(String(localized: "Call captions on. They appear when someone in the call speaks."))
@@ -75,7 +88,7 @@ final class CallCaptions: ObservableObject {
         listen()
     }
 
-    func stop() {
+    func stop(saying message: String = String(localized: "Call captions off.")) {
         guard isRunning else { return }
         watchTimer?.invalidate()
         watchTimer = nil
@@ -89,7 +102,7 @@ final class CallCaptions: ObservableObject {
         panel?.orderOut(nil)
         panel = nil
         isRunning = false
-        Announcer.say(String(localized: "Call captions off."))
+        Announcer.say(message)
     }
 
     /// Speaks the newest caption.
@@ -137,7 +150,12 @@ final class CallCaptions: ObservableObject {
     /// devices queue: it happens every three seconds for as long as captions are on, and on
     /// the main thread one slow answer (a headset asleep) would have held up the whole app.
     private func capture() {
-        guard isRunning, !looking else { return }
+        guard isRunning else { return }
+        if Self.hasGoneQuiet(since: lastSpeech) {
+            log("Call captions: nobody has spoken for \(Int(Self.quietLimit / 60)) minutes; turning off.")
+            return stop(saying: String(localized: "Call captions turned themselves off: nobody has spoken for fifteen minutes."))
+        }
+        guard !looking else { return }
         looking = true
         let prefixes = Preferences.shared.callApps.map(\.bundleID)
         AudioSystem.queue.async {
@@ -199,7 +217,10 @@ final class CallCaptions: ObservableObject {
             DispatchQueue.main.async {
                 let captions = CallCaptions.shared
                 guard captions.isRunning, captions.currentRequest.withLock({ $0 }) === request else { return }
-                if let text { captions.partial = text }
+                if let text {
+                    captions.partial = text
+                    if !text.isEmpty { captions.lastSpeech = Date() }
+                }
                 if final || error != nil {
                     captions.finishLine()
                     // Recognition that fails the moment it starts is tried less and less often.

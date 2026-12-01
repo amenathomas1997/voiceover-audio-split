@@ -254,6 +254,8 @@ final class Controller {
 
     /// Runs a keyboard command (from a shortcut, the layer, or the menu).
     func run(_ command: Command) {
+        // A command is someone at the Mac, whatever notification may have been missed.
+        Away.note(.acted)
         let app = NSApp.delegate as? AppDelegate
         defer { NotificationCenter.default.post(name: .commandRan, object: command) }
         switch command {
@@ -556,6 +558,7 @@ final class Controller {
     }
 
     private func checkSite() {
+        guard !Away.isAway else { return }
         guard let front = NSWorkspace.shared.frontmostApplication, let bundleID = front.bundleIdentifier,
               let script = SitePresets.browsers[bundleID] else { return }
         let rules = preferences.sitePresets

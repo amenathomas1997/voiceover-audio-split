@@ -81,3 +81,36 @@ enum MainRunLoop {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { perform(work) }
     }
 }
+
+/// A limit on how long an answer is waited for.
+enum TimeLimit {
+    struct Passed: Error {}
+
+    /// The result of `work`, or `Passed` thrown once `seconds` have gone by. The work is
+    /// cancelled then but not waited for, so work that takes no notice of being cancelled
+    /// can't hold its caller. (A task group would wait for it.)
+    static func wait<T: Sendable>(seconds: TimeInterval, for work: @escaping @Sendable () async throws -> T) async throws -> T {
+        let answered = OSAllocatedUnfairLock(initialState: false)
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
+            let finish: @Sendable (Result<T, Error>) -> Void = { result in
+                let first = answered.withLock { was -> Bool in
+                    defer { was = true }
+                    return !was
+                }
+                if first { continuation.resume(with: result) }
+            }
+            let task = Task {
+                do {
+                    finish(.success(try await work()))
+                } catch {
+                    finish(.failure(error))
+                }
+            }
+            Task {
+                try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+                task.cancel()
+                finish(.failure(Passed()))
+            }
+        }
+    }
+}

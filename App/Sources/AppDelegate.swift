@@ -607,6 +607,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             checkOwnWindow()
             return
         }
+        // A background thread works flat out for forty seconds, with the stretch the watchdog
+        // looks at cut from ten minutes to fifteen seconds: the log must say "High processor
+        // use" once, then name that thread as the busiest. Nothing is restarted.
+        // Run with: open -g -n <app> --args --check-processor
+        if CommandLine.arguments.contains("--check-processor") {
+            Watchdog.start()
+            Watchdog.watchProcessor(over: 15)
+            let spinner = Thread {
+                let until = Date().addingTimeInterval(40)
+                var sum = 0.0
+                while Date() < until { for step in 1...200_000 { sum += Double(step).squareRoot() } }
+                log("Check: processor: the busy thread has finished (\(sum > 0))")
+            }
+            spinner.name = "check-spinner"
+            spinner.start()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 46) {
+                log("Check: processor: \(Performance.highUseSummary)")
+                NSApp.terminate(nil)
+            }
+            return
+        }
         // Twenty-five seconds of solid work on the main thread, with the watchdog's patience
         // at ten: slow isn't stuck, and the app must still be here at the end.
         // Run with: open -n <app> --args --check-watchdog-working
@@ -667,6 +688,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
                 log("Check: captions = \((CallCaptions.shared.lines + [CallCaptions.shared.partial]).joined(separator: " | "))")
                 CallCaptions.shared.stop()
+                // Like every other check, this one quits by itself: it used to stay running.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
             }
             return
         }
@@ -708,6 +731,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The shortcuts before the rest: they have a thread of their own, and don't wait
         // for the sound to be set up.
         Hotkeys.start()
+        Away.start()
         controller.restore()
         Watchdog.reportRestart()
         // Whether macOS lets the app read other apps' controls: known before it is needed.
@@ -725,7 +749,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let began = Date()
             MainRunLoop.perform { log("Check: launch: the main thread was free \(Int(Date().timeIntervalSince(began) * 1000)) ms after starting up") }
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [self] in
-                log("Check: launch: menu bar item made = \(statusItem != nil), listening for keys = \(Hotkeys.isListening), output devices known = \(AudioSystem.known.outputs.count), output = \(AudioSystem.known.outputKind), capture = \(Mixer.sources.count) sources, other apps' controls can be read = \(AX.reach.rawValue), slow calls made on the main thread = \(MainThreadRule.summary)")
+                log("Check: launch: menu bar item made = \(statusItem != nil), listening for keys = \(Hotkeys.isListening), output devices known = \(AudioSystem.known.outputs.count), output = \(AudioSystem.known.outputKind), capture = \(Mixer.sources.count) sources, other apps' controls can be read = \(AX.reach.rawValue), nobody at the Mac = \(Away.isAway) (macOS says the screen is locked = \(Away.screenIsLocked().map(String.init) ?? "doesn't say")), slow calls made on the main thread = \(MainThreadRule.summary)")
                 NSApp.terminate(nil)
             }
         }

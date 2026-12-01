@@ -2,6 +2,21 @@
 
 ## Next
 
+The rest of what the line-by-line audit of 30 November 2026 found: work that went on with nobody there, features with no end, big documents, and a runaway nobody would have seen.
+
+- **Less work when nobody is at the Mac.** While the screen is locked, another user is in front, or the Mac is going to sleep, the app no longer asks VoiceOver several times a second where its cursor is and what it last said, and no longer looks for a camera or microphone coming on. A Mac left locked on its charger used to get all of that all night. It carries on when you are back, and a camera or microphone that came on meanwhile is said then.
+- **Less work when you are.** The camera and microphone check runs every two seconds, not every second. The focus frame, custom labels and automatic image descriptions share one answer about where the VoiceOver cursor is when they ask within a moment of one another, and the focus frame troubles the rest of the app only when the cursor has moved.
+- **What could run on now ends.**
+  - The AI on this Mac is waited for at most two minutes. An answer that never came used to leave the Assistant "thinking", and Do It for Me busy, until the app was started again.
+  - Every camera tool turns the camera off when the Mac sleeps or its screen is locked. Scan and Read and the PDF page scan stop after two minutes without a page they can read, and the money identifier after half a minute without a picture. Each says so.
+  - Call captions turn themselves off when nobody has spoken for fifteen minutes, and say so. Nothing used to end them but you.
+  - Audio Mouse stops its sound engine when the pointer has been still for eight seconds, and starts it at the next movement.
+  - A screen recording says once an hour that it is still going, is stopped and saved when the disk has less than two gigabytes free, and is finished properly before the Mac sleeps.
+  - Voice commands open the microphone afresh if nothing has come from it for fifty seconds.
+- **Big documents no longer hold up the app.** Doc Reader reads and lays out a file off the main thread, so the menu and the shortcuts answer while a long PDF or Word file opens; it says "Still opening" if that takes more than a moment. A long text from the clipboard is treated the same. The accessible PDF maker draws, writes and checks the PDF off the main thread once you have said where to save it.
+- **A runaway is written down.** If the app keeps at least a quarter of a processor core busy through every minute of ten, the log says so and names the busiest threads, and the diagnostics report has the line "A lot of processor for a long time". Nothing is restarted for it. Version 1.3 kept a core busy for a day, and nothing recorded it.
+- For developers: `--check-processor` in the Debug build, the captions check now quits by itself, and thirteen more unit tests (355 in all).
+
 ## 1.4.2, build 202611302159, 30 November 2026
 
 Out on 30 November 2026 as the GitHub release v1.4.2, which is what the website's download and Check for Updates offer, and, as build 202611302200, uploaded to App Store Connect the same evening: added to the Public beta group on TestFlight (waiting for Apple's beta review) and submitted for App Review, where it took the place of 1.4.1.

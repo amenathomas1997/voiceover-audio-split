@@ -6,6 +6,7 @@
 //     on average since it started, to check it's light enough to leave on all day.
 
 import AppKit
+import os
 import OSLog
 
 enum Diagnostics {
@@ -23,6 +24,7 @@ enum Diagnostics {
         Slow calls made on the main thread: \(MainThreadRule.summary)
         Questions about its own windows answered off the main thread: \(ScreenPlace.answeredHereCount == 0 ? "none" : "\(ScreenPlace.answeredHereCount)")
         Started again by its watchdog: \(Watchdog.lastRestart)
+        A lot of processor for a long time: \(Performance.highUseSummary)
         Menu bar icon on screen: \(Thread.isMainThread ? ((NSApp.delegate as? AppDelegate)?.statusItemIsVisible == true ? "yes" : "no, hidden by a full menu bar") : "unknown")
 
         Recent log (last hour):
@@ -104,6 +106,20 @@ enum Performance {
     static func summary() -> String {
         String(format: "Processor: %.1f%% of one core on average since launch. Memory: %.0f MB.",
                averagePercent(), memoryMegabytes())
+    }
+
+    private static let highUse = OSAllocatedUnfairLock(initialState: (times: 0, percent: 0, at: Date.distantPast))
+
+    /// Called by the watchdog when the app has used a lot of processor for ten minutes.
+    static func noteHighUse(percent: Int) {
+        highUse.withLock { $0 = ($0.times + 1, percent, Date()) }
+    }
+
+    /// For the diagnostics report: when the app last used a lot of processor for long.
+    static var highUseSummary: String {
+        let last = highUse.withLock { $0 }
+        guard last.times > 0 else { return "never since it started" }
+        return "\(last.percent)% of one core over ten minutes, last at \(last.at.formatted(date: .omitted, time: .shortened)) (\(last.times) \(last.times == 1 ? "time" : "times") since it started; the log names the busiest threads)"
     }
 
     /// Measures the next two seconds as well, then speaks the result.

@@ -386,6 +386,27 @@ final class VoiceCommand {
         }
     }
 
+    /// What the microphone had delivered when the present recognition task began.
+    private var heardAtTask: UInt64 = 0
+    private var quietRestarts = 0
+
+    /// Fifty seconds into a recognition task, it is time for a new one. If the microphone
+    /// delivered nothing in all that time, it is the microphone that is opened afresh: an
+    /// engine can stop delivering without saying that anything changed, and voice commands
+    /// then heard nothing until they were turned off and on again.
+    private func taskTimeIsUp() {
+        guard isListening else { return }
+        guard Self.buffersHeard == heardAtTask else {
+            quietRestarts = 0
+            return listen()
+        }
+        quietRestarts += 1
+        if quietRestarts == 1 || quietRestarts % 10 == 0 {
+            log("Voice command: nothing came from the microphone for 50 seconds (\(quietRestarts) in a row); opening it afresh.")
+        }
+        startAfreshAfterChange()
+    }
+
     /// A new recognition task, replacing the last one.
     private func listen() {
         guard isListening, let recognizer else { return }
@@ -395,10 +416,11 @@ final class VoiceCommand {
         request.shouldReportPartialResults = true
         request.taskHint = .search
         self.request = request
+        heardAtTask = Self.buffersHeard
         // A task can only run for a minute or so; replace it before then (counted from now,
         // so a command being said isn't cut in two by an older timer).
         restartTimer?.invalidate()
-        restartTimer = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in self?.listen() }
+        restartTimer = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in self?.taskTimeIsUp() }
         let began = Date()
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             guard let self else { return }

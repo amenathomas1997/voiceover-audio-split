@@ -87,8 +87,13 @@ enum FocusFrame {
         // VoiceOver has no "cursor moved" notification, so check its position a few times a second.
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "VoiceOverAudioSplit.focus-frame"))
         timer.schedule(deadline: .now(), repeating: .milliseconds(150))
+        // The main thread hears of it only when the cursor has moved, not seven times a second.
+        var told: CGRect??
         timer.setEventHandler {
+            guard !Away.isAway else { return }
             let bounds = NSWorkspace.shared.isVoiceOverEnabled ? VoiceOverText.cursorBounds() : nil
+            guard told != .some(bounds) else { return }
+            told = .some(bounds)
             DispatchQueue.main.async { move(to: bounds) }
         }
         timer.resume()

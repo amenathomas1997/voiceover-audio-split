@@ -260,10 +260,13 @@ enum MoneyReader {
         Announcer.say(String(localized: "Hold the banknote flat, about 20 centimeters from the camera."))
         var frames = 0
         var sent = false
-        feed.start(preset: .high, { pixels in
+        // A picture is sent after about three seconds. If none can be made, the camera
+        // isn't left on: it had no limit, and the same command couldn't stop it either.
+        let limit = (seconds: 30.0, message: String(localized: "The camera couldn't get a picture of the money, so it was turned off. Try again."))
+        feed.start(preset: .high, limit: limit, { pixels in
             frames += 1
             // Give the person time to hold it up after the instruction. If a picture
-            // can't be made, try the next one rather than waiting forever.
+            // can't be made, try the next one.
             guard frames >= 90, !sent, let jpeg = jpeg(pixels) else { return }
             sent = true
             DispatchQueue.main.async {

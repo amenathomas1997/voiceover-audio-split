@@ -75,3 +75,21 @@ enum Announcer {
         VoiceOverText.run("output " + VoiceOverText.quoted(text)) != nil
     }
 }
+
+/// Says something if a piece of work is still going after a moment, so a long wait isn't
+/// silent and a short one isn't chatty. Make it as the work starts and call `done()` when
+/// it ends, both on the main thread.
+final class StillWorking {
+    private var notice: DispatchWorkItem?
+
+    init(_ text: String, after seconds: TimeInterval = 1.5) {
+        let notice = DispatchWorkItem { Announcer.say(text) }
+        self.notice = notice
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: notice)
+    }
+
+    func done() {
+        notice?.cancel()
+        notice = nil
+    }
+}

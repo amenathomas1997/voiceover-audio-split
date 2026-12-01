@@ -75,6 +75,9 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
     /// Waiting for the camera permission answer: a second press mustn't start a second camera.
     private var asking = false
+    private let limits = CameraLimit()
+    /// Scanning without finding a page ends after this long.
+    static let limit: TimeInterval = 120
 
     func start() {
         guard !scanning, !asking else { return }
@@ -110,6 +113,12 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
         self.session = session
         scanning = true
         report(String(localized: "Scanning. Hold the page up to the camera."))
+        limits.start(seconds: Self.limit) { [weak self] reason in
+            guard let self, self.session === session else { return }
+            self.stop()
+            self.report(reason == .away ? CameraLimit.awayMessage
+                        : String(localized: "No text could be read in two minutes, so scanning stopped. Press Start Scanning to try again."))
+        }
         // Counters are used on the camera queue, so reset them there, before it starts.
         queue.async {
             self.frames = 0
@@ -122,6 +131,7 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
     /// Stops on the camera queue, after any start still waiting there, so the camera is always left off.
     func stop() {
         asking = false
+        limits.cancel()
         guard let session else { return }
         self.session = nil
         scanning = false

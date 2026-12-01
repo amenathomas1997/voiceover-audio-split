@@ -51,6 +51,7 @@ final class DoItModel: ObservableObject {
         fromVoice = false
         guard !request.isEmpty, !busy else { return }
         guard Hotkeys.isTrusted else { return note(String(localized: "Allow keyboard shortcuts in Settings first; this uses the same permission.")) }
+        guard AX.reach != .refused else { return note(AX.refusedMessage) }
         guard let target, !target.isTerminated else { return note(String(localized: "Open the app first, then choose Do It for Me.")) }
         fromVoice = voice
         busy = true

@@ -67,7 +67,7 @@ The app runs all day, and every key pressed on the Mac passes through it. Five r
 
 `python3 App/Tools/check_thread_rules.py` checks the source for these (CI runs it). When it fails on something new, check the new code against the rule it names, then raise the count for that file in the script.
 
-Development builds have self-checks that run in the real app and write their results to the log; each quits by itself: `--check-launch` (an ordinary start: what the main thread was caught waiting on), `--check-keys`, `--check-watchdog`, `--check-watchdog-modal`, `--check-keep-awake`, `--check-settings-load`, `--check-own-window` (a question about the app's own window from a background thread: it must find nothing, and the app must stay), `--check-tones-kept` (three beeps, still held after their player stopped).
+Development builds have self-checks that run in the real app and write their results to the log; each quits by itself: `--check-launch` (an ordinary start: what the main thread was caught waiting on), `--check-keys`, `--check-watchdog`, `--check-watchdog-modal`, `--check-keep-awake`, `--check-settings-load`, `--check-own-window` (a question about the app's own window from a background thread: it must find nothing, and the app must stay), `--check-tones-kept` (three beeps, still held after their player stopped), `--check-other-apps` (whether macOS lets the app read other apps' controls, and how many windows the window switcher finds: without the sandbox exception for `com.apple.axserver` in the entitlements the answers are "refused" and none).
 
 ## Translations
 

@@ -113,6 +113,7 @@ These are the faults that once left the app stuck, slow, or starting itself agai
 - [ ] Open VoiceOver Lessons, start a lesson, then switch to another app without stopping it and type and navigate there for a while. VoiceOver feels as quick as with the lessons window closed. Back in the lessons window, the lesson still takes its keys.
 - [ ] Log out and in again (start at login on): within a few seconds the shortcuts work, even with a wireless headset still connecting.
 - [ ] Close the lid for a minute and open it: speech is still in its ear a few seconds later. With Keep Audio Awake on, the first words after waking aren't cut off.
+- [ ] Open the window switcher from the command palette: it lists the windows of your other apps, and Return brings one forward. In a Zoom, Teams or FaceTime call, ask "Am I muted?". If either says macOS isn't letting the app read other apps' controls, save a diagnostics report and send it: its line "Other apps' controls can be read" should say yes.
 - [ ] Turn on automatic image descriptions (if your Mac offers them), open Settings and move the VoiceOver cursor through it for a minute, then do the same in the menu. The app stays.
 - [ ] After a day of use, Save a Diagnostics Report and read its top: "Slow calls made on the main thread" and "Questions about its own windows answered off the main thread" should say none, and "Started again by its watchdog" should say never. If either says something else, send the report.
 

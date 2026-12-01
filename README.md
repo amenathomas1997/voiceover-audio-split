@@ -292,7 +292,7 @@ The app remembers everything between restarts, except quiet mode, which always e
   ```
   Results go to the system log under `com.fullcircleat.VoiceOverAudioSplit`.
 
-Team: Full Circle AT LLC (9G2D7CDZ5D). Bundle ID: `com.fullcircleat.VoiceOverAudioSplit`. The app is sandboxed, as TestFlight and the App Store require.
+Team: Full Circle AT LLC (9G2D7CDZ5D). Bundle ID: `com.fullcircleat.VoiceOverAudioSplit`. The app is sandboxed, as TestFlight and the App Store require. It carries two sandbox exceptions: Apple Events to VoiceOver, Safari and Chrome, and the lookup of other apps' accessibility server (`com.apple.axserver`), without which macOS refuses every question about another app's controls even with the Accessibility permission granted.
 
 ### Sending a build to TestFlight
 

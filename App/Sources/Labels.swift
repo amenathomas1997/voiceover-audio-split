@@ -162,6 +162,7 @@ enum PlaceMarkers {
     static func add() {
         queue.async {
             guard Hotkeys.isTrusted else { return say(String(localized: "Allow keyboard shortcuts in Settings first; place markers use the same permission.")) }
+            guard AX.reach != .refused else { return say(AX.refusedMessage) }
             guard let page = currentPage() else { return say(addressUnavailable) }
             guard let element = AX.underVoiceOverCursor(), let signature = ElementSignature(element) else {
                 return say(String(localized: "No item under the VoiceOver cursor"))
@@ -181,6 +182,7 @@ enum PlaceMarkers {
     static func next() {
         let markers = Preferences.shared.placeMarkers
         queue.async {
+            guard AX.reach != .refused else { return say(AX.refusedMessage) }
             guard let page = currentPage() else { return say(addressUnavailable) }
             let here = markers.filter { $0.page == page }
             guard !here.isEmpty else { return say(String(localized: "No place markers on this page. Add one with Add a Place Marker.")) }

@@ -95,6 +95,66 @@ enum AX {
         AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success
     }
 
+    // MARK: Whether other apps answer
+
+    /// Whether macOS lets this app ask other apps about their controls at all.
+    ///
+    /// The sandbox refuses it unless the app carries an exception for the accessibility
+    /// server (`com.apple.axserver`, in the entitlements). Up to 1.4.1 the app carried
+    /// none: with the permission granted, every question to another app still failed at
+    /// once, so the meeting commands, the window switcher, Do It for Me, custom labels,
+    /// place markers and the progress tones found nothing, and none of them said why.
+    /// Apple may refuse it again one day, so the features ask here first and say so.
+    enum Reach: String {
+        case unknown, yes, refused
+    }
+
+    /// What the answers of apps that are always running say. "Cannot complete" from every
+    /// one of them is the sandbox's refusal: a single busy app would not be all of them.
+    static func whetherOthersAnswer(trusted: Bool, answers: [AXError]) -> Reach {
+        guard trusted, !answers.isEmpty else { return .unknown }
+        if answers.contains(.success) { return .yes }
+        return answers.allSatisfy { $0 == .cannotComplete } ? .refused : .unknown
+    }
+
+    private static let reachKnown = OSAllocatedUnfairLock(initialState: (reach: Reach.unknown, asked: Date.distantPast))
+    private static let reachQueue = DispatchQueue(label: "VoiceOverAudioSplit.reach", qos: .utility)
+
+    /// The last answer, for any thread. It is never asked for on the caller's thread (the
+    /// main thread reads this); while it isn't a yes, it is asked for again in the
+    /// background once it is a minute old.
+    static var reach: Reach {
+        let known = reachKnown.withLock { $0 }
+        if known.reach != .yes, Date().timeIntervalSince(known.asked) > 60 { checkReach() }
+        return known.reach
+    }
+
+    /// Asks the Finder and the Dock, which are always there, what they are. `done` hears
+    /// the answer on a background queue.
+    static func checkReach(then done: ((Reach) -> Void)? = nil) {
+        reachQueue.async {
+            var answers: [AXError] = []
+            for bundle in ["com.apple.finder", "com.apple.dock"] {
+                guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { continue }
+                var value: CFTypeRef?
+                answers.append(AXUIElementCopyAttributeValue(application(app.processIdentifier), kAXRoleAttribute as CFString, &value))
+            }
+            let now = whetherOthersAnswer(trusted: AXIsProcessTrusted(), answers: answers)
+            let before = reachKnown.withLock { known -> Reach in
+                let before = known.reach
+                known = (now, Date())
+                return before
+            }
+            if now != before { log("Other apps' controls can be read: \(now.rawValue) (answers: \(answers.map(\.rawValue)))") }
+            done?(now)
+        }
+    }
+
+    /// What a feature says when macOS refuses.
+    static var refusedMessage: String {
+        String(localized: "macOS isn't letting VoiceOver Audio Split read other apps' controls, so this can't work right now. Save a diagnostics report from the menu and send it to us.")
+    }
+
     /// The element in the middle of what the VoiceOver cursor is on.
     static func underVoiceOverCursor() -> AXUIElement? {
         guard let bounds = VoiceOverText.cursorBounds() else { return nil }

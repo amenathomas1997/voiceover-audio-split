@@ -406,6 +406,32 @@ final class CrashReportTests: XCTestCase {
         wait(for: [listed], timeout: 5)
     }
 
+    /// With the permission granted, the sandbox still refused every question to another app
+    /// until the app carried an exception for the accessibility server; the features found
+    /// nothing and said nothing of why. The Finder and the Dock both failing at once is that
+    /// refusal; one answer is enough to know the way is open.
+    func testARefusalByMacOSIsToldFromABusyApp() {
+        XCTAssertEqual(AX.whetherOthersAnswer(trusted: true, answers: [.cannotComplete, .cannotComplete]), .refused)
+        XCTAssertEqual(AX.whetherOthersAnswer(trusted: true, answers: [.success, .success]), .yes)
+        XCTAssertEqual(AX.whetherOthersAnswer(trusted: true, answers: [.cannotComplete, .success]), .yes, "one busy app")
+        XCTAssertEqual(AX.whetherOthersAnswer(trusted: true, answers: []), .unknown, "nobody to ask")
+        XCTAssertEqual(AX.whetherOthersAnswer(trusted: true, answers: [.apiDisabled, .cannotComplete]), .unknown)
+        // Without the permission the features already say to allow it in Settings.
+        XCTAssertEqual(AX.whetherOthersAnswer(trusted: false, answers: [.cannotComplete, .cannotComplete]), .unknown)
+        XCTAssertFalse(AX.refusedMessage.isEmpty)
+    }
+
+    /// The exception itself: without this line in the entitlements the app can read no
+    /// other app's controls. It must name the accessibility server and nothing else.
+    func testTheAppCarriesTheExceptionForTheAccessibilityServer() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/VoiceOverAudioSplit.entitlements")
+        guard let data = try? Data(contentsOf: file) else { throw XCTSkip("the source folder isn't here") }
+        let entitlements = try XCTUnwrap(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        XCTAssertEqual(entitlements["com.apple.security.temporary-exception.mach-lookup.local-name"] as? [String], ["com.apple.axserver"])
+        XCTAssertEqual(entitlements["com.apple.security.app-sandbox"] as? Bool, true)
+    }
+
     /// The other crash: the sound system read a tone that had been freed when its player
     /// stopped. The last few handed to a player are held, oldest dropped first.
     func testTheLastFewSoundsAreKept() {

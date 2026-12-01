@@ -778,6 +778,7 @@ extension MeetingHelpers {
         guard Hotkeys.isTrusted else {
             return Announcer.say(String(localized: "Allow keyboard shortcuts in Settings first; this uses the same permission."))
         }
+        guard AX.reach != .refused else { return Announcer.say(AX.refusedMessage) }
         let ranked = rank(runningCandidates(front: NSWorkspace.shared.frontmostApplication,
                                             lastUsed: Controller.shared.lastUsedApp))
         guard !ranked.isEmpty else { return Announcer.say(noMeeting) }

@@ -566,6 +566,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
             return
         }
+        // Whether macOS lets the app read other apps' controls, and what the window switcher
+        // then finds. Until the app carried the sandbox exception for the accessibility
+        // server, the answer was "refused" and no windows, with the permission granted.
+        // Run with: open -n <app> --args --check-other-apps
+        if CommandLine.arguments.contains("--check-other-apps") {
+            AX.checkReach { reach in
+                let windows = WindowSwitcher.windows()
+                log("Check: other apps: accessibility allowed = \(AXIsProcessTrusted()), their controls can be read = \(reach.rawValue), the window switcher finds \(windows.count) windows in \(Set(windows.map(\.pid)).count) other apps")
+                DispatchQueue.main.async { NSApp.terminate(nil) }
+            }
+            return
+        }
         // Three short beeps, then a look after their player has been stopped: the sounds must
         // still be held. A player frees a sound when it is stopped, and the sound system
         // reading a freed one ended the app two seconds after a wake (21 November 2026).
@@ -698,6 +710,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Hotkeys.start()
         controller.restore()
         Watchdog.reportRestart()
+        // Whether macOS lets the app read other apps' controls: known before it is needed.
+        AX.checkReach()
         if !preferences.finishedSetup { showSetupGuide() }
         Updater.shared.startAutomaticChecks()
         Reminders.shared.start()
@@ -711,7 +725,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let began = Date()
             MainRunLoop.perform { log("Check: launch: the main thread was free \(Int(Date().timeIntervalSince(began) * 1000)) ms after starting up") }
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [self] in
-                log("Check: launch: menu bar item made = \(statusItem != nil), listening for keys = \(Hotkeys.isListening), output devices known = \(AudioSystem.known.outputs.count), output = \(AudioSystem.known.outputKind), capture = \(Mixer.sources.count) sources, slow calls made on the main thread = \(MainThreadRule.summary)")
+                log("Check: launch: menu bar item made = \(statusItem != nil), listening for keys = \(Hotkeys.isListening), output devices known = \(AudioSystem.known.outputs.count), output = \(AudioSystem.known.outputKind), capture = \(Mixer.sources.count) sources, other apps' controls can be read = \(AX.reach.rawValue), slow calls made on the main thread = \(MainThreadRule.summary)")
                 NSApp.terminate(nil)
             }
         }
@@ -1036,6 +1050,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Notes the control under the VoiceOver cursor before the window takes focus.
     func showLabelEditor() {
+        guard AX.reach != .refused else { return Announcer.say(AX.refusedMessage) }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let captured = CustomLabels.capture()
             DispatchQueue.main.async { [weak self] in
@@ -1074,6 +1089,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func showWindowSwitcher() {
+        // The list is every other app's windows, as those apps name them.
+        guard AX.reach != .refused else { return Announcer.say(AX.refusedMessage) }
         switcherWindow = show(switcherWindow, title: String(localized: "Switch to a Window"), view: WindowSwitcherView { [weak self] in
             self?.switcherWindow?.close()
             NSApp.hide(nil)

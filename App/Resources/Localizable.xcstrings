@@ -62389,6 +62389,28 @@
         }
       }
     },
+    "macOS isn't letting VoiceOver Audio Split read other apps' controls, so this can't work right now. Save a diagnostics report from the menu and send it to us." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS lässt VoiceOver Audio Split die Bedienelemente anderer Apps nicht lesen, deshalb funktioniert das im Moment nicht. Sichere im Menü einen Diagnosebericht und schick ihn uns."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS no deja que VoiceOver Audio Split lea los controles de otras apps, así que esto no puede funcionar por ahora. Guarda un informe de diagnóstico desde el menú y envíanoslo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ne laisse pas VoiceOver Audio Split lire les commandes des autres apps ; cela ne peut donc pas fonctionner pour le moment. Enregistrez un rapport de diagnostic depuis le menu et envoyez-le-nous."
+          }
+        }
+      }
+    },
     "mainly clear" : {
       "localizations" : {
         "de" : {

@@ -409,6 +409,8 @@ final class Controller {
 
     func toggleAutoDescribe() {
         guard OnDeviceAI.canSeeImages else { return Announcer.say(OnDeviceAI.status) }
+        // It finds the pictures by asking the app under the cursor.
+        guard preferences.autoDescribeImages || AX.reach != .refused else { return Announcer.say(AX.refusedMessage) }
         preferences.autoDescribeImages.toggle()
         Tones.play(.status)
         Announcer.say(preferences.autoDescribeImages
@@ -419,9 +421,15 @@ final class Controller {
     /// Both tones listen to the app in front through the accessibility interface, which
     /// needs the same permission as the keyboard shortcuts.
     private func canListenToFrontApp() -> Bool {
-        if Hotkeys.isTrusted { return true }
-        Announcer.say(String(localized: "Allow keyboard shortcuts in Settings first; this uses the same permission."))
-        return false
+        guard Hotkeys.isTrusted else {
+            Announcer.say(String(localized: "Allow keyboard shortcuts in Settings first; this uses the same permission."))
+            return false
+        }
+        guard AX.reach != .refused else {
+            Announcer.say(AX.refusedMessage)
+            return false
+        }
+        return true
     }
 
     func toggleProgressTones() {

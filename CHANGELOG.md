@@ -2,10 +2,11 @@
 
 ## Next
 
+Version 1.4.2 makes the features that read other apps' controls work, and fixes two ways the app could end by itself. All three were found on 30 November 2026, the last two by reading the crash reports Apple collects from TestFlight testers.
+
+Updating from 1.4 with Check for Updates: press Download and Install within half a minute. In 1.4 that window closes by itself after 45 seconds and the app says it has started itself again. If that happens, choose Check for Updates again within ten minutes: that time the window stays. From 1.4.1 the window stays as long as you like.
+
 - **Fixed: the features that read other apps found nothing.** The meeting commands for Zoom, Teams and FaceTime, the window switcher, Do It for Me, custom labels, place markers, progress bar and indentation tones, and automatic image descriptions all ask other apps about their controls. macOS's sandbox refuses those questions unless the app carries an exception for them, and it carried none: with the Accessibility permission granted, every question still failed at once, in every build so far, and the features didn't say why. The app now carries that exception, and on a test copy the window switcher went from no windows to all of them. If macOS refuses all the same, each of these features now says so, and the diagnostics report has a line for it ("Other apps' controls can be read").
-
-Two more faults, found by reading the crash reports Apple collects from TestFlight testers (the logs are in Xcode's Organizer, under Crashes).
-
 - **Fixed: the app closing while the VoiceOver cursor was in one of its own windows.** With automatic image descriptions on, the app asks several times a second what is under the VoiceOver cursor. When the cursor was in Settings or another window of the app's own, macOS answered that question inside the app, on a background thread, and SwiftUI closed the app. It happened to one tester three times. The app now looks first at whose window the place is in, and doesn't ask about its own. Custom labels and place markers asked the same way and are covered too.
 - **Fixed: the app could end just after the Mac woke.** A confirmation tone is freed when its player is stopped, and the sound system could still read it afterwards; once, two seconds after a wake, that ended the app. The last few tones are now kept until newer ones replace them.
 - For developers: `--check-other-apps`, `--check-own-window` and `--check-tones-kept` in the Debug build, ten more unit tests, and three more rules in `App/Tools/check_thread_rules.py`. The diagnostics report has a line for questions about the app's own windows answered off the main thread, which should say none.

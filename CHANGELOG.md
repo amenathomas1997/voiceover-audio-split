@@ -1,6 +1,8 @@
 # Changelog
 
-## Next
+## 1.4.3, build 202612010825, 1 December 2026
+
+Out on 1 December 2026 as the GitHub release v1.4.3, which is what the website's download and Check for Updates offer, and, as build 202612010828, uploaded to App Store Connect the same morning: added to the Public beta group on TestFlight (waiting for Apple's beta review) and submitted for App Review, where it took the place of 1.4.2.
 
 Version 1.4.3 is the rest of what the line-by-line audit of 30 November 2026 found: work that went on with nobody there, features with no end, big documents, and a runaway nobody would have seen.
 

@@ -213,8 +213,9 @@ enum VoiceOverText {
         guard Sparing.ask(bundleID, { bounds = askCursorBounds() }) else {
             return cursorMemory.withLock { $0.recall(at: ProcessInfo.processInfo.systemUptime, within: cursorStaleAfter) } ?? nil
         }
-        cursorMemory.withLock { $0.remember(bounds, at: ProcessInfo.processInfo.systemUptime) }
-        return bounds
+        let answer = bounds
+        cursorMemory.withLock { $0.remember(answer, at: ProcessInfo.processInfo.systemUptime) }
+        return answer
     }
 
     /// How old an answer about the cursor may be and still serve while VoiceOver rests.

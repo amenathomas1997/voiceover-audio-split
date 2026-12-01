@@ -1,5 +1,14 @@
 # Changelog
 
+## Next
+
+Found on 1 December 2026, after 1.4.3 was out: one thing 1.4.3 got wrong, one thing it left out, and one thing this Mac showed that morning.
+
+- **Fixed: call captions could turn themselves off in the middle of a call.** New in 1.4.3, captions end after fifteen minutes with nobody speaking. Only speech counted, so fifteen minutes of your own presenting, with nobody else saying a word, would have ended them while the call was still on. Now a call app that has its sound running counts as a call, however quiet: captions end fifteen minutes after the call apps have gone quiet and nobody has spoken. Checked on a test copy with the wait cut to eight seconds: with no call they turned themselves off; with a silent player standing in for a call app they stayed on.
+- **The app says so when VoiceOver stops taking its announcements.** When "Allow VoiceOver to be controlled with AppleScript" is off, VoiceOver refuses every announcement and the Mac's own voice speaks instead. The app said nothing about why. On the Mac this was found on, the setting was off on the morning of 1 December, was turned on again, and was off once more after a macOS update an hour later. Now, once VoiceOver has refused for a minute, the Mac's voice adds where the setting is, after the announcement itself. Only someone whose announcements used to work is told, and not over and over: once, then once a day, three times in all, until it works again. The diagnostics report has the line "Announcements to VoiceOver".
+- **A very long text no longer holds up the app in the Text Checker.** It was the one tool left out of 1.4.3's work on big documents. A long text is checked off the main thread (about a second for each million characters, during which the menu and the shortcuts stood still), with "Still checking" said if it takes more than a moment. The window lists the first 200 problems and says how many more there are: a text with thousands made thousands of rows, which took longer to lay out than the check itself (1.4 seconds for 3,000, measured). Next Problem and Previous Problem still step through all of them.
+- For developers: `--check-captions-quiet` and `--check-refusal-notice` in the Debug build, and five more unit tests (360 in all).
+
 ## 1.4.3, build 202612010825, 1 December 2026
 
 Out on 1 December 2026 as the GitHub release v1.4.3, which is what the website's download and Check for Updates offer, and, as build 202612010828, uploaded to App Store Connect the same morning: added to the Public beta group on TestFlight (waiting for Apple's beta review) and submitted for App Review, where it took the place of 1.4.2.

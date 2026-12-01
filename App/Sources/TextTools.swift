@@ -244,18 +244,67 @@ final class TextCheckerModel: ObservableObject {
     @Published private(set) var issues: [TextIssue] = []
     @Published private(set) var current = 0
     @Published private(set) var summary = ""
+    /// A long text is being gone through; the window says so.
+    @Published private(set) var checking = false
+    /// Counts checks, so one overtaken by a newer one is dropped.
+    private var generation = 0
+
+    /// Up to this length a text is checked at once, as before; a longer one off the main thread.
+    static let quickLength = 60_000
+    /// The window lists this many problems at most; the keys step through all of them.
+    /// A text with thousands of problems made thousands of rows, laid out on the main thread.
+    static let listed = 200
 
     func checkClipboard() {
         guard let text = Clipboard.textForTool() else {
             summary = Clipboard.holdsSecret ? Clipboard.secretNotice : String(localized: "Copy some text first, then check it.")
             return Announcer.say(summary)
         }
-        issues = TextAnalyzer.issues(in: text)
+        check(text) { [self] in Announcer.say(spoken) }
+    }
+
+    /// What is said when a check is done: the summary, or the count and the first problem.
+    var spoken: String {
+        issues.isEmpty ? summary
+            : (issues.count == 1 ? String(localized: "1 problem. First: \(issues[0].spoken)")
+                                 : String(localized: "\(issues.count) problems. First: \(issues[0].spoken)"))
+    }
+
+    /// Checks a text; `done` hears, on the main thread, when the findings are in place. A
+    /// long one is gone through off the main
+    /// thread: it takes most of a second for each million characters, and on the main
+    /// thread the menu and every shortcut stood still for that long.
+    func check(_ text: String, then done: (() -> Void)? = nil) {
+        generation += 1
+        guard text.utf8.count > Self.quickLength else {
+            show(Self.findings(in: text))
+            done?()
+            return
+        }
+        let mine = generation
+        checking = true
+        let notice = StillWorking(String(localized: "Still checking…"))
+        DispatchQueue.global(qos: .userInitiated).async {
+            let found = Self.findings(in: text)
+            DispatchQueue.main.async {
+                notice.done()
+                guard mine == self.generation else { return }
+                self.show(found)
+                done?()
+            }
+        }
+    }
+
+    /// Everything the checker has to say about a text. Asks nothing of the app, so any thread will do.
+    static func findings(in text: String) -> (issues: [TextIssue], summary: String) {
+        (TextAnalyzer.issues(in: text), TextAnalyzer.analyze(text))
+    }
+
+    private func show(_ found: (issues: [TextIssue], summary: String)) {
+        checking = false
+        issues = found.issues
         current = 0
-        summary = TextAnalyzer.analyze(text)
-        Announcer.say(issues.isEmpty ? summary
-                      : (issues.count == 1 ? String(localized: "1 problem. First: \(issues[0].spoken)")
-                                           : String(localized: "\(issues.count) problems. First: \(issues[0].spoken)")))
+        summary = found.summary
     }
 
     func step(_ delta: Int) {
@@ -273,7 +322,8 @@ struct TextCheckerView: View {
     var body: some View {
         Form {
             Section {
-                Text(model.summary.isEmpty ? String(localized: "Copy some text, then choose Check Clipboard.") : model.summary)
+                Text(model.checking ? String(localized: "Checking")
+                     : (model.summary.isEmpty ? String(localized: "Copy some text, then choose Check Clipboard.") : model.summary))
                 HStack {
                     Button("Check Clipboard") { model.checkClipboard() }.keyboardShortcut(.defaultAction)
                     Button("Previous Problem") { model.step(-1) }.keyboardShortcut(.upArrow, modifiers: .command)
@@ -282,8 +332,11 @@ struct TextCheckerView: View {
             }
             if !model.issues.isEmpty {
                 Section(String(localized: "Problems")) {
-                    ForEach(Array(model.issues.enumerated()), id: \.element.id) { index, issue in
+                    ForEach(Array(model.issues.prefix(TextCheckerModel.listed).enumerated()), id: \.element.id) { index, issue in
                         Text("\(index + 1). \(issue.spoken)").textSelection(.enabled)
+                    }
+                    if model.issues.count > TextCheckerModel.listed {
+                        Text(String(localized: "And \(model.issues.count - TextCheckerModel.listed) more. Next Problem steps through all of them."))
                     }
                 }
             }

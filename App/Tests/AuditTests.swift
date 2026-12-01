@@ -588,6 +588,62 @@ final class RunningOnTests: XCTestCase {
         XCTAssertTrue(CallCaptions.hasGoneQuiet(since: spoke, now: spoke.addingTimeInterval(8 * 3600)))
     }
 
+    func testVoiceOverRefusingIsToldOnlyAfterItWorkedAndOnlyAfterAMinute() {
+        let start = Date(timeIntervalSinceReferenceDate: 5000)
+        // Someone who never turned the setting on has the setup guide for that.
+        var never = RefusalNotice()
+        XCTAssertFalse(never.refused(at: start))
+        XCTAssertFalse(never.refused(at: start.addingTimeInterval(3600)))
+
+        var notice = RefusalNotice()
+        notice.accepted()
+        XCTAssertTrue(notice.everWorked)
+        // One refusal can be a moment's trouble; a minute of them is not.
+        XCTAssertFalse(notice.refused(at: start))
+        XCTAssertFalse(notice.refused(at: start.addingTimeInterval(59)))
+        XCTAssertTrue(notice.refused(at: start.addingTimeInterval(60)))
+        XCTAssertEqual(notice.told, 1)
+        // Not at every announcement after that: again a day later, three times in all.
+        XCTAssertFalse(notice.refused(at: start.addingTimeInterval(61)))
+        XCTAssertFalse(notice.refused(at: start.addingTimeInterval(23 * 3600)))
+        XCTAssertTrue(notice.refused(at: start.addingTimeInterval(60 + 24 * 3600)))
+        XCTAssertTrue(notice.refused(at: start.addingTimeInterval(60 + 48 * 3600)))
+        XCTAssertFalse(notice.refused(at: start.addingTimeInterval(60 + 72 * 3600)), "three times is enough")
+        XCTAssertFalse(notice.refused(at: start.addingTimeInterval(60 + 30 * 24 * 3600)))
+    }
+
+    func testVoiceOverRefusingAgainAfterItWasPutRightIsToldAgain() {
+        // The morning of 1 December 2026: found off, turned on again, off once more an hour later.
+        let start = Date(timeIntervalSinceReferenceDate: 5000)
+        var notice = RefusalNotice(everWorked: true)
+        XCTAssertFalse(notice.refused(at: start))
+        XCTAssertTrue(notice.refused(at: start.addingTimeInterval(5 * 60)))
+        notice.accepted()
+        XCTAssertNil(notice.refusingSince)
+        XCTAssertEqual(notice.told, 0)
+        let later = start.addingTimeInterval(3600)
+        XCTAssertFalse(notice.refused(at: later), "the minute starts afresh")
+        XCTAssertTrue(notice.refused(at: later.addingTimeInterval(5 * 60)))
+        // But a VoiceOver that takes one announcement and refuses the next isn't narrated.
+        notice.accepted()
+        XCTAssertFalse(notice.refused(at: later.addingTimeInterval(6 * 60)))
+        XCTAssertFalse(notice.refused(at: later.addingTimeInterval(8 * 60)), "over a minute refused, but told three minutes ago")
+        XCTAssertTrue(notice.refused(at: later.addingTimeInterval(16 * 60)))
+        XCTAssertFalse(Announcer.refusalNotice.isEmpty)
+        XCTAssertEqual(AppleScriptRunner.notUnderstood, -1708)
+    }
+
+    func testCallCaptionsStayOnWhileACallAppHasItsSoundRunning() {
+        let spoke = Date(timeIntervalSinceReferenceDate: 1000)
+        // The user presents for an hour and nobody else says a word: the call is still on.
+        XCTAssertFalse(CallCaptions.shouldEnd(lastSign: spoke, callOn: true, now: spoke.addingTimeInterval(3600)))
+        // The call app's sound has stopped: fifteen minutes later, captions end.
+        XCTAssertFalse(CallCaptions.shouldEnd(lastSign: spoke, callOn: false, now: spoke.addingTimeInterval(14 * 60)))
+        XCTAssertTrue(CallCaptions.shouldEnd(lastSign: spoke, callOn: false, now: spoke.addingTimeInterval(15 * 60)))
+        // No call process at all is no call.
+        XCTAssertFalse(CallCaptions.soundIsRunning(in: []))
+    }
+
     func testARecordingIsRemindedOfHourlyAndStoppedBeforeTheDiskIsFull() {
         typealias Recorder = ScreenRecorder
         XCTAssertEqual(Recorder.look(free: 50_000_000_000, elapsed: 59 * 60, reminded: 0), .nothing)
@@ -651,5 +707,45 @@ final class RunningOnTests: XCTestCase {
         XCTAssertFalse(firstShown)
         XCTAssertEqual(reader.text, "Short and newer.")
         XCTAssertFalse(reader.loading)
+    }
+
+    func testAShortTextIsCheckedAtOnceAndALongOneOffTheMainThread() {
+        let checker = TextCheckerModel()
+        let short = "This  is is a test."
+        checker.check(short)
+        XCTAssertFalse(checker.checking)
+        XCTAssertFalse(checker.issues.isEmpty, "there when check returns, as before")
+        XCTAssertEqual(checker.issues.count, TextAnalyzer.issues(in: short).count)
+        let before = checker.issues.count
+
+        let book = String(repeating: "A sentence in a long  book. And another one.\n", count: 4000)
+        XCTAssertGreaterThan(book.utf8.count, TextCheckerModel.quickLength)
+        let shown = expectation(description: "shown")
+        checker.check(book) {
+            XCTAssertTrue(Thread.isMainThread)
+            shown.fulfill()
+        }
+        XCTAssertTrue(checker.checking, "gone through elsewhere: the main thread goes on")
+        XCTAssertEqual(checker.issues.count, before, "the old findings stay until the new ones are ready")
+        wait(for: [shown], timeout: 20)
+        XCTAssertFalse(checker.checking)
+        XCTAssertEqual(checker.issues.count, 4000, "one double space in each of 4,000 lines")
+        XCTAssertGreaterThan(checker.issues.count, TextCheckerModel.listed, "more than the window lists: the keys reach the rest")
+        XCTAssertTrue(checker.spoken.contains("4,000") || checker.spoken.contains("4000"))
+    }
+
+    func testACheckOvertakenByANewerOneIsDropped() {
+        let checker = TextCheckerModel()
+        let book = String(repeating: "A sentence in a long  book. And another one.\n", count: 4000)
+        var firstShown = false
+        checker.check(book) { firstShown = true }
+        checker.check("Short and newer.")
+        XCTAssertFalse(checker.checking)
+        let later = expectation(description: "later")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { later.fulfill() }
+        wait(for: [later], timeout: 10)
+        XCTAssertFalse(firstShown)
+        XCTAssertTrue(checker.issues.isEmpty, "the short text's findings, not the book's")
+        XCTAssertFalse(checker.checking)
     }
 }

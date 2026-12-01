@@ -8724,6 +8724,28 @@
         }
       }
     },
+    "And %lld more. Next Problem steps through all of them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Und %lld weitere. Mit „Nächstes Problem“ gehst du alle durch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Y %lld más. Con Problema siguiente los recorres todos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et %lld de plus. Problème suivant les parcourt tous."
+          }
+        }
+      }
+    },
     "And more" : {
       "localizations" : {
         "de" : {
@@ -11264,24 +11286,24 @@
         }
       }
     },
-    "Call captions turned themselves off: nobody has spoken for fifteen minutes." : {
+    "Call captions turned themselves off: there has been no call for fifteen minutes." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Anrufuntertitel haben sich selbst ausgeschaltet: Seit fünfzehn Minuten hat niemand gesprochen."
+            "value" : "Die Anrufuntertitel haben sich selbst ausgeschaltet: Seit fünfzehn Minuten gab es keinen Anruf."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los subtítulos de llamadas se desactivaron solos: nadie ha hablado en quince minutos."
+            "value" : "Los subtítulos de llamadas se desactivaron solos: no ha habido ninguna llamada en quince minutos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les sous-titres d'appel se sont désactivés d'eux-mêmes : personne n'a parlé depuis quinze minutes."
+            "value" : "Les sous-titres d'appel se sont désactivés d'eux-mêmes : il n'y a pas eu d'appel depuis quinze minutes."
           }
         }
       }
@@ -45923,6 +45945,28 @@
         }
       }
     },
+    "Still checking…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird noch geprüft…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía se está revisando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification toujours en cours…"
+          }
+        }
+      }
+    },
     "Still looking. On packages, the barcode is often on the bottom or the back." : {
       "localizations" : {
         "de" : {
@@ -56861,6 +56905,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VoiceOver est dans votre oreille gauche, et les autres sons dans votre oreille droite."
+          }
+        }
+      }
+    },
+    "VoiceOver is no longer taking announcements from VoiceOver Audio Split, so you are hearing the Mac's own voice. In VoiceOver Utility, under General, check that Allow VoiceOver to be controlled with AppleScript is turned on. The steps are in this app's Settings, under Permissions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver nimmt keine Ansagen von VoiceOver Audio Split mehr an, deshalb hörst du die Stimme des Mac. Prüfe im VoiceOver-Dienstprogramm unter „Allgemein“, ob „VoiceOver die Steuerung mit AppleScript erlauben“ aktiviert ist. Die Schritte stehen in den Einstellungen dieser App unter „Berechtigungen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver ya no acepta los anuncios de VoiceOver Audio Split, por eso oyes la voz de la Mac. En la Utilidad VoiceOver, en General, revisa que Permitir que VoiceOver se controle con AppleScript esté activado. Los pasos están en los Ajustes de esta app, en Permisos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver n’accepte plus les annonces de VoiceOver Audio Split, vous entendez donc la voix du Mac. Dans Utilitaire VoiceOver, sous Général, vérifiez que Autoriser le contrôle de VoiceOver avec AppleScript est activé. Les étapes se trouvent dans les Réglages de cette app, sous Autorisations."
           }
         }
       }

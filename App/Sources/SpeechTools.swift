@@ -74,6 +74,16 @@ enum AppleScriptRunner {
     static let restSeconds: TimeInterval = 20
     /// Apple's error number for "the other app didn't answer in time".
     static let timedOut = -1712
+    /// Apple's error number for "the other app doesn't understand the message". It is what
+    /// VoiceOver answers to everything while "Allow VoiceOver to be controlled with
+    /// AppleScript" is off.
+    static let notUnderstood = -1708
+
+    /// The error number of the last script sent to each app; none after one that worked.
+    private static let lastErrors = OSAllocatedUnfairLock(initialState: [String: Int]())
+    static func lastError(for target: String) -> Int? {
+        lastErrors.withLock { $0[target] }
+    }
 
     /// Apps that didn't answer in time, and until when they're left alone.
     private static let resting = OSAllocatedUnfairLock(initialState: [String: Date]())
@@ -132,6 +142,10 @@ enum AppleScriptRunner {
             let script = (keep ? kept[source] : nil) ?? NSAppleScript(source: limited(source))
             if keep { kept[source] = script }
             let result = script?.executeAndReturnError(&error)
+            if let target {
+                let number = error.map { ($0[NSAppleScript.errorNumber] as? Int) ?? 0 }
+                lastErrors.withLock { $0[target] = number }
+            }
             if keep {
                 if error == nil {
                     waits[source] = nil
@@ -157,11 +171,13 @@ enum AppleScriptRunner {
 }
 
 enum VoiceOverText {
+    static let bundleID = "com.apple.VoiceOver"
+
     /// Runs one line of AppleScript inside `tell application "VoiceOver"` and
     /// returns the text result, or nil on failure. Don't call from the main thread.
     @discardableResult
     static func run(_ line: String, logErrors: Bool = true, keep: Bool = false) -> String? {
-        AppleScriptRunner.run("tell application id \"com.apple.VoiceOver\" to \(line)", target: "com.apple.VoiceOver",
+        AppleScriptRunner.run("tell application id \"\(bundleID)\" to \(line)", target: bundleID,
                               logErrors: logErrors, keep: keep)
     }
 

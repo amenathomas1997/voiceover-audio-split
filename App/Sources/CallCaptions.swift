@@ -35,17 +35,36 @@ final class CallCaptions: ObservableObject {
     private var builtRate: Float64 = 0
     private var panel: NSPanel?
     private static let maxLines = 200
-    /// When someone in the call was last heard to speak (or captions were turned on).
-    private var lastSpeech = Date()
-    /// Captions with nobody speaking for this long turn themselves off. Nothing else ended
+    /// When the call last gave a sign of life: someone in it was heard to speak, or a call
+    /// app had its sound running (or captions were turned on).
+    private var lastSign = Date()
+    /// Captions with no sign of a call for this long turn themselves off. Nothing else ended
     /// them: left on after a call, they kept a recognizer, a timer and the on-screen strip
     /// going until the app was quit.
+    #if DEBUG
+    // (Eight seconds for the self-check that waits for them to turn themselves off.)
+    nonisolated static let quietLimit: TimeInterval = CommandLine.arguments.contains("--check-captions-quiet") ? 8 : 15 * 60
+    #else
     nonisolated static let quietLimit: TimeInterval = 15 * 60
+    #endif
 
     /// Whether captions have been quiet for long enough to end. By the clock on the wall,
     /// so a night asleep counts: the call is over by then.
-    nonisolated static func hasGoneQuiet(since lastSpeech: Date, now: Date = Date(), limit: TimeInterval = quietLimit) -> Bool {
-        now.timeIntervalSince(lastSpeech) >= limit
+    nonisolated static func hasGoneQuiet(since lastSign: Date, now: Date = Date(), limit: TimeInterval = quietLimit) -> Bool {
+        now.timeIntervalSince(lastSign) >= limit
+    }
+
+    /// Whether to end. Never while a call app has its sound running: in 1.4.3 only speech
+    /// counted, so fifteen minutes of the user presenting, with nobody else saying a word,
+    /// would have ended captions in the middle of a call.
+    nonisolated static func shouldEnd(lastSign: Date, callOn: Bool, now: Date = Date(), limit: TimeInterval = quietLimit) -> Bool {
+        !callOn && hasGoneQuiet(since: lastSign, now: now, limit: limit)
+    }
+
+    /// Whether one of these call processes has its sound running: a call is going on, with
+    /// or without anyone speaking. Asks the sound system, so not for the main thread.
+    nonisolated static func soundIsRunning(in processes: Set<AudioObjectID>) -> Bool {
+        processes.contains { readValue($0, kAudioProcessPropertyIsRunning, default: UInt32(0)) != 0 }
     }
 
     private var starting = false
@@ -76,7 +95,7 @@ final class CallCaptions: ObservableObject {
         isRunning = true
         lines = []
         partial = ""
-        lastSpeech = Date()
+        lastSign = Date()
         showPanel()
         Tones.play(.status)
         Announcer.say(String(localized: "Call captions on. They appear when someone in the call speaks."))
@@ -150,27 +169,28 @@ final class CallCaptions: ObservableObject {
     /// devices queue: it happens every three seconds for as long as captions are on, and on
     /// the main thread one slow answer (a headset asleep) would have held up the whole app.
     private func capture() {
-        guard isRunning else { return }
-        if Self.hasGoneQuiet(since: lastSpeech) {
-            log("Call captions: nobody has spoken for \(Int(Self.quietLimit / 60)) minutes; turning off.")
-            return stop(saying: String(localized: "Call captions turned themselves off: nobody has spoken for fifteen minutes."))
-        }
-        guard !looking else { return }
+        guard isRunning, !looking else { return }
         looking = true
         let prefixes = Preferences.shared.callApps.map(\.bundleID)
         AudioSystem.queue.async {
             let processes = Self.callProcesses(prefixes: prefixes)
+            let callOn = Self.soundIsRunning(in: processes)
             let output = defaultOutputDevice()
             let rate = readValue(output, kAudioDevicePropertyNominalSampleRate, default: Float64(0))
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { CallCaptions.shared.captured(processes, output: output, rate: rate) }
+                MainActor.assumeIsolated { CallCaptions.shared.captured(processes, callOn: callOn, output: output, rate: rate) }
             }
         }
     }
 
-    private func captured(_ processes: Set<AudioObjectID>, output: AudioObjectID, rate: Float64) {
+    private func captured(_ processes: Set<AudioObjectID>, callOn: Bool, output: AudioObjectID, rate: Float64) {
         looking = false
         guard isRunning else { return }
+        if callOn { lastSign = Date() }
+        if Self.shouldEnd(lastSign: lastSign, callOn: callOn) {
+            log("Call captions: no call app has had its sound running, and nobody has spoken, for \(Int(Self.quietLimit / 60)) minutes; turning off.")
+            return stop(saying: String(localized: "Call captions turned themselves off: there has been no call for fifteen minutes."))
+        }
         // The capture is tied to the output device and its rate. Checked only against the
         // processes, captions went garbled or stopped when either changed mid-call, and a
         // capture that had failed was never tried again.
@@ -219,7 +239,7 @@ final class CallCaptions: ObservableObject {
                 guard captions.isRunning, captions.currentRequest.withLock({ $0 }) === request else { return }
                 if let text {
                     captions.partial = text
-                    if !text.isEmpty { captions.lastSpeech = Date() }
+                    if !text.isEmpty { captions.lastSign = Date() }
                 }
                 if final || error != nil {
                     captions.finishLine()

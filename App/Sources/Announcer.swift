@@ -44,12 +44,93 @@ enum Announcer {
         notes.withLock { $0.lastText = text }
         markSpeaking(text)
         queue.async {
-            if !useSystemVoice && NSWorkspace.shared.isVoiceOverEnabled && sendToVoiceOver(text) { return }
+            var notice: String?
+            if !useSystemVoice && NSWorkspace.shared.isVoiceOverEnabled {
+                if sendToVoiceOver(text) { return }
+                notice = noticeAfterRefusal()
+            }
             DispatchQueue.main.async {
                 synthesizer.stopSpeaking(at: .immediate)
                 synthesizer.speak(AVSpeechUtterance(string: text))
+                // Said after the announcement itself, by the same voice.
+                if let notice { synthesizer.speak(AVSpeechUtterance(string: notice)) }
             }
         }
+    }
+
+    // MARK: When VoiceOver stops taking announcements
+
+    /// What the user is told, in the Mac's own voice, when VoiceOver has stopped taking the
+    /// app's announcements. (Seen on 1 December 2026: the setting was found off in the
+    /// morning, was turned on again, and was off once more after a macOS update an hour
+    /// later. Each time the app went on in the Mac's voice and said nothing about why.)
+    static var refusalNotice: String {
+        String(localized: "VoiceOver is no longer taking announcements from VoiceOver Audio Split, so you are hearing the Mac's own voice. In VoiceOver Utility, under General, check that Allow VoiceOver to be controlled with AppleScript is turned on. The steps are in this app's Settings, under Permissions.")
+    }
+
+    /// Used on the announcer's queue only.
+    nonisolated(unsafe) private static var refusal: RefusalNotice?
+    nonisolated(unsafe) private static var patience = RefusalNotice.patience
+    #if DEBUG
+    /// For the self-check: announcements are taken to have worked before, nothing has been
+    /// told yet, and the wait before telling is this short.
+    static func checkRefusal(patience seconds: TimeInterval) {
+        queue.async {
+            refusal = RefusalNotice(everWorked: true)
+            patience = seconds
+        }
+    }
+    #endif
+    /// For the diagnostics report: since when VoiceOver has refused, if it does.
+    private static let refusingSince = OSAllocatedUnfairLock<Date?>(initialState: nil)
+
+    private static func loadedRefusal() -> RefusalNotice {
+        if let refusal { return refusal }
+        let defaults = UserDefaults.standard
+        return RefusalNotice(everWorked: defaults.bool(forKey: "voiceOverAnnouncementsWorked"),
+                             toldAt: defaults.object(forKey: "voiceOverRefusalToldAt") as? Date,
+                             told: defaults.integer(forKey: "voiceOverRefusalTold"))
+    }
+
+    private static func keep(_ state: RefusalNotice, was: RefusalNotice) {
+        refusal = state
+        refusingSince.withLock { $0 = state.refusingSince }
+        guard state.everWorked != was.everWorked || state.toldAt != was.toldAt || state.told != was.told else { return }
+        let defaults = UserDefaults.standard
+        defaults.set(state.everWorked, forKey: "voiceOverAnnouncementsWorked")
+        defaults.set(state.toldAt, forKey: "voiceOverRefusalToldAt")
+        defaults.set(state.told, forKey: "voiceOverRefusalTold")
+    }
+
+    /// VoiceOver spoke an announcement. On the announcer's queue.
+    private static func noteAccepted() {
+        let was = loadedRefusal()
+        var state = was
+        state.accepted()
+        if was.refusingSince != nil { log("VoiceOver is taking announcements again.") }
+        keep(state, was: was)
+    }
+
+    /// An announcement didn't reach VoiceOver: the notice to add, if this is the moment
+    /// for it. Only "doesn't understand" counts, which is VoiceOver's answer while its
+    /// AppleScript setting is off; a VoiceOver that is slow or restarting says other things.
+    /// On the announcer's queue.
+    private static func noticeAfterRefusal() -> String? {
+        guard AppleScriptRunner.lastError(for: VoiceOverText.bundleID) == AppleScriptRunner.notUnderstood else { return nil }
+        let was = loadedRefusal()
+        var state = was
+        let tell = state.refused(at: Date(), patience: patience)
+        keep(state, was: was)
+        guard tell else { return nil }
+        log("VoiceOver has refused announcements since \(state.refusingSince?.formatted(date: .omitted, time: .standard) ?? "?"); telling the user (time \(state.told) of \(RefusalNotice.most)).")
+        return refusalNotice
+    }
+
+    /// For the diagnostics report.
+    static var voiceOverSummary: String {
+        guard NSWorkspace.shared.isVoiceOverEnabled else { return "VoiceOver is off" }
+        guard let since = refusingSince.withLock({ $0 }) else { return "not refused since the app started" }
+        return "refused since \(since.formatted(date: .abbreviated, time: .shortened)): VoiceOver's AppleScript setting is probably off"
     }
 
     /// Speaks with the Mac's own voice, whatever VoiceOver is doing: for telling the user that
@@ -71,8 +152,52 @@ enum Announcer {
         }
     }
 
+    /// On the announcer's queue.
     private static func sendToVoiceOver(_ text: String) -> Bool {
-        VoiceOverText.run("output " + VoiceOverText.quoted(text)) != nil
+        let spoken = VoiceOverText.run("output " + VoiceOverText.quoted(text)) != nil
+        if spoken { noteAccepted() }
+        return spoken
+    }
+}
+
+/// When to tell the user that VoiceOver has stopped taking the app's announcements. Only
+/// someone for whom they used to work is told: who never turned the setting on has the
+/// setup guide for that. Only after VoiceOver has refused for a full minute, since one
+/// refusal can be a moment's trouble. And not over and over: once, then once a day, three
+/// times in all, until announcements have worked again.
+struct RefusalNotice: Equatable {
+    /// Announcements have reached VoiceOver at some time.
+    var everWorked = false
+    /// Since when VoiceOver has refused without a break; nil while it accepts. Not kept
+    /// from one run of the app to the next.
+    var refusingSince: Date?
+    /// When the user was last told, and how often since announcements last worked.
+    var toldAt: Date?
+    var told = 0
+
+    static let patience: TimeInterval = 60
+    /// Between the first telling and the second, and the second and the third.
+    static let again: TimeInterval = 24 * 3600
+    /// After announcements have worked again, the next first telling isn't sooner than this
+    /// after the last one: a VoiceOver that takes one and refuses the next isn't narrated.
+    static let soonest: TimeInterval = 10 * 60
+    static let most = 3
+
+    mutating func accepted() {
+        everWorked = true
+        refusingSince = nil
+        told = 0
+    }
+
+    /// Notes a refusal; true when the user should be told now.
+    mutating func refused(at now: Date, patience: TimeInterval = RefusalNotice.patience) -> Bool {
+        let since = refusingSince ?? now
+        refusingSince = since
+        guard everWorked, told < Self.most, now.timeIntervalSince(since) >= patience else { return false }
+        if let toldAt, now.timeIntervalSince(toldAt) < (told == 0 ? Self.soonest : Self.again) { return false }
+        toldAt = now
+        told += 1
+        return true
     }
 }
 

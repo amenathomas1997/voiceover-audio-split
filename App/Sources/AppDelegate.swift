@@ -693,6 +693,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
+        // For a Mac where VoiceOver is on and its AppleScript setting is off, which can't be
+        // arranged from here. Two announcements five seconds apart, with the wait before
+        // telling cut from a minute to three seconds: the Mac's voice says both, and after
+        // the second it must explain why it is the Mac's voice. The log says so too.
+        // Run with: open -g -n <app> --args --check-refusal-notice
+        if CommandLine.arguments.contains("--check-refusal-notice") {
+            Announcer.checkRefusal(patience: 3)
+            Announcer.say("Test copy, first announcement.")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { Announcer.say("Test copy, second announcement.") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7) {
+                log("Check: refusal notice: VoiceOver on = \(NSWorkspace.shared.isVoiceOverEnabled), announcements to VoiceOver = \(Announcer.voiceOverSummary)")
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { NSApp.terminate(nil) }
+            return
+        }
+        // Captions with the wait for a sign of a call cut from fifteen minutes to eight
+        // seconds. With no call they must turn themselves off and say so. Run again with
+        // VOAS_CAPTION_PIDS set to a process that has sound running (afplay with a silent
+        // file will do): that counts as a call, and they must still be on at the end.
+        // Run with: open -g -n <app> --args --check-captions-quiet
+        if CommandLine.arguments.contains("--check-captions-quiet") {
+            CallCaptions.shared.start()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                log("Check: captions quiet: on after 5 seconds = \(CallCaptions.shared.isRunning)")
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                log("Check: captions quiet: on after 20 seconds = \(CallCaptions.shared.isRunning), last said = \(Announcer.lastText)")
+                CallCaptions.shared.stop()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
+            }
+            return
+        }
         #endif
         // First, before anything that could hold the main thread up: an app that sticks
         // while it starts (the sound system slow to answer at login) is started again too.

@@ -216,15 +216,16 @@ How it is set up in App Store Connect, under TestFlight:
 
 - **Public beta**, under External Testing: the group the link belongs to. To change or switch off the link, open the group and choose Manage beside Public Link.
 - **Team**, under Internal Testing: an empty group. Apple doesn't allow an external group until an internal one exists; that is all it is for. People on the App Store Connect team could be added to it, and would get every upload at once, with no review.
-- Eight earlier testers, invited by email before there was a link, are not in a group: they are attached to each build one by one as Individual Testers.
+- The eight earlier testers, invited by email before there was a link, were added to Public beta on 30 November 2026, so they get every build the group gets. (They are also still listed under Individual Testers on build 1.4.1 itself, from before the move; that does no harm and needs no upkeep.)
 
 After each upload (`App/release.sh upload`):
 
 1. Wait for the build to finish processing (TestFlight > macOS Builds; about 20 minutes).
 2. Open the Public beta group, choose the Builds tab and the add button, and pick the new build. If it asks, write What to Test and submit it for review. The first build of a new version number waits for Apple's beta review (1.4 took a few hours); later builds of the same version usually don't.
-3. For the eight earlier testers: open the build, and under Individual Testers choose Add Testers, then Add Existing Testers; tick everyone and choose Next. Write What to Test if it is empty, leave "Automatically notify testers" ticked, and choose Submit for Review.
 
-To invite one person by email all the same: in the Public beta group, choose Testers, the add button, then Add New Testers, and enter the email address of their Apple Account.
+That one step reaches everyone: the people who joined by the link and the eight earlier testers. Nobody needs to be attached to a build by hand any more.
+
+To invite one person by email all the same: in the Public beta group, choose Testers, the add button, then Email, and enter the email address of their Apple Account. (The same dialog's Existing choice lists testers already known to the app; in a long list, check that the last row really got ticked before choosing Add.)
 
 ## 10. App Store release
 

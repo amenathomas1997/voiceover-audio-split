@@ -250,6 +250,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
+        // Says nothing aloud: logs when the VoiceOver that is running was started, as the app
+        // can tell from inside its sandbox, and whether it takes that for a start made while
+        // the screen was locked. Run with: open -g -n <app> --args --check-voiceover-start
+        if CommandLine.arguments.contains("--check-voiceover-start") {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let started = Announcer.voiceOverStarted()
+                log("Check: VoiceOver started = \(started?.formatted(date: .omitted, time: .standard) ?? "can't tell"), own start = \(Announcer.startDate(of: getpid())?.formatted(date: .omitted, time: .standard) ?? "can't tell"), started while locked (as this run saw) = \(Announcer.voiceOverStartedWhileLocked)")
+                DispatchQueue.main.async { NSApp.terminate(nil) }
+            }
+            return
+        }
         // Builds the split for a few seconds with everything turned down to nothing: logs
         // that starting didn't hold up the main thread, that sound passed through, and that
         // stopping put things back. Run with: open -g -n <app> --args --check-split

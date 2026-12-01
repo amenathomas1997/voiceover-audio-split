@@ -48,6 +48,29 @@ enum Away {
     static let longestAsleepWhileAwake: TimeInterval = 120
 
     private static let held = OSAllocatedUnfairLock(initialState: (state: State(), checked: TimeInterval(0), slept: TimeInterval(0)))
+
+    /// When the screen was last locked and last unlocked, by the wall clock. Kept because of
+    /// what was found on 1 December 2026: a VoiceOver that is started while the screen is
+    /// locked takes no AppleScript for as long as it runs, with its setting on, so the app's
+    /// announcements come in the Mac's own voice until VoiceOver is started again. That day
+    /// every VoiceOver started before the unlock refused, and every one started after it
+    /// accepted (five starts of five).
+    private static let lockTimes = OSAllocatedUnfairLock(initialState: (locked: Date?.none, unlocked: Date?.none))
+
+    /// Whether the screen was locked at `moment`, going by the last lock and the last
+    /// unlock. Apart from the notifications, for the tests.
+    static func wasLocked(at moment: Date, lockedAt: Date?, unlockedAt: Date?) -> Bool {
+        guard let lockedAt, moment >= lockedAt else { return false }
+        // No unlock since that lock: it is locked still.
+        guard let unlockedAt, unlockedAt >= lockedAt else { return true }
+        return moment < unlockedAt
+    }
+
+    /// Whether the screen was locked at `moment`, as far as this run of the app saw.
+    static func wasLocked(at moment: Date) -> Bool {
+        let times = lockTimes.withLock { $0 }
+        return wasLocked(at: moment, lockedAt: times.locked, unlockedAt: times.unlocked)
+    }
     nonisolated(unsafe) private static var observers: [NSObjectProtocol] = []
 
     /// True while there is nobody to listen. For any thread; costs next to nothing.
@@ -71,13 +94,20 @@ enum Away {
         return session["CGSSessionScreenIsLocked"] as? Bool ?? false
     }
 
-    static func note(_ event: Event) {
-        let changed = held.withLock { held -> (was: Bool, now: Bool) in
-            let was = held.state.isAway
+    /// `lockedSince` is for a lock that began before it was noticed (the app started with
+    /// the screen already locked).
+    static func note(_ event: Event, lockedSince: Date = Date()) {
+        let changed = held.withLock { held -> (was: Bool, now: Bool, lockWas: Bool, lockNow: Bool) in
+            let was = held.state
             held.state = after(event, held.state)
             if event == .locked { held.checked = ProcessInfo.processInfo.systemUptime }
             if event == .willSleep { held.slept = ProcessInfo.processInfo.systemUptime }
-            return (was, held.state.isAway)
+            return (was.isAway, held.state.isAway, was.locked, held.state.locked)
+        }
+        if changed.lockWas != changed.lockNow {
+            lockTimes.withLock { times in
+                if changed.lockNow { times.locked = lockedSince } else { times.unlocked = Date() }
+            }
         }
         guard changed.was != changed.now else { return }
         log(changed.now ? "Nobody is at the Mac (\(event)): the checks that only matter to someone listening wait."
@@ -87,7 +117,7 @@ enum Away {
     /// Starts following sleep, the lock and the session. Main thread, once, as the app starts.
     static func start() {
         guard observers.isEmpty else { return }
-        if screenIsLocked() == true { note(.locked) }
+        if screenIsLocked() == true { note(.locked, lockedSince: .distantPast) }
         let workspace = NSWorkspace.shared.notificationCenter
         let events: [(NSNotification.Name, Event)] = [
             (NSWorkspace.willSleepNotification, .willSleep), (NSWorkspace.didWakeNotification, .didWake),

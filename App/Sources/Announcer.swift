@@ -2,8 +2,9 @@
 // sent to VoiceOver itself (via Apple Events), so it uses the user's own voice
 // and settings. VoiceOver ignores accessibility announcements from background
 // apps like this one, so those can't be used. If VoiceOver refuses (it isn't
-// running, "Allow VoiceOver to be controlled with AppleScript" is off, or the
-// user declined the Automation prompt), the system voice is used instead.
+// running, "Allow VoiceOver to be controlled with AppleScript" is off, it was
+// started while the screen was locked, or the user declined the Automation
+// prompt), the system voice is used instead.
 
 import AppKit
 import AVFoundation
@@ -65,7 +66,42 @@ enum Announcer {
     /// morning, was turned on again, and was off once more after a macOS update an hour
     /// later. Each time the app went on in the Mac's voice and said nothing about why.)
     static var refusalNotice: String {
-        String(localized: "VoiceOver is no longer taking announcements from VoiceOver Audio Split, so you are hearing the Mac's own voice. In VoiceOver Utility, under General, check that Allow VoiceOver to be controlled with AppleScript is turned on. The steps are in this app's Settings, under Permissions.")
+        String(localized: "VoiceOver is no longer taking announcements from VoiceOver Audio Split, so you are hearing the Mac's own voice. First turn VoiceOver off and on again: press Command F5 twice. A VoiceOver that was started at the login window, or while the screen was locked, does not take them. If that does not help, check in VoiceOver Utility, under General, that Allow VoiceOver to be controlled with AppleScript is turned on. The steps are in this app's Settings, under Permissions.")
+    }
+
+    /// The same, when the app saw for itself that this VoiceOver was started while the
+    /// screen was locked. (Found the same afternoon, when the user said the Mac's voice came
+    /// "randomly" with the setting checked. VoiceOver had been switched off and on at the
+    /// lock screen four seconds before the password went in, and refused from then on. The
+    /// day's log had five starts of VoiceOver: the two made while the screen was locked
+    /// refused every announcement until VoiceOver was started again, and the three made
+    /// after unlocking took every one. The setting has nothing to do with it, so sending
+    /// the user to VoiceOver Utility, as the first notice did, was sending them the wrong way.)
+    static var lockedStartNotice: String {
+        String(localized: "VoiceOver is not taking announcements from VoiceOver Audio Split, so you are hearing the Mac's own voice. This VoiceOver was started while the screen was locked, and one started that way does not take them. Turn VoiceOver off and on again: press Command F5 twice.")
+    }
+
+    /// When a process was started, by the kernel's account.
+    static func startDate(of pid: pid_t) -> Date? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let started = info.kp_proc.p_starttime
+        guard started.tv_sec > 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(started.tv_sec) + TimeInterval(started.tv_usec) / 1_000_000)
+    }
+
+    /// When the VoiceOver that is running now was started; nil when that can't be told.
+    static func voiceOverStarted() -> Date? {
+        guard let voiceOver = NSRunningApplication.runningApplications(withBundleIdentifier: VoiceOverText.bundleID).first else { return nil }
+        return startDate(of: voiceOver.processIdentifier) ?? voiceOver.launchDate
+    }
+
+    /// Whether the VoiceOver that is running was started while the screen was locked, as
+    /// far as this run of the app saw the screen lock and unlock.
+    static var voiceOverStartedWhileLocked: Bool {
+        voiceOverStarted().map { Away.wasLocked(at: $0) } ?? false
     }
 
     /// Used on the announcer's queue only.
@@ -117,20 +153,27 @@ enum Announcer {
     /// On the announcer's queue.
     private static func noticeAfterRefusal() -> String? {
         guard AppleScriptRunner.lastError(for: VoiceOverText.bundleID) == AppleScriptRunner.notUnderstood else { return nil }
+        // A VoiceOver started while the screen was locked goes on refusing until it is
+        // started again: there is nothing to wait for, and the user is told at once.
+        let startedLocked = voiceOverStartedWhileLocked
         let was = loadedRefusal()
         var state = was
-        let tell = state.refused(at: Date(), patience: patience)
+        let tell = state.refused(at: Date(), patience: startedLocked ? 0 : patience)
         keep(state, was: was)
         guard tell else { return nil }
-        log("VoiceOver has refused announcements since \(state.refusingSince?.formatted(date: .omitted, time: .standard) ?? "?"); telling the user (time \(state.told) of \(RefusalNotice.most)).")
-        return refusalNotice
+        log("VoiceOver has refused announcements since \(state.refusingSince?.formatted(date: .omitted, time: .standard) ?? "?")\(startedLocked ? " (it was started while the screen was locked)" : ""); telling the user (time \(state.told) of \(RefusalNotice.most)).")
+        return startedLocked ? lockedStartNotice : refusalNotice
     }
 
     /// For the diagnostics report.
     static var voiceOverSummary: String {
         guard NSWorkspace.shared.isVoiceOverEnabled else { return "VoiceOver is off" }
         guard let since = refusingSince.withLock({ $0 }) else { return "not refused since the app started" }
-        return "refused since \(since.formatted(date: .abbreviated, time: .shortened)): VoiceOver's AppleScript setting is probably off"
+        let when = since.formatted(date: .abbreviated, time: .shortened)
+        if voiceOverStartedWhileLocked {
+            return "refused since \(when): this VoiceOver was started while the screen was locked, and takes them again once it is turned off and on"
+        }
+        return "refused since \(when): VoiceOver was started at the login window or while the screen was locked, or its AppleScript setting is off"
     }
 
     /// Speaks with the Mac's own voice, whatever VoiceOver is doing: for telling the user that

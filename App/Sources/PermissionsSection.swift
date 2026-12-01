@@ -242,6 +242,8 @@ struct VoiceOverAppleScriptSteps: View {
             Text(String(localized: "5. Close VoiceOver Utility with Command Q, and press Test Announcement below."))
             Text(String(localized: "The first time, your Mac asks whether VoiceOver Audio Split may control VoiceOver. Choose OK. If you chose Don't Allow before, turn it on in System Settings, Privacy and Security, Automation, under VoiceOver Audio Split."))
                 .font(.caption).foregroundStyle(.secondary)
+            Text(String(localized: "If announcements come in the Mac's own voice although the setting is checked: a VoiceOver that was started at the login window, or while the screen was locked, doesn't take them. Press Command F5 twice to turn VoiceOver off and on again."))
+                .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button(String(localized: "Open VoiceOver Utility")) { Self.openVoiceOverUtility() }
                 Button(String(localized: "Test Announcement")) {
@@ -274,7 +276,7 @@ enum VoiceOverSetup {
         case .working: String(localized: "Working. VoiceOver spoke the test.")
         case .voiceOverOff: String(localized: "VoiceOver is off. Turn it on with Command F5, then test again.")
         case .notAllowed: String(localized: "Your Mac doesn't allow VoiceOver Audio Split to control VoiceOver. Open System Settings, Privacy and Security, Automation, and under VoiceOver Audio Split turn on VoiceOver.")
-        case .appleScriptOff: String(localized: "VoiceOver didn't respond, so the AppleScript setting is probably off. Follow the steps above to check it in VoiceOver Utility.")
+        case .appleScriptOff: String(localized: "VoiceOver didn't respond. If the AppleScript setting is already checked, turn VoiceOver off and on again by pressing Command F5 twice: a VoiceOver that was started at the login window, or while the screen was locked, doesn't respond. If it is not checked, follow the steps above to check it in VoiceOver Utility.")
         }
     }
 

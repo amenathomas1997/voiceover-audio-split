@@ -22798,6 +22798,28 @@
         }
       }
     },
+    "If announcements come in the Mac's own voice although the setting is checked: a VoiceOver that was started at the login window, or while the screen was locked, doesn't take them. Press Command F5 twice to turn VoiceOver off and on again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn Ansagen mit der Stimme des Mac kommen, obwohl die Einstellung markiert ist: Ein VoiceOver, das im Anmeldefenster oder bei gesperrtem Bildschirm gestartet wurde, nimmt sie nicht an. Drücke zweimal Befehl F5, um VoiceOver aus- und wieder einzuschalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si los anuncios llegan con la voz de la Mac aunque el ajuste esté marcado: un VoiceOver que se inició en la ventana de inicio de sesión, o con la pantalla bloqueada, no los acepta. Pulsa Comando F5 dos veces para desactivar VoiceOver y volver a activarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si les annonces arrivent avec la voix du Mac alors que le réglage est coché : un VoiceOver démarré dans la fenêtre d’ouverture de session, ou pendant que l’écran était verrouillé, ne les accepte pas. Appuyez deux fois sur Commande F5 pour désactiver VoiceOver puis le réactiver."
+          }
+        }
+      }
+    },
     "If you chose Don't Allow before, your Mac won't ask again: turn VoiceOver Audio Split on in System Settings, Privacy and Security, Camera or Microphone." : {
       "localizations" : {
         "de" : {
@@ -56733,24 +56755,24 @@
         }
       }
     },
-    "VoiceOver didn't respond, so the AppleScript setting is probably off. Follow the steps above to check it in VoiceOver Utility." : {
+    "VoiceOver didn't respond. If the AppleScript setting is already checked, turn VoiceOver off and on again by pressing Command F5 twice: a VoiceOver that was started at the login window, or while the screen was locked, doesn't respond. If it is not checked, follow the steps above to check it in VoiceOver Utility." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver hat nicht reagiert, also ist die AppleScript-Einstellung wahrscheinlich aus. Folge den Schritten oben, um sie im VoiceOver-Dienstprogramm zu markieren."
+            "value" : "VoiceOver hat nicht reagiert. Wenn die AppleScript-Einstellung schon markiert ist, schalte VoiceOver aus und wieder ein, indem du zweimal Befehl F5 drückst: Ein VoiceOver, das im Anmeldefenster oder bei gesperrtem Bildschirm gestartet wurde, reagiert nicht. Wenn sie nicht markiert ist, folge den Schritten oben, um sie im VoiceOver-Dienstprogramm zu markieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver no respondió, así que probablemente el ajuste de AppleScript está desactivado. Sigue los pasos de arriba para marcarlo en Utilidad VoiceOver."
+            "value" : "VoiceOver no respondió. Si el ajuste de AppleScript ya está marcado, desactiva VoiceOver y vuelve a activarlo pulsando Comando F5 dos veces: un VoiceOver que se inició en la ventana de inicio de sesión, o con la pantalla bloqueada, no responde. Si no está marcado, sigue los pasos de arriba para marcarlo en Utilidad VoiceOver."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver n'a pas répondu ; le réglage AppleScript est donc probablement désactivé. Suivez les étapes ci-dessus pour le cocher dans Utilitaire VoiceOver."
+            "value" : "VoiceOver n'a pas répondu. Si le réglage AppleScript est déjà coché, désactivez VoiceOver puis réactivez-le en appuyant deux fois sur Commande F5 : un VoiceOver démarré dans la fenêtre d'ouverture de session, ou pendant que l'écran était verrouillé, ne répond pas. S'il n'est pas coché, suivez les étapes ci-dessus pour le cocher dans Utilitaire VoiceOver."
           }
         }
       }
@@ -56909,24 +56931,46 @@
         }
       }
     },
-    "VoiceOver is no longer taking announcements from VoiceOver Audio Split, so you are hearing the Mac's own voice. In VoiceOver Utility, under General, check that Allow VoiceOver to be controlled with AppleScript is turned on. The steps are in this app's Settings, under Permissions." : {
+    "VoiceOver is no longer taking announcements from VoiceOver Audio Split, so you are hearing the Mac's own voice. First turn VoiceOver off and on again: press Command F5 twice. A VoiceOver that was started at the login window, or while the screen was locked, does not take them. If that does not help, check in VoiceOver Utility, under General, that Allow VoiceOver to be controlled with AppleScript is turned on. The steps are in this app's Settings, under Permissions." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver nimmt keine Ansagen von VoiceOver Audio Split mehr an, deshalb hörst du die Stimme des Mac. Prüfe im VoiceOver-Dienstprogramm unter „Allgemein“, ob „VoiceOver die Steuerung mit AppleScript erlauben“ aktiviert ist. Die Schritte stehen in den Einstellungen dieser App unter „Berechtigungen“."
+            "value" : "VoiceOver nimmt keine Ansagen von VoiceOver Audio Split mehr an, deshalb hörst du die Stimme des Mac. Schalte VoiceOver zuerst aus und wieder ein: drücke zweimal Befehl F5. Ein VoiceOver, das im Anmeldefenster oder bei gesperrtem Bildschirm gestartet wurde, nimmt sie nicht an. Wenn das nicht hilft, prüfe im VoiceOver-Dienstprogramm unter „Allgemein“, ob „VoiceOver die Steuerung mit AppleScript erlauben“ aktiviert ist. Die Schritte stehen in den Einstellungen dieser App unter „Berechtigungen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver ya no acepta los anuncios de VoiceOver Audio Split, por eso oyes la voz de la Mac. En la Utilidad VoiceOver, en General, revisa que Permitir que VoiceOver se controle con AppleScript esté activado. Los pasos están en los Ajustes de esta app, en Permisos."
+            "value" : "VoiceOver ya no acepta los anuncios de VoiceOver Audio Split, por eso oyes la voz de la Mac. Primero desactiva VoiceOver y vuelve a activarlo: pulsa Comando F5 dos veces. Un VoiceOver que se inició en la ventana de inicio de sesión, o con la pantalla bloqueada, no los acepta. Si eso no ayuda, revisa en la Utilidad VoiceOver, en General, que Permitir que VoiceOver se controle con AppleScript esté activado. Los pasos están en los Ajustes de esta app, en Permisos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver n’accepte plus les annonces de VoiceOver Audio Split, vous entendez donc la voix du Mac. Dans Utilitaire VoiceOver, sous Général, vérifiez que Autoriser le contrôle de VoiceOver avec AppleScript est activé. Les étapes se trouvent dans les Réglages de cette app, sous Autorisations."
+            "value" : "VoiceOver n’accepte plus les annonces de VoiceOver Audio Split, vous entendez donc la voix du Mac. Désactivez d’abord VoiceOver puis réactivez-le : appuyez deux fois sur Commande F5. Un VoiceOver démarré dans la fenêtre d’ouverture de session, ou pendant que l’écran était verrouillé, ne les accepte pas. Si cela ne suffit pas, vérifiez dans Utilitaire VoiceOver, sous Général, que Autoriser le contrôle de VoiceOver avec AppleScript est activé. Les étapes se trouvent dans les Réglages de cette app, sous Autorisations."
+          }
+        }
+      }
+    },
+    "VoiceOver is not taking announcements from VoiceOver Audio Split, so you are hearing the Mac's own voice. This VoiceOver was started while the screen was locked, and one started that way does not take them. Turn VoiceOver off and on again: press Command F5 twice." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver nimmt keine Ansagen von VoiceOver Audio Split an, deshalb hörst du die Stimme des Mac. Dieses VoiceOver wurde bei gesperrtem Bildschirm gestartet, und ein so gestartetes VoiceOver nimmt sie nicht an. Schalte VoiceOver aus und wieder ein: drücke zweimal Befehl F5."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver no acepta los anuncios de VoiceOver Audio Split, por eso oyes la voz de la Mac. Este VoiceOver se inició con la pantalla bloqueada, y uno iniciado así no los acepta. Desactiva VoiceOver y vuelve a activarlo: pulsa Comando F5 dos veces."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver n’accepte pas les annonces de VoiceOver Audio Split, vous entendez donc la voix du Mac. Ce VoiceOver a été démarré pendant que l’écran était verrouillé, et un VoiceOver démarré ainsi ne les accepte pas. Désactivez VoiceOver puis réactivez-le : appuyez deux fois sur Commande F5."
           }
         }
       }

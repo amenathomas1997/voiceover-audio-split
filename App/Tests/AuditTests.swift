@@ -667,6 +667,55 @@ final class RunningOnTests: XCTestCase {
         XCTAssertEqual(AppleScriptRunner.notUnderstood, -1708)
     }
 
+    // The afternoon of 1 December 2026: "it randomly will use system voice when AppleScript
+    // is checked". VoiceOver was switched off and on at the lock screen at 3:38:17 and the
+    // password went in at 3:38:21; that VoiceOver refused every announcement. The one
+    // started at 12:20:55, a second after the unlock at 12:20:54, took every one.
+
+    func testAVoiceOverStartedWhileTheScreenWasLockedIsKnown() {
+        func time(_ seconds: TimeInterval) -> Date { Date(timeIntervalSinceReferenceDate: seconds) }
+        // Locked at 100, unlocked at 200.
+        XCTAssertTrue(Away.wasLocked(at: time(196), lockedAt: time(100), unlockedAt: time(200)), "four seconds before the unlock")
+        XCTAssertFalse(Away.wasLocked(at: time(201), lockedAt: time(100), unlockedAt: time(200)), "a second after it")
+        XCTAssertFalse(Away.wasLocked(at: time(50), lockedAt: time(100), unlockedAt: time(200)), "before the lock")
+        // Never locked while the app ran.
+        XCTAssertFalse(Away.wasLocked(at: time(150), lockedAt: nil, unlockedAt: nil))
+        XCTAssertFalse(Away.wasLocked(at: time(150), lockedAt: nil, unlockedAt: time(120)))
+        // Locked and not unlocked yet.
+        XCTAssertTrue(Away.wasLocked(at: time(150), lockedAt: time(100), unlockedAt: nil))
+        // Locked again after an earlier unlock: the old unlock doesn't end the new lock.
+        XCTAssertTrue(Away.wasLocked(at: time(350), lockedAt: time(300), unlockedAt: time(200)))
+        XCTAssertFalse(Away.wasLocked(at: time(250), lockedAt: time(300), unlockedAt: time(200)), "between the two it was open")
+        // The app started with the screen already locked: locked for as long as it knows.
+        XCTAssertTrue(Away.wasLocked(at: time(10), lockedAt: .distantPast, unlockedAt: time(200)))
+        XCTAssertFalse(Away.wasLocked(at: time(210), lockedAt: .distantPast, unlockedAt: time(200)))
+    }
+
+    func testAVoiceOverStartedWhileLockedIsToldAtOnceAndOnlyIfItEverWorked() {
+        let start = Date(timeIntervalSinceReferenceDate: 9000)
+        // Nothing to wait for: it refuses until it is started again.
+        var notice = RefusalNotice(everWorked: true)
+        XCTAssertTrue(notice.refused(at: start, patience: 0))
+        XCTAssertFalse(notice.refused(at: start.addingTimeInterval(5), patience: 0), "once")
+        XCTAssertFalse(notice.refused(at: start.addingTimeInterval(3600), patience: 0), "not again that day")
+        // Started again, it takes announcements; the next time it happens is told too.
+        notice.accepted()
+        XCTAssertTrue(notice.refused(at: start.addingTimeInterval(4 * 3600), patience: 0))
+        // Someone who never turned the setting on has the setup guide, not this.
+        var never = RefusalNotice()
+        XCTAssertFalse(never.refused(at: start, patience: 0))
+        XCTAssertFalse(Announcer.lockedStartNotice.isEmpty)
+        XCTAssertNotEqual(Announcer.lockedStartNotice, Announcer.refusalNotice)
+    }
+
+    func testTheProcessStartTimeOfThisVeryProcessIsInThePast() {
+        let started = Announcer.startDate(of: getpid())
+        XCTAssertNotNil(started)
+        XCTAssertLessThan(started ?? .distantFuture, Date())
+        XCTAssertGreaterThan(started ?? .distantPast, Date().addingTimeInterval(-3600), "the tests don't run for an hour")
+        XCTAssertNil(Announcer.startDate(of: 0x7fff_fff0), "no such process")
+    }
+
     func testCallCaptionsStayOnWhileACallAppHasItsSoundRunning() {
         let spoke = Date(timeIntervalSinceReferenceDate: 1000)
         // The user presents for an hour and nobody else says a word: the call is still on.

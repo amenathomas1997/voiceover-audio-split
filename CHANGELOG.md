@@ -2,6 +2,10 @@
 
 ## Next
 
+## 1.4.2, build 202611302159, 30 November 2026
+
+Out on 30 November 2026 as the GitHub release v1.4.2, which is what the website's download and Check for Updates offer, and, as build 202611302200, uploaded to App Store Connect the same evening: added to the Public beta group on TestFlight (waiting for Apple's beta review) and submitted for App Review, where it took the place of 1.4.1.
+
 Version 1.4.2 makes the features that read other apps' controls work, and fixes two ways the app could end by itself. All three were found on 30 November 2026, the last two by reading the crash reports Apple collects from TestFlight testers.
 
 Updating from 1.4 with Check for Updates: press Download and Install within half a minute. In 1.4 that window closes by itself after 45 seconds and the app says it has started itself again. If that happens, choose Check for Updates again within ten minutes: that time the window stays. From 1.4.1 the window stays as long as you like.

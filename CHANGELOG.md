@@ -2,7 +2,9 @@
 
 ## Next
 
-The rest of what the line-by-line audit of 30 November 2026 found: work that went on with nobody there, features with no end, big documents, and a runaway nobody would have seen.
+Version 1.4.3 is the rest of what the line-by-line audit of 30 November 2026 found: work that went on with nobody there, features with no end, big documents, and a runaway nobody would have seen.
+
+Updating from 1.4 with Check for Updates: press Download and Install within half a minute. In 1.4 that window closes by itself after 45 seconds and the app says it has started itself again. If that happens, choose Check for Updates again within ten minutes: that time the window stays. From 1.4.1 the window stays as long as you like.
 
 - **Less work when nobody is at the Mac.** While the screen is locked, another user is in front, or the Mac is going to sleep, the app no longer asks VoiceOver several times a second where its cursor is and what it last said, and no longer looks for a camera or microphone coming on. A Mac left locked on its charger used to get all of that all night. It carries on when you are back, and a camera or microphone that came on meanwhile is said then.
 - **Less work when you are.** The camera and microphone check runs every two seconds, not every second. The focus frame, custom labels and automatic image descriptions share one answer about where the VoiceOver cursor is when they ask within a moment of one another, and the focus frame troubles the rest of the app only when the cursor has moved.

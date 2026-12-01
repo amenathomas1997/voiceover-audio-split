@@ -1290,6 +1290,11 @@ final class UpdateCheckTests: XCTestCase {
         XCTAssertTrue(UpdateCheck.isNewer(packageVersion: "1.4.2.202611302200", thanVersion: "1.4.1", build: "202611301626"))
         XCTAssertTrue(UpdateCheck.isNewer(packageVersion: "1.4.2.202611302200", thanVersion: "1.4", build: "202611301051"))
         XCTAssertFalse(UpdateCheck.isNewer(packageVersion: "1.4.1.202611301626", thanVersion: "1.4.2", build: "202611302200"))
+        // 1.4.3 after 1.4.2, and after 1.4 and 1.4.1 for the copies that skipped versions.
+        XCTAssertTrue(UpdateCheck.isNewer(packageVersion: "1.4.3.202612010825", thanVersion: "1.4.2", build: "202611302159"))
+        XCTAssertTrue(UpdateCheck.isNewer(packageVersion: "1.4.3.202612010825", thanVersion: "1.4.1", build: "202611301626"))
+        XCTAssertTrue(UpdateCheck.isNewer(packageVersion: "1.4.3.202612010825", thanVersion: "1.4", build: "202611301051"))
+        XCTAssertFalse(UpdateCheck.isNewer(packageVersion: "1.4.2.202611302159", thanVersion: "1.4.3", build: "202612010825"))
         XCTAssertEqual(UpdateCheck.packageVersion(inDistribution: #"<pkg-ref id="com.fullcircleat.VoiceOverAudioSplit.pkg" version="1.4.1.202611301626">app-component.pkg</pkg-ref>"#),
                        "1.4.1.202611301626")
     }

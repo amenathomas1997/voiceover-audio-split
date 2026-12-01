@@ -299,6 +299,7 @@ final class Splitter: @unchecked Sendable {
             Splitter.control.async {
                 self?.asleep = false
                 self?.flow = FlowTracker()
+                Splitter.forgetTiming(all: false)
             }
             Splitter.control.asyncAfter(deadline: .now() + 3) { [weak self] in
                 guard let self, self.running else { return }
@@ -391,18 +392,115 @@ final class Splitter: @unchecked Sendable {
         timer.setEventHandler { [weak self] in
             guard let self, self.running, !self.asleep else { return }
             let passes = self.aggregate != kAudioObjectUnknown && self.ioProc != nil ? Splitter.renders : nil
-            switch self.flow.look(passes: passes, now: Watchdog.awakeTime()) {
+            let now = Watchdog.awakeTime()
+            let timing = passes != nil ? Splitter.timing(forget: true) : nil
+            switch self.flow.look(passes: passes, now: now) {
             case .stopped:
                 log("Sound has stopped passing through the app (the output may be asleep or gone).")
             case .resumed(let seconds):
                 log("Sound is passing through the app again, after \(Int(seconds)) seconds.")
             case nil:
-                break
+                // A stop and a return are said above; this is sound that kept passing, late.
+                let late = timing?.cameLate == true
+                Splitter.lastLook.withLock { $0 = (timing, timing == nil ? 0 : $0.late + (late ? 1 : 0)) }
+                if late, let timing, now - self.lateSaidAt >= Splitter.lateSaidEvery {
+                    self.lateSaidAt = now
+                    log("Sound passed through the app late: \(timing.summary).")
+                }
             }
         }
         timer.resume()
         flowTimer = timer
     }
+
+    // MARK: How the passes are timed
+
+    /// How sound is passing through the app: how much one pass carries, how far ahead of
+    /// being heard it is written, how long the app holds what it captured, and the longest
+    /// wait between two passes. Until this was kept, "VoiceOver is late while the split is
+    /// on" could not be read from anything: the log said whether sound was passing, never
+    /// how. Apart from the audio itself, for the tests.
+    struct PassTiming: Equatable {
+        /// Frames in one pass, and how many frames make a second.
+        var frames = 0
+        var rate: Double = 48000
+        /// From when a pass is asked for to when what it writes is heard.
+        var ahead: TimeInterval = 0
+        /// From the moment the captured sound belongs to, to when it is heard again.
+        var held: TimeInterval = 0
+        /// The longest time between two passes since the last look.
+        var longestGap: TimeInterval = 0
+
+        /// How long one pass's sound lasts.
+        var pass: TimeInterval { rate > 0 ? Double(frames) / rate : 0 }
+
+        /// A pass came late enough for the sound to stumble or run behind: the wait before
+        /// it was three passes long or more (and a thirtieth of a second at the least, so
+        /// a very short pass doesn't cry wolf).
+        var cameLate: Bool { frames > 0 && longestGap >= max(pass * 3, 1.0 / 30) }
+
+        var summary: String {
+            guard frames > 0 else { return "no sound has passed yet" }
+            func ms(_ seconds: TimeInterval) -> String { String(format: "%.1f ms", seconds * 1000) }
+            return "\(frames) frames a pass (\(ms(pass))), written \(ms(ahead)) ahead, held \(ms(held)), "
+                + "longest wait between passes \(ms(longestGap))"
+        }
+    }
+
+    /// Written on the audio thread in the sound system's own clock ticks, and only read
+    /// elsewhere: a value caught half-way is of no consequence.
+    nonisolated(unsafe) private static var passFrames = 0
+    nonisolated(unsafe) private static var passAhead: UInt64 = 0
+    nonisolated(unsafe) private static var passHeld: UInt64 = 0
+    nonisolated(unsafe) private static var passLast: UInt64 = 0
+    nonisolated(unsafe) private static var passLongestGap: UInt64 = 0
+    /// The rate the audio was last built at. Control queue.
+    nonisolated(unsafe) private static var passRate: Double = 48000
+
+    /// Audio thread, once a pass: no locks, nothing allocated.
+    private static func time(now: UInt64, input: UInt64, output: UInt64) {
+        if passLast != 0, now > passLast, now - passLast > passLongestGap { passLongestGap = now - passLast }
+        passLast = now
+        if output > now { passAhead = output - now }
+        if input != 0, output > input { passHeld = output - input }
+    }
+
+    private static let ticks: (numer: Double, denom: Double) = {
+        var base = mach_timebase_info_data_t()
+        mach_timebase_info(&base)
+        return (Double(base.numer), Double(max(base.denom, 1)))
+    }()
+
+    /// The timing now. `forget` starts the longest wait afresh, for the next look.
+    static func timing(forget: Bool = false) -> PassTiming {
+        func seconds(_ value: UInt64) -> TimeInterval { Double(value) * ticks.numer / ticks.denom / 1_000_000_000 }
+        let timing = PassTiming(frames: passFrames, rate: passRate, ahead: seconds(passAhead), held: seconds(passHeld),
+                                longestGap: seconds(passLongestGap))
+        if forget { passLongestGap = 0 }
+        return timing
+    }
+
+    /// Nothing has passed yet (just built), or what passed last was before a sleep: the
+    /// next wait isn't one to count.
+    private static func forgetTiming(all: Bool) {
+        passLast = 0
+        passLongestGap = 0
+        if all { (passFrames, passAhead, passHeld) = (0, 0, 0) }
+    }
+
+    /// For the diagnostics report: the timing at the last look, and how often a look found
+    /// a pass that had come late.
+    private static let lastLook = OSAllocatedUnfairLock(initialState: (timing: PassTiming?.none, late: 0))
+    static var timingSummary: String {
+        let look = lastLook.withLock { $0 }
+        guard let timing = look.timing else { return "the split is off" }
+        return "\(timing.summary); late at \(look.late) of the looks taken twice a minute"
+    }
+
+    /// When a late pass was last written to the log. Control queue.
+    private var lateSaidAt: TimeInterval = -.infinity
+    /// A late pass is written down at most this often.
+    static let lateSaidEvery: TimeInterval = 300
 
     private var pendingRebuild: DispatchWorkItem?
     private var pendingForce = false
@@ -664,10 +762,19 @@ final class Splitter: @unchecked Sendable {
         if let speechDevice = plan.speechDevice { watchDevice(speechDevice) }
 
         let tapCount = sources.count
-        try check(AudioDeviceCreateIOProcIDWithBlock(&ioProc, aggregate, queue) { _, input, _, output, _ in
+        Splitter.passRate = rate > 0 ? rate : 48000
+        Splitter.forgetTiming(all: true)
+        try check(AudioDeviceCreateIOProcIDWithBlock(&ioProc, aggregate, queue) { now, input, inputTime, output, outputTime in
+            Splitter.time(now: now.pointee.mHostTime, input: inputTime.pointee.mHostTime, output: outputTime.pointee.mHostTime)
             Splitter.render(input: input, output: output, tapCount: tapCount)
         }, "create IO proc")
         try check(AudioDeviceStart(aggregate, ioProc), "start audio")
+        // How it is timed, once it has settled: with which sizes and how far ahead, for
+        // reading afterwards when the sound was said to be late.
+        Splitter.control.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, self.running, self.built == plan, self.aggregate != kAudioObjectUnknown else { return }
+            log("Sound through the app: \(Splitter.timing().summary).")
+        }
     }
 
     /// Counts every pass of sound through the app, so a stall can be noticed. Written on the
@@ -690,6 +797,7 @@ final class Splitter: @unchecked Sendable {
             Mixer.sourceChannels[i] = channels
             frames = min(frames, Int(buffer.mDataByteSize) / MemoryLayout<Float>.size / channels)
         }
+        if count > 0, frames != Int.max { passFrames = frames }
         Mixer.render(count: count, tapFrames: count > 0 ? frames : 0, output: UnsafeMutableAudioBufferListPointer(output))
     }
 
@@ -706,6 +814,7 @@ final class Splitter: @unchecked Sendable {
         taps.removeAll()
         ioProc = nil
         aggregate = AudioObjectID(kAudioObjectUnknown)
+        Splitter.lastLook.withLock { $0 = (nil, 0) }
         // Nothing is captured until the next build sets these again. (In order with that
         // build's own settings, which also go through the main thread.)
         Splitter.onMain(wait: false) {

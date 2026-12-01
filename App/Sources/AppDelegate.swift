@@ -272,6 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let before = Splitter.renders
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                     log("Check: split sources = \(Mixer.sources.count), sound passing = \(Splitter.renders != before), rate = \(Int(Mixer.sampleRate)), stereo pair = \(Mixer.mainStereo.left) and \(Mixer.mainStereo.right)")
+                    log("Check: split timing = \(Splitter.timing().summary)")
                     let stopping = Date()
                     splitter.stopAndWait(seconds: 3)
                     log("Check: split stopped after \(Int(Date().timeIntervalSince(stopping) * 1000)) ms")

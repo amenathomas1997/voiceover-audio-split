@@ -218,6 +218,40 @@ final class FlowTests: XCTestCase {
         XCTAssertNil(flow.look(passes: 1800, now: 270), "said once")
     }
 
+    // How the passes are timed (found wanting on 1 December 2026: the split was said to make
+    // VoiceOver late during a call, and nothing recorded how sound was passing).
+
+    func testAPassThatComesOnTimeIsNotLate() {
+        let timing = Splitter.PassTiming(frames: 512, rate: 48000, ahead: 0.0117, held: 0.022, longestGap: 0.0112)
+        XCTAssertEqual(timing.pass, 512.0 / 48000, accuracy: 1e-9)
+        XCTAssertFalse(timing.cameLate)
+    }
+
+    func testAWaitOfThreePassesIsLate() {
+        var timing = Splitter.PassTiming(frames: 512, rate: 48000, longestGap: 0.031)
+        XCTAssertFalse(timing.cameLate, "under a thirtieth of a second")
+        timing.longestGap = 0.034
+        XCTAssertTrue(timing.cameLate)
+        // Three very short passes are 8 ms, which no ear notices.
+        XCTAssertFalse(Splitter.PassTiming(frames: 128, rate: 48000, longestGap: 0.02).cameLate)
+        // A long pass is judged by its own length.
+        XCTAssertFalse(Splitter.PassTiming(frames: 4096, rate: 48000, longestGap: 0.2).cameLate)
+        XCTAssertTrue(Splitter.PassTiming(frames: 4096, rate: 48000, longestGap: 0.26).cameLate)
+    }
+
+    func testNothingPassedYetIsNotLate() {
+        let timing = Splitter.PassTiming()
+        XCTAssertFalse(timing.cameLate)
+        XCTAssertEqual(timing.summary, "no sound has passed yet")
+        XCTAssertEqual(Splitter.PassTiming(frames: 512, rate: 0).pass, 0, "a device mid-switch can report no rate")
+    }
+
+    func testTheTimingIsSaidInThousandthsOfASecond() {
+        let timing = Splitter.PassTiming(frames: 512, rate: 48000, ahead: 0.0117, held: 0.0224, longestGap: 0.0109)
+        XCTAssertEqual(timing.summary,
+                       "512 frames a pass (10.7 ms), written 11.7 ms ahead, held 22.4 ms, longest wait between passes 10.9 ms")
+    }
+
     func testMovementStartsTheCountAgain() {
         var flow = Splitter.FlowTracker()
         _ = flow.look(passes: 500, now: 0)

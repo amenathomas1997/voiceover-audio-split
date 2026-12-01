@@ -19,6 +19,7 @@ enum Diagnostics {
         \(BugReport.details)
         \(Performance.summary())
         Audio capture running: \(Mixer.sources.isEmpty ? "no" : "yes, \(Mixer.sources.count) sources")
+        Sound through the app: \(Splitter.timingSummary)
         Keyboard shortcuts allowed: \(Hotkeys.isTrusted ? "yes" : "no")
         Other apps' controls can be read: \(AX.reach == .refused ? "no, macOS refuses it" : AX.reach.rawValue)
         Announcements to VoiceOver: \(Announcer.voiceOverSummary)

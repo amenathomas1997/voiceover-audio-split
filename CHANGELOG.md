@@ -1,5 +1,10 @@
 # Changelog
 
+## Next
+
+- **How sound passes through the app is written down.** On 1 December 2026 VoiceOver was reported late in Mail's message list while the split was on during a Zoom call, and quick again with the split off. Nothing the app recorded could say whether its own sound path was behind: the log said whether sound was passing, never how. Now, five seconds after the split is built, the log says how much sound one pass carries, how far ahead it is written and how long the app holds it. When a pass comes late it says so, at most once in five minutes. The diagnostics report has the line "Sound through the app". The cause of that lag is not found yet. What that day's logs do show: VoiceOver began speaking as quickly with the split on as with it off (15 against 17 thousandths of a second), and the sound system recorded no overloads while the split stood. Measured on a test copy on the Mac's own speakers: 512 frames a pass, written 11.7 thousandths of a second ahead, held for 23.3.
+- For developers: `--check-split` prints the timing, and there are four more unit tests (364 in all).
+
 ## 1.4.4, build 202612011312, 1 December 2026
 
 Out on 1 December 2026 as the GitHub release v1.4.4, which is what the website's download and Check for Updates offer, and, as build 202612011325, uploaded to App Store Connect the same afternoon: added to the Public beta group on TestFlight (waiting for Apple's beta review) and submitted for App Review, where it took the place of 1.4.3.

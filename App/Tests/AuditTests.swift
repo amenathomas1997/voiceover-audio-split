@@ -325,3 +325,104 @@ final class AudioHubTests: XCTestCase {
         hub.applyMix(othersGain: 1, quiet: false)
     }
 }
+
+/// What the TestFlight crash reports of November 2026 led to.
+final class CrashReportTests: XCTestCase {
+    private let me: pid_t = 100, safari: pid_t = 200, voiceOver: pid_t = 300, dock: pid_t = 400
+    private let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+    private let settings = CGRect(x: 100, y: 100, width: 600, height: 500)
+    private let inSettings = CGPoint(x: 400, y: 350)
+
+    private func window(_ owner: pid_t, _ number: Int, layer: Int = 0, _ bounds: CGRect, alpha: Double = 1) -> ScreenPlace.Window {
+        ScreenPlace.Window(owner: owner, number: number, layer: layer, bounds: bounds, alpha: alpha)
+    }
+
+    /// VoiceOver's cursor and the Dock each have a window over the whole screen, in front
+    /// of everything, as on a real Mac.
+    private func furniture() -> [ScreenPlace.Window] {
+        [window(voiceOver, 1, layer: 2997, screen), window(dock, 2, layer: ScreenPlace.furnitureLayer, screen)]
+    }
+
+    private func whose(_ point: CGPoint, _ windows: [ScreenPlace.Window], clickThrough: Set<Int> = []) -> ScreenPlace {
+        ScreenPlace.whose(point, among: windows, me: me, clickThrough: clickThrough)
+    }
+
+    /// The crash: a question about a place in one of the app's own windows, asked off the
+    /// main thread, was answered inside the app on that thread. Such a place is the app's
+    /// own, whatever system windows lie over it, and isn't asked about.
+    func testAPlaceInTheAppsOwnWindowIsItsOwn() {
+        let windows = furniture() + [window(me, 10, settings), window(safari, 20, screen)]
+        XCTAssertEqual(whose(inSettings, windows), .thisApp)
+    }
+
+    func testAPlaceOutsideTheAppsWindowsIsLeftToTheSystem() {
+        let windows = furniture() + [window(me, 10, settings), window(safari, 20, screen)]
+        XCTAssertEqual(whose(CGPoint(x: 900, y: 700), windows), .anyone)
+        XCTAssertEqual(whose(inSettings, furniture() + [window(safari, 20, screen)]), .anyone, "with none of the app's windows open")
+    }
+
+    /// Settings left open behind another app: what the cursor is on belongs to the app in
+    /// front, which is asked itself, so the answer can never come from this app.
+    func testAnotherAppsWindowInFrontIsAskedItself() {
+        let windows = furniture() + [window(safari, 20, screen), window(me, 10, settings)]
+        XCTAssertEqual(whose(inSettings, windows), .app(safari))
+    }
+
+    /// The focus frame sits on the VoiceOver cursor and lets clicks through; so do the
+    /// captions. A question passes through them as a click does (checked on a real Mac with
+    /// --check-own-window), so they change nothing.
+    func testTheAppsClickThroughWindowsChangeNothing() {
+        let frame = window(me, 11, layer: 1000, CGRect(x: 350, y: 300, width: 100, height: 100))
+        XCTAssertEqual(whose(inSettings, furniture() + [frame, window(safari, 20, screen)], clickThrough: [11]), .anyone)
+        XCTAssertEqual(whose(inSettings, furniture() + [frame, window(me, 10, settings), window(safari, 20, screen)], clickThrough: [11]), .thisApp)
+        XCTAssertEqual(whose(inSettings, furniture() + [frame, window(safari, 20, screen), window(me, 10, settings)], clickThrough: [11]), .app(safari))
+        // One the app was never told about counts as its own: the careful way round.
+        XCTAssertEqual(whose(inSettings, furniture() + [frame, window(safari, 20, screen)]), .thisApp)
+    }
+
+    /// The app's menu and its menu bar icon are far above ordinary windows, and its own all the same.
+    func testTheAppsOwnWindowsCountAtAnyLevel() {
+        let menu = window(me, 12, layer: 101, CGRect(x: 300, y: 30, width: 300, height: 600))
+        XCTAssertEqual(whose(inSettings, furniture() + [menu, window(safari, 20, screen)]), .thisApp)
+    }
+
+    /// Another app's menu or see-through window over the app's own: neither is taken for the
+    /// app in front, so the place stays the app's own and nothing is asked.
+    func testWindowsThatAreNotOrdinaryOnesAreNotAsked() {
+        let othersMenu = window(safari, 21, layer: 101, CGRect(x: 300, y: 30, width: 300, height: 600))
+        XCTAssertEqual(whose(inSettings, furniture() + [othersMenu, window(me, 10, settings)]), .thisApp)
+        let unseen = window(safari, 22, screen, alpha: 0)
+        XCTAssertEqual(whose(inSettings, furniture() + [unseen, window(me, 10, settings)]), .thisApp)
+    }
+
+    /// The live list comes from the window server and can be read on any thread.
+    func testTheWindowsOnScreenCanBeListedOffTheMainThread() {
+        let listed = expectation(description: "listed")
+        DispatchQueue.global().async {
+            _ = ScreenPlace.windowsOnScreen()
+            _ = ScreenPlace.whose(CGPoint(x: 10, y: 10))
+            listed.fulfill()
+        }
+        wait(for: [listed], timeout: 5)
+    }
+
+    /// The other crash: the sound system read a tone that had been freed when its player
+    /// stopped. The last few handed to a player are held, oldest dropped first.
+    func testTheLastFewSoundsAreKept() {
+        final class Sound {}
+        var recent = Recent<Sound>(most: 3)
+        weak var first: Sound?
+        weak var last: Sound?
+        for number in 1...5 {
+            let sound = Sound()
+            if number == 1 { first = sound }
+            if number == 5 { last = sound }
+            recent.keep(sound)
+        }
+        XCTAssertEqual(recent.items.count, 3)
+        XCTAssertNil(first, "the oldest is let go")
+        XCTAssertNotNil(last, "the newest is held, though nothing else refers to it")
+        XCTAssertEqual(Recent<Int>(most: 0).most, 1, "never fewer than one")
+        XCTAssertGreaterThanOrEqual(Tones.keptPerPlayer, 2)
+    }
+}

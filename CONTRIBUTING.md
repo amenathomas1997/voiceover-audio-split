@@ -57,15 +57,17 @@ The [README](README.md#project-layout) describes each file. In short:
 
 ## Threads: what must never wait
 
-The app runs all day, and every key pressed on the Mac passes through it. Three rules keep it from getting stuck or slowing the Mac down; each one comes from a fault that reached users.
+The app runs all day, and every key pressed on the Mac passes through it. Five rules keep it from getting stuck, slowing the Mac down or ending by itself; each one comes from a fault that reached users.
 
 1. **The main thread never asks the sound system, another app, or the camera for anything.** Those can take seconds (a wireless headset asleep, the Mac just woken, an app showing a beach ball), and once took for ever. Core Audio calls go on `AudioSystem.queue` or a queue of their own; the main thread reads `AudioSystem.known`. AppleScript and accessibility questions to other apps go on a background queue. The slow calls check in with `MainThreadRule.check`, which writes any slip to the log and the diagnostics report.
 2. **Nothing that waits to be answered is opened from the main queue.** A menu, an alert or a save panel opened inside `DispatchQueue.main.async` (or a `Task` on the main actor) stops the main queue until it is closed. Use `MainRunLoop.perform` to get to the main thread for anything that may open one.
 3. **No sound engine is left running, and nothing loops.** An `AVAudioEngine` is made, started and stopped on a queue of its own and stopped when it has nothing to play. Silence and live tones are written as they play (`KeepAudioAwake`, `LiveTone`), never looped through a player. A "configuration changed" notice from an engine is not proof that it stopped: opening an engine can set one off by itself, so check that sound is still arriving before starting afresh, or each fresh start sets off the next (`VoiceCommand.microphoneChanged`).
+4. **Off the main thread, the app never asks about its own windows.** macOS answers an accessibility question about this app's own windows inside the app, on the thread that asked, and SwiftUI stops the app when that isn't the main thread (three crash reports from a tester, with automatic image descriptions on and the VoiceOver cursor in Settings). Ask what is at a place on the screen with `AX.element(atMiddleOf:)` only: off the main thread it looks at whose window the place is in first (`ScreenPlace`) and answers nothing for the app's own. A window that lets clicks through is made with `overlayWindow()`, which tells `ScreenPlace` about it.
+5. **A sound handed to a player is kept.** A player frees a sound when it is stopped, and the sound system has read one after that, two seconds after a wake, which ended the app. `Tones.start` holds the last few; play sounds through `Tones`.
 
 `python3 App/Tools/check_thread_rules.py` checks the source for these (CI runs it). When it fails on something new, check the new code against the rule it names, then raise the count for that file in the script.
 
-Development builds have self-checks that run in the real app and write their results to the log; each quits by itself: `--check-launch` (an ordinary start: what the main thread was caught waiting on), `--check-keys`, `--check-watchdog`, `--check-watchdog-modal`, `--check-keep-awake`, `--check-settings-load`.
+Development builds have self-checks that run in the real app and write their results to the log; each quits by itself: `--check-launch` (an ordinary start: what the main thread was caught waiting on), `--check-keys`, `--check-watchdog`, `--check-watchdog-modal`, `--check-keep-awake`, `--check-settings-load`, `--check-own-window` (a question about the app's own window from a background thread: it must find nothing, and the app must stay), `--check-tones-kept` (three beeps, still held after their player stopped).
 
 ## Translations
 

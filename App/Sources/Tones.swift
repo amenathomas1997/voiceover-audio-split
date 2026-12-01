@@ -26,6 +26,21 @@ enum TypingSound: String, CaseIterable, Identifiable {
     }
 }
 
+/// The last few of something; the oldest is dropped first.
+struct Recent<Item> {
+    let most: Int
+    private(set) var items: [Item] = []
+
+    init(most: Int) {
+        self.most = max(1, most)
+    }
+
+    mutating func keep(_ item: Item) {
+        items.append(item)
+        if items.count > most { items.removeFirst(items.count - most) }
+    }
+}
+
 enum Tones {
     private static let engine = AVAudioEngine()
     private static let player = AVAudioPlayerNode()
@@ -38,6 +53,14 @@ enum Tones {
     /// woken, headphones unplugged): the players are connected again before the next sound.
     /// Without that, the first tone afterwards ended the app with an audio exception.
     private static var needsReconnect = false
+
+    /// The sounds last handed to each player, kept from being freed. A player lets go of a
+    /// sound when it is stopped, while the sound system may still be about to read it: two
+    /// seconds after the Mac woke, such a read ended the app (a TestFlight crash report,
+    /// 21 November 2026). The sounds are tiny, so the last few are simply kept. Used on
+    /// the queue only.
+    private static var kept: [ObjectIdentifier: Recent<AVAudioPCMBuffer>] = [:]
+    static let keptPerPlayer = 8
 
     /// Everything that touches the engine runs here, never on the main thread. Starting sound
     /// can take a very long time when the output is a wireless headset that has gone to
@@ -155,6 +178,7 @@ enum Tones {
     /// twenty hours after a login). Here it becomes one retry on a rebuilt graph, then silence.
     private static func start(_ node: AVAudioPlayerNode, _ buffer: AVAudioPCMBuffer,
                               options: AVAudioPlayerNodeBufferOptions = [], stopFirst: Bool = true) -> Bool {
+        kept[ObjectIdentifier(node), default: Recent(most: keptPerPlayer)].keep(buffer)
         for attempt in 1...2 {
             guard prepare(node) else { return false }
             let problem = caught {
@@ -169,6 +193,16 @@ enum Tones {
         }
         return false
     }
+
+    #if DEBUG
+    /// For the self-check: how many sounds are being held, told on the main thread.
+    static func countKept(then done: @escaping (Int) -> Void) {
+        queue.async {
+            let count = kept.values.reduce(0) { $0 + $1.items.count }
+            DispatchQueue.main.async { done(count) }
+        }
+    }
+    #endif
 
     /// Runs `block`, returning the reason if it threw an Objective-C exception.
     static func caught(_ block: () -> Void) -> String? {

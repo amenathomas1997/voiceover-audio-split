@@ -20,6 +20,7 @@ enum Diagnostics {
         Audio capture running: \(Mixer.sources.isEmpty ? "no" : "yes, \(Mixer.sources.count) sources")
         Keyboard shortcuts allowed: \(Hotkeys.isTrusted ? "yes" : "no")
         Slow calls made on the main thread: \(MainThreadRule.summary)
+        Questions about its own windows answered off the main thread: \(ScreenPlace.answeredHereCount == 0 ? "none" : "\(ScreenPlace.answeredHereCount)")
         Started again by its watchdog: \(Watchdog.lastRestart)
         Menu bar icon on screen: \(Thread.isMainThread ? ((NSApp.delegate as? AppDelegate)?.statusItemIsVisible == true ? "yes" : "no, hidden by a full menu bar") : "unknown")
 

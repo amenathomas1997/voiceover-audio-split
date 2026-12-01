@@ -566,6 +566,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
             return
         }
+        // Three short beeps, then a look after their player has been stopped: the sounds must
+        // still be held. A player frees a sound when it is stopped, and the sound system
+        // reading a freed one ended the app two seconds after a wake (21 November 2026).
+        // Run with: open -n <app> --args --check-tones-kept
+        if CommandLine.arguments.contains("--check-tones-kept") {
+            for beat in 0..<3 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + Double(beat) * 0.3) {
+                    Tones.beep(frequency: 660, seconds: 0.05)
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                Tones.countKept { count in
+                    log("Check: tones kept: \(count) of 3 sounds still held, well after their player stopped; the app is still here")
+                    NSApp.terminate(nil)
+                }
+            }
+            return
+        }
+        // A question about a place inside one of this app's own windows, asked off the main
+        // thread the way automatic image descriptions ask what is under the VoiceOver cursor.
+        // It used to be answered inside the app on the asking thread, where SwiftUI ended the
+        // app (three crashes from a TestFlight tester, November 2026). Two small windows show
+        // for a moment without taking the keyboard. The place in the app's own window must
+        // come back as "nothing found", and the last line must say the app is still here.
+        // Run with: open -n <app> --args --check-own-window
+        if CommandLine.arguments.contains("--check-own-window") {
+            checkOwnWindow()
+            return
+        }
         // Twenty-five seconds of solid work on the main thread, with the watchdog's patience
         // at ten: slow isn't stuck, and the app must still be here at the end.
         // Run with: open -n <app> --args --check-watchdog-working
@@ -690,6 +719,79 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     #if DEBUG
+    /// Shows a SwiftUI window like Settings and a click-through one like the focus frame,
+    /// then asks about both from a background thread, as the features that follow the
+    /// VoiceOver cursor do. The app must still be here at the end; if a question is answered
+    /// inside the app on that thread and SwiftUI stops it, the check says so and leaves with
+    /// code 86 instead of a crash report.
+    private func checkOwnWindow() {
+        guard let screen = NSScreen.screens.first else { return NSApp.terminate(nil) }
+        let window = NSWindow(contentRect: NSRect(x: 80, y: 300, width: 360, height: 200), styleMask: [.titled],
+                              backing: .buffered, defer: false)
+        window.title = "Own window check"
+        window.isReleasedWhenClosed = false
+        // The kinds of controls Settings has: SwiftUI draws several of them with AppKit's
+        // own views, and it is asking about those off the main thread that stops the app.
+        window.contentView = NSHostingView(rootView: Form {
+            Text(verbatim: "Own window check")
+            TextField(String("A text field"), text: .constant(""))
+            Toggle(String("A switch"), isOn: .constant(true))
+            Slider(value: .constant(0.5)) { Text(verbatim: "A slider") }
+            Picker(String("A choice"), selection: .constant(1)) {
+                Text(verbatim: "One").tag(1)
+                Text(verbatim: "Two").tag(2)
+            }
+            Button(action: {}) { Text(verbatim: "A button") }
+        }.padding().frame(width: 360, height: 200))
+        window.orderFrontRegardless()
+        // Over the Apple menu. It holds a plain button, which would answer if it were asked:
+        // "nothing found" under it means the question went past it, to the app underneath
+        // (a sandboxed copy is refused there, which also reads as nothing found).
+        let overlay = overlayWindow(NSRect(x: screen.frame.minX, y: screen.frame.maxY - 60, width: 200, height: 60))
+        overlay.contentView = NSButton(title: "Lets clicks through", target: nil, action: nil)
+        // Places are counted from the top left, as accessibility and VoiceOver give them.
+        func place(_ frame: NSRect) -> CGRect {
+            CGRect(x: frame.minX, y: screen.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
+        }
+        let inside = place(window.frame), under = CGRect(x: 4, y: 2, width: 40, height: 22)
+        signal(SIGTRAP) { _ in
+            let line = "Check: own window: ENDED BY A TRAP: a question was answered inside the app, off the main thread\n"
+            _ = line.withCString { write(STDERR_FILENO, $0, strlen($0)) }
+            _exit(86)
+        }
+        func say(_ line: String) {
+            log(line)
+            FileHandle.standardError.write(Data((line + "\n").utf8))
+        }
+        func describe(_ element: AXUIElement?) -> String {
+            guard let element else { return "nothing found" }
+            let owner = AX.pid(element)
+            return owner == getpid() ? "one of THIS APP'S OWN controls" : "a control of \(NSRunningApplication(processIdentifier: owner)?.localizedName ?? "another app")"
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            let allowed = AXIsProcessTrusted()
+            DispatchQueue.global(qos: .userInitiated).async {
+                say("Check: own window: accessibility allowed = \(allowed)")
+                say("Check: own window: a place on the screen, before anything of this app's covers it: whose = \(ScreenPlace.whose(CGPoint(x: under.midX, y: under.midY))), \(describe(AX.element(atMiddleOf: under)))")
+                DispatchQueue.main.async {
+                    overlay.orderFrontRegardless()
+                    DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.5) {
+                        say("Check: own window: the same place, under a window of this app's that lets clicks through: whose = \(ScreenPlace.whose(CGPoint(x: under.midX, y: under.midY))), \(describe(AX.element(atMiddleOf: under)))")
+                        say("Check: own window: asking about a place inside a window of this app's: whose = \(ScreenPlace.whose(CGPoint(x: inside.midX, y: inside.midY)))")
+                        say("Check: own window: inside it: \(describe(AX.element(atMiddleOf: inside))); answered by this app itself off the main thread = \(ScreenPlace.answeredHereCount) times")
+                        // Kept until here, so both windows are on the screen for the questions.
+                        DispatchQueue.main.async {
+                            window.close()
+                            overlay.close()
+                            say("Check: own window: the app is still here")
+                            NSApp.terminate(nil)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// How many pixels in from each edge the picture is see-through, at mid height and mid
     /// width. A window pictured with its shadow has a wide margin; pictured to its frame, none.
     private static func margins(of image: CGImage) -> [Int] {

@@ -2,6 +2,12 @@
 
 ## Next
 
+Two faults found by reading the crash reports Apple collects from TestFlight testers (the logs are in Xcode's Organizer, under Crashes).
+
+- **Fixed: the app closing while the VoiceOver cursor was in one of its own windows.** With automatic image descriptions on, the app asks several times a second what is under the VoiceOver cursor. When the cursor was in Settings or another window of the app's own, macOS answered that question inside the app, on a background thread, and SwiftUI closed the app. It happened to one tester three times. The app now looks first at whose window the place is in, and doesn't ask about its own. Custom labels and place markers asked the same way and are covered too.
+- **Fixed: the app could end just after the Mac woke.** A confirmation tone is freed when its player is stopped, and the sound system could still read it afterwards; once, two seconds after a wake, that ended the app. The last few tones are now kept until newer ones replace them.
+- For developers: `--check-own-window` and `--check-tones-kept` in the Debug build, eight more unit tests, and three more rules in `App/Tools/check_thread_rules.py`. The diagnostics report has a line for questions about the app's own windows answered off the main thread, which should say none.
+
 ## 1.4.1, build 202611301626, 30 November 2026
 
 Out on 30 November 2026 as the GitHub release v1.4.1, which is what the website's download and Check for Updates offer, and, as build 202611301640, uploaded to App Store Connect the same day: sent to the TestFlight testers (after Apple's beta review) and submitted for App Review, where it took the place of 1.3.

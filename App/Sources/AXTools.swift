@@ -5,6 +5,7 @@
 
 import AppKit
 import ApplicationServices
+import os
 
 enum AX {
     /// How long to wait for an app to answer. The default is about six seconds per
@@ -100,14 +101,30 @@ enum AX {
         return element(atMiddleOf: bounds)
     }
 
-    /// The element in the middle of a rectangle on the screen.
+    /// The element in the middle of a rectangle on the screen. Off the main thread, nil
+    /// when the place is in one of this app's own windows: see `ScreenPlace`.
     static func element(atMiddleOf bounds: CGRect) -> AXUIElement? {
         var found: AXUIElement?
         let point = CGPoint(x: bounds.midX, y: bounds.midY)
-        let system = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(system, timeout)
-        guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &found) == .success
+        let onMain = Thread.isMainThread
+        let asked: AXUIElement
+        switch onMain ? ScreenPlace.anyone : ScreenPlace.whose(point) {
+        case .thisApp:
+            return nil
+        case .app(let owner):
+            asked = application(owner)
+        case .anyone:
+            asked = AXUIElementCreateSystemWide()
+            AXUIElementSetMessagingTimeout(asked, timeout)
+        }
+        guard AXUIElementCopyElementAtPosition(asked, Float(point.x), Float(point.y), &found) == .success, let found
         else { return nil }
+        // It should not happen (a window of this app's that opened in between): the answer
+        // isn't handed on, since every further question about it would be answered the same way.
+        if !onMain, pid(found) == getpid() {
+            ScreenPlace.noteAnsweredHere()
+            return nil
+        }
         return found
     }
 
@@ -139,6 +156,93 @@ enum AX {
         guard let frame = frame(element), frame.width > 0, frame.height > 0 else { return false }
         CGWarpMouseCursorPosition(CGPoint(x: frame.midX, y: frame.midY))
         return VoiceOverText.run("perform command \"move voiceover cursor to mouse pointer\"") != nil
+    }
+}
+
+/// Whose window a place on the screen is in, for a question about what is there.
+///
+/// A question about a place inside one of this app's own windows is never sent anywhere:
+/// macOS answers it inside the app, on the thread that asked. AppKit and SwiftUI only
+/// allow that on the main thread, and SwiftUI stops the app when it finds itself anywhere
+/// else. That ended the app three times for a TestFlight tester in November 2026, with
+/// automatic image descriptions on and the VoiceOver cursor in one of the app's windows.
+/// So off the main thread the app first looks at whose window the place is in.
+enum ScreenPlace: Equatable {
+    /// None of this app's windows is there: macOS finds the app that is.
+    case anyone
+    /// One of this app's own windows is in front there. Not to be asked off the main thread.
+    case thisApp
+    /// Another app's window is in front of one of this app's: that app is asked itself.
+    case app(pid_t)
+
+    /// A window as the window server lists it. Bounds are counted from the top left of the
+    /// main screen, as accessibility and VoiceOver give places.
+    struct Window {
+        var owner: pid_t
+        var number: Int
+        var layer: Int
+        var bounds: CGRect
+        var alpha: Double = 1
+    }
+
+    /// From the Dock's level up, other apps' windows are the system's furniture: the Dock,
+    /// Notification Center, the menu bar and VoiceOver's own cursor each have a window
+    /// that covers the whole screen, and none of them answers for what is under it.
+    static let furnitureLayer = Int(CGWindowLevelForKey(.dockWindow))
+
+    /// Whose `point` is, given the windows on the screen from front to back.
+    /// `clickThrough` holds the numbers of this app's windows that let clicks through (the
+    /// focus frame and the captions): a question passes through them as a click does.
+    static func whose(_ point: CGPoint, among windows: [Window], me: pid_t, clickThrough: Set<Int>) -> ScreenPlace {
+        let there = windows.filter { $0.alpha > 0 && $0.bounds.contains(point) }
+        func isMine(_ window: Window) -> Bool { window.owner == me && !clickThrough.contains(window.number) }
+        guard there.contains(where: isMine) else { return .anyone }
+        for window in there {
+            if isMine(window) { return .thisApp }
+            if window.owner != me, (0..<furnitureLayer).contains(window.layer) { return .app(window.owner) }
+        }
+        return .thisApp
+    }
+
+    /// Whose `point` is right now. Asks the window server only, so any thread may call it.
+    static func whose(_ point: CGPoint) -> ScreenPlace {
+        whose(point, among: windowsOnScreen(), me: getpid(), clickThrough: clickThrough.withLock { $0 })
+    }
+
+    /// The windows on the screen now, from front to back.
+    static func windowsOnScreen() -> [Window] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.compactMap { entry in
+            guard let owner = entry[kCGWindowOwnerPID as String] as? Int,
+                  let number = entry[kCGWindowNumber as String] as? Int,
+                  let frame = entry[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: frame) else { return nil }
+            return Window(owner: pid_t(owner), number: number, layer: entry[kCGWindowLayer as String] as? Int ?? 0,
+                          bounds: bounds, alpha: entry[kCGWindowAlpha as String] as? Double ?? 1)
+        }
+    }
+
+    private static let clickThrough = OSAllocatedUnfairLock(initialState: Set<Int>())
+
+    /// Tells this about a window of the app's that lets clicks through. Main thread.
+    static func letsClicksThrough(_ window: NSWindow) {
+        let number = window.windowNumber
+        guard number > 0 else { return }
+        clickThrough.withLock { _ = $0.insert(number) }
+    }
+
+    private static let answeredHere = OSAllocatedUnfairLock(initialState: 0)
+
+    /// How often a question asked off the main thread was answered by this app itself all
+    /// the same. Should stay at none; the diagnostics report shows it.
+    static var answeredHereCount: Int { answeredHere.withLock { $0 } }
+
+    static func noteAnsweredHere() {
+        let first = answeredHere.withLock { count -> Bool in
+            count += 1
+            return count == 1
+        }
+        if first { logger.fault("A question about a place on the screen was answered by this app itself, off the main thread") }
     }
 }
 

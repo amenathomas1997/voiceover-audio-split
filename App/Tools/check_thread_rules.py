@@ -9,7 +9,11 @@ itself, so that none of them comes back unnoticed:
   * the keyboard listener on the main run loop (every key on the Mac waited for the app);
   * new direct calls to the sound system, new audio engines, new waits on the main
     thread, and new menus or dialogs: each of these is allowed only in the files listed
-    below, where it has been checked. Adding one elsewhere fails here with what to check.
+    below, where it has been checked. Adding one elsewhere fails here with what to check;
+  * a question about what is at a place on the screen, asked past the function that first
+    looks whether the place is in one of the app's own windows (answered inside the app on
+    the asking thread, such a question ended the app), and a sound handed to a player
+    without being kept (the sound system read one that had been freed).
 
 Run from the repository root; exits 1 and lists problems if any."""
 
@@ -52,6 +56,25 @@ LIMITS = {
         "It must not be opened from a job of the main queue (DispatchQueue.main.async, a Task on "
         "the main actor): the main queue then stands still until it is closed. Open it from "
         "MainRunLoop.perform, or from a button or menu item.",
+    ),
+    "a question about what is at a place on the screen (AXUIElementCopyElementAtPosition)": (
+        re.compile(r"\bAXUIElementCopyElementAtPosition\b"),
+        {"AXTools.swift": 1},
+        "Ask with AX.element(atMiddleOf:). Off the main thread it first looks whether the place is "
+        "in one of this app's own windows: macOS answers such a question inside the app, on the "
+        "asking thread, and SwiftUI stops the app there.",
+    ),
+    "a sound handed to a player (scheduleBuffer)": (
+        re.compile(r"\.scheduleBuffer\("),
+        {"Tones.swift": 1},
+        "Play it through Tones, whose start() keeps the last few sounds: a player frees a sound "
+        "when it is stopped, while the sound system may still read it.",
+    ),
+    "a window that lets clicks through (ignoresMouseEvents = true)": (
+        re.compile(r"\bignoresMouseEvents\s*=\s*true"),
+        {"LowVision.swift": 1},
+        "Make it with overlayWindow(), which tells ScreenPlace about it; otherwise the app takes "
+        "what is under it for its own, and the features that follow the VoiceOver cursor find nothing there.",
     ),
 }
 

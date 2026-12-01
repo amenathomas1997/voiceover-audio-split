@@ -18,6 +18,8 @@ func overlayWindow(_ frame: NSRect) -> NSPanel {
     panel.ignoresMouseEvents = true
     panel.sharingType = .none
     panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+    // A question about what is under it goes to the app underneath, as a click does.
+    ScreenPlace.letsClicksThrough(panel)
     return panel
 }
 

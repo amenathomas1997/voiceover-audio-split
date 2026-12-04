@@ -2,7 +2,7 @@
 
 ## 1.4.5, build 202612011742, 3 December 2026
 
-Out on 3 December 2026 as the GitHub release v1.4.5, which is what the website's download and Check for Updates offer. It was ready on 1 December and waited two days for the developer's Mac to be unlocked. It is not on TestFlight or in App Review yet: the upload to App Store Connect waits for Xcode to be signed in to its Apple account again (see the last line of this section). Until then TestFlight gives 1.4.4, which passed Apple's beta review in the meantime, and the workarounds below apply there.
+Out on 3 December 2026 as the GitHub release v1.4.5, which is what the website's download and Check for Updates offer, and, as build 202612041528, uploaded to App Store Connect on 4 December: added to the Public beta group on TestFlight (waiting for Apple's beta review) and submitted for App Review, where it took the place of 1.4.4. It was ready on 1 December; the GitHub release waited two days for the developer's Mac to be unlocked, and the upload a day more for Xcode to be signed in to its Apple account again (see the last line of this section). Until Apple's beta review passes it, TestFlight gives 1.4.4, and the workarounds below apply there.
 
 Version 1.4.5 fixes two things found on the afternoon of 1 December 2026, both in versions 1.4.2 to 1.4.4: VoiceOver slow in Mail's message list, and in other busy lists, whenever this app was running with Progress Bar Tones or Indentation Tones on; and the Mac's own voice speaking the app's announcements "at random". If you can't update yet, turning both tones off in the app's menu cures the first, and turning VoiceOver off and on again, Command F5 twice, cures the second.
 

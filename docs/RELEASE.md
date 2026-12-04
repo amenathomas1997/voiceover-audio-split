@@ -219,13 +219,13 @@ They open it on their Mac, install the free TestFlight app from the Mac App Stor
 How it is set up in App Store Connect, under TestFlight:
 
 - **Public beta**, under External Testing: the group the link belongs to. To change or switch off the link, open the group and choose Manage beside Public Link.
-- **Team**, under Internal Testing: an empty group. Apple doesn't allow an external group until an internal one exists; that is all it is for. People on the App Store Connect team could be added to it, and would get every upload at once, with no review.
+- **Team**, under Internal Testing: Apple doesn't allow an external group until an internal one exists, and that is why it was made. Since 4 December 2026 it holds the developer (the account holder), who so gets every upload in TestFlight a few minutes after it is processed, with no beta review; everyone in Public beta still waits for Apple's beta review. Other people on the App Store Connect team could be added the same way: open the group, choose Add Testers, tick their row, choose Add.
 - The eight earlier testers, invited by email before there was a link, were added to Public beta on 30 November 2026, so they get every build the group gets. (They are also still listed under Individual Testers on build 1.4.1 itself, from before the move; that does no harm and needs no upkeep.)
 
 After each upload (`App/release.sh upload`):
 
 1. Wait for the build to finish processing (TestFlight > macOS Builds; about 20 minutes).
-2. Open the Public beta group, choose the Builds tab and the add button, and pick the new build. If it asks, write What to Test and submit it for review. The first build of a new version number waits for Apple's beta review (1.4 took a few hours); later builds of the same version usually don't.
+2. Open the Public beta group, choose the Builds tab and the add button, and pick the new build. If it asks, write What to Test and submit it for review. The first build of a new version number waits for Apple's beta review (1.4 took a few hours); later builds of the same version usually don't. Until it passes, TestFlight shows testers nothing new, which is not a fault: on the group's Builds tab the build reads Waiting for Review, and it reads Testing once Apple has passed it.
 
 That one step reaches everyone: the people who joined by the link and the eight earlier testers. Nobody needs to be attached to a build by hand any more.
 

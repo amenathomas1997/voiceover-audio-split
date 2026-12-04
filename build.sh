@@ -36,6 +36,16 @@ if [[ ! -w "$BUILD" ]]; then
   exit 1
 fi
 
+# A locked screen closes the keychain: signing stalls for minutes and notarizing fails
+# ("No Keychain password item found"). So a release is not started on a locked Mac.
+if [[ -n "${NOTARY_PROFILE:-}" || "${1:-}" == "publish" ]]; then
+  if [[ "$(ioreg -n Root -d1 2>/dev/null || true)" == *'"CGSSessionScreenIsLocked"=Yes'* ]]; then
+    echo "The Mac's screen is locked, so the keychain with the signing and notary details is closed." >&2
+    echo "Unlock the Mac, keep it open and unlocked, and run this again." >&2
+    exit 1
+  fi
+fi
+
 APP_NAME="VoiceOver Audio Split"
 PROJECT="App/VoiceOverAudioSplit.xcodeproj"
 ENTITLEMENTS="App/Resources/VoiceOverAudioSplit.entitlements"

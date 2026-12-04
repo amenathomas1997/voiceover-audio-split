@@ -9,6 +9,8 @@ Text to paste into App Store Connect, and the steps for the TestFlight beta (ope
 3. In Xcode, choose Product > Archive, then Distribute App, then App Store Connect. Or run `App/release.sh upload`.
 4. Add a section for the version to `CHANGELOG.md`.
 
+Keep the Mac open and unlocked from the first step to the last, about twenty minutes. Both `./build.sh publish` and `App/release.sh` read the keychain, and a locked screen closes it; closing the lid locks the screen. Both scripts stop at once on a locked Mac and say so. They do because of what happened on 1 December 2026: the upload, tried on a locked Mac, failed with "Failed to Use Accounts", and Xcode dropped its Apple account from its list. If an upload fails that way on an unlocked Mac, open Xcode > Settings > Accounts: if the account is gone, add it again.
+
 ## 2. App Store Connect: app information
 
 - **Name:** VoiceOver Audio Split

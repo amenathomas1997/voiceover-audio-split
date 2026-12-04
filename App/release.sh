@@ -11,6 +11,16 @@
 set -euo pipefail
 cd "${0:A:h}"
 
+# A locked screen closes the keychain. xcodebuild then can't read the sign-in of Xcode's
+# Apple account: the export fails with "Failed to Use Accounts", and Xcode drops the
+# account from its list, so it has to be added again under Xcode > Settings > Accounts
+# (this happened on 1 December 2026). So nothing is started on a locked Mac.
+if [[ "$(ioreg -n Root -d1 2>/dev/null || true)" == *'"CGSSessionScreenIsLocked"=Yes'* ]]; then
+  echo "The Mac's screen is locked. Unlock it, keep it open and unlocked, and run this again." >&2
+  echo "(On a locked Mac the upload fails, and Xcode forgets its Apple account.)" >&2
+  exit 1
+fi
+
 DESTINATION=export
 [[ "${1:-}" == "upload" ]] && DESTINATION=upload
 BUILD_NUMBER=$(date +%Y%m%d%H%M)

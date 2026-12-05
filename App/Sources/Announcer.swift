@@ -44,6 +44,8 @@ enum Announcer {
     static func say(_ text: String) {
         notes.withLock { $0.lastText = text }
         markSpeaking(text)
+        // Under the unit tests the words are noted, as above, and not said: `UnderTests`.
+        guard !UnderTests.isOn else { return }
         queue.async {
             var notice: String?
             if !useSystemVoice && NSWorkspace.shared.isVoiceOverEnabled {
@@ -181,6 +183,7 @@ enum Announcer {
     static func sayWithSystemVoice(_ text: String) {
         notes.withLock { $0.lastText = text }
         markSpeaking(text)
+        guard !UnderTests.isOn else { return }
         DispatchQueue.main.async {
             synthesizer.stopSpeaking(at: .immediate)
             synthesizer.speak(AVSpeechUtterance(string: text))
@@ -190,7 +193,7 @@ enum Announcer {
     /// For the setup guide: tries to speak through VoiceOver and reports whether it worked.
     static func testVoiceOver(completion: @escaping (Bool) -> Void) {
         queue.async {
-            let ok = NSWorkspace.shared.isVoiceOverEnabled && sendToVoiceOver("VoiceOver announcements are working")
+            let ok = !UnderTests.isOn && NSWorkspace.shared.isVoiceOverEnabled && sendToVoiceOver("VoiceOver announcements are working")
             DispatchQueue.main.async { completion(ok) }
         }
     }

@@ -93,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Under unit tests the app only hosts the test bundle: no menu, audio or shortcuts.
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
+        if UnderTests.isOn { return }
         #if DEBUG
         if CommandLine.arguments.contains("--check-online") { return checkOnline() }
         // Draws some of the app's own windows to picture files, for the App Store page.

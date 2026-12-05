@@ -35,6 +35,8 @@ Run the tests with Product > Test, or:
 xcodebuild -project App/VoiceOverAudioSplit.xcodeproj -scheme VoiceOverAudioSplit -destination 'platform=macOS' test
 ```
 
+The tests run inside a development copy of the app on your own Mac, and they stay out of your way while you work: under tests the app says nothing aloud, plays its sounds silently and puts no window on the screen (`UnderTests`, in `Helpers.swift`). Keep it so. Speak through `Announcer`, play sounds through `Tones`, and show a window with `putOnScreen(takingKeyboard:)`, never with `orderFront`, `makeKeyAndOrderFront` or `orderFrontRegardless` directly. A test during which one of the app's windows is on the screen fails (`Tests/QuietTestRun.swift`).
+
 To check text recognition and the online services without permission prompts, use a development build:
 
 ```bash

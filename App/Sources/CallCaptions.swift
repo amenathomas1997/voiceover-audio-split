@@ -269,7 +269,7 @@ final class CallCaptions: ObservableObject {
         let frame = NSRect(x: screen.visibleFrame.midX - width / 2, y: screen.visibleFrame.minY + 280, width: width, height: 220)
         let panel = overlayWindow(frame)
         panel.contentView = NSHostingView(rootView: CallCaptionView())
-        panel.orderFrontRegardless()
+        panel.putOnScreen(takingKeyboard: false)
         self.panel = panel
     }
 }

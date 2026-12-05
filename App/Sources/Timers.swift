@@ -791,7 +791,7 @@ final class Reminders: ObservableObject {
     /// Asked the first time one is set, so the permission prompt makes sense.
     private func askForNotifications() {
         guard notificationsOn, !askedForNotifications, Bundle.main.bundleIdentifier != nil,
-              ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+              !UnderTests.isOn else { return }
         askedForNotifications = true
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
             log("Reminder notifications allowed: \(granted)")
@@ -799,7 +799,7 @@ final class Reminders: ObservableObject {
     }
 
     private func postNotification(_ text: String, timer: Bool) {
-        guard notificationsOn, ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        guard notificationsOn, !UnderTests.isOn else { return }
         let content = UNMutableNotificationContent()
         content.title = timer ? String(localized: "Timer done") : String(localized: "Reminder")
         content.body = text

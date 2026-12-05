@@ -159,6 +159,9 @@ enum Tones {
                 engine.attach(node)
                 engine.connect(node, to: engine.mainMixerNode, format: format)
             }
+            // Under the unit tests a sound is made and played as always, but silently: the
+            // tests run on the developer's Mac while it is in use (`UnderTests`).
+            if UnderTests.isOn { engine.mainMixerNode.outputVolume = 0 }
             do {
                 if !engine.isRunning { try engine.start() }
                 ready = true
@@ -192,6 +195,15 @@ enum Tones {
             engine.stop()
         }
         return false
+    }
+
+    /// For the tests: how loud the engine's output is set while it runs, nil while it
+    /// doesn't run; told on the main thread, after the sounds asked for before this.
+    static func outputVolume(then done: @escaping (Float?) -> Void) {
+        queue.async {
+            let volume = engine.isRunning ? engine.mainMixerNode.outputVolume : nil
+            DispatchQueue.main.async { done(volume) }
+        }
     }
 
     #if DEBUG

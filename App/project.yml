@@ -10,7 +10,7 @@ settings:
     DEVELOPMENT_TEAM: 9G2D7CDZ5D
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.4.5"
-    CURRENT_PROJECT_VERSION: "202612041659"
+    CURRENT_PROJECT_VERSION: "202612042123"
     SWIFT_VERSION: "5.0"
     # Translations: the compiler lists every translatable phrase, and String
     # Catalogs (Resources/Localizable.xcstrings) hold the translations.
@@ -68,5 +68,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.fullcircleat.VoiceOverAudioSplitTests
         GENERATE_INFOPLIST_FILE: YES
+        # Made by XCTest before any test runs: it fails a test that puts a window on the
+        # screen (Tests/QuietTestRun.swift).
+        INFOPLIST_KEY_NSPrincipalClass: QuietTestRun
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/VoiceOver Audio Split.app/Contents/MacOS/VoiceOver Audio Split"
         BUNDLE_LOADER: "$(TEST_HOST)"

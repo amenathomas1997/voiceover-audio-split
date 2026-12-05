@@ -32,13 +32,13 @@ final class SoundSafety: ObservableObject {
     private var panel: NSPanel?
     private var closeObserver: NSObjectProtocol?
     /// Unit tests change settings all the time; the check only runs in them when a test asks.
+    /// (Its window is made but stays off the screen then, and nothing is said: `UnderTests`.)
     var runsInTests = false
-    private let inTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     /// Notes a change about to be kept or undone. `restore` puts back the value from before.
     func note(_ key: String, _ name: String, restore: @escaping () -> Void) {
         guard Thread.isMainThread, quiet == 0, !reverting, Preferences.shared.confirmSoundChanges,
-              !inTests || runsInTests else { return }
+              !UnderTests.isOn || runsInTests else { return }
         if !restores.contains(where: { $0.key == key }) { restores.append((key, restore)) }
         if !changes.contains(name) { changes.append(name) }
         // Wait until the changes stop (a preset changes several settings, a stepper several
@@ -137,11 +137,7 @@ final class SoundSafety: ObservableObject {
         // dialog would. Made with a key or by voice from another app, it only shows itself:
         // taking the keyboard there sent whatever was being typed, Return included, to this
         // window, which could keep or undo the change by accident.
-        if NSApp.isActive {
-            panel.makeKeyAndOrderFront(nil)
-        } else {
-            panel.orderFrontRegardless()
-        }
+        panel.putOnScreen(takingKeyboard: NSApp.isActive)
         log("Sound safety: asking \(NSApp.isActive ? "with" : "without") the keyboard.")
         self.panel = panel
         // Closing the window counts as going back, the safe choice. (finish() closes it

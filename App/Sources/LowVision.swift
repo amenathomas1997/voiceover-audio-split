@@ -39,7 +39,7 @@ enum Captions {
                            width: width, height: 240)
         let panel = overlayWindow(frame)
         panel.contentView = NSHostingView(rootView: CaptionView())
-        panel.orderFrontRegardless()
+        panel.putOnScreen(takingKeyboard: false)
         self.panel = panel
     }
 
@@ -125,7 +125,7 @@ enum FocusFrame {
         let moved = lastBounds != nil
         lastBounds = bounds
         place(bounds)
-        panel.orderFrontRegardless()
+        panel.putOnScreen(takingKeyboard: false)
         if moved && Preferences.shared.focusFrameFlash {
             panel.alphaValue = 0.3
             NSAnimationContext.runAnimationGroup { context in

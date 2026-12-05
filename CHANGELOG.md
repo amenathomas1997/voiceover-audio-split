@@ -1,5 +1,11 @@
 # Changelog
 
+## Next
+
+Nothing here changes the app for the people who use it.
+
+- **For whoever works on the app: the unit tests no longer speak, make a sound or show a window.** The tests run inside a development copy of the app on the developer's own Mac, often while it is in use in another app with VoiceOver on. Until now that copy behaved like the real app while tested: it spoke its announcements, played its tones, and put the "Keep This Sound Setting?" window in the middle of the screen. On 4 December 2026 that window was dismissed a third of a second after it appeared, by something other than the test, and the test failed; what dismissed it is not known. Now, under tests, an announcement is noted and not said, a sound is played with the output turned all the way down, and the app's windows are made but stay off the screen. Windows are shown through one function (`putOnScreen`), and a test during which one of the app's windows is on the screen fails. That check was tried with a two-pixel see-through window: it caught one shown and closed again, and one left open. CONTRIBUTING.md says how to keep it so.
+
 ## 1.4.5, build 202612011742, 3 December 2026
 
 Out on 3 December 2026 as the GitHub release v1.4.5, which is what the website's download and Check for Updates offer, and, as build 202612041528, uploaded to App Store Connect on 4 December: added to the Public beta group on TestFlight (waiting for Apple's beta review) and submitted for App Review, where it took the place of 1.4.4. It was ready on 1 December; the GitHub release waited two days for the developer's Mac to be unlocked, and the upload a day more for Xcode to be signed in to its Apple account again (see the last line of this section). Until Apple's beta review passes it, TestFlight gives 1.4.4, and the workarounds below apply there.

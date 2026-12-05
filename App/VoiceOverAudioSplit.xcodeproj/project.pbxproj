@@ -58,6 +58,7 @@
 		7650F4CE52B7F1E055672BB0 /* TypingTrainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B1C81BFD8ACC3BF8DAA1F36 /* TypingTrainer.swift */; };
 		77613F3168400BDCC99FA0A8 /* Agenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = D94BBCF9D86AC7D12DE922D9 /* Agenda.swift */; };
 		7B189AAE9350AEAEFA6ED592 /* Rescue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 459BE65ADD9D9716FA7A905C /* Rescue.swift */; };
+		7C7389CF0C6BEDCE431767C3 /* QuietTestRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1601062720FEDF5A0A270648 /* QuietTestRun.swift */; };
 		7CE751C008D9379B5457526A /* ScreenWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 617089B3F8181B118A3A5AEA /* ScreenWatch.swift */; };
 		7FBE742304A757F0319BC388 /* ObjectFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AF5566ED95C3A033E1F1067 /* ObjectFinder.swift */; };
 		813A3FF28132A52A99FC3134 /* Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B0319CE8C826762A1D1CDD2 /* Diagnostics.swift */; };
@@ -125,6 +126,7 @@
 		138FF38F0FC6D5C48B46A045 /* internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = internal.h; sourceTree = "<group>"; };
 		13BDE36BD45602ABB03D1F50 /* HearingAndCaptionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HearingAndCaptionsTests.swift; sourceTree = "<group>"; };
 		143EEC48CDDA1B2D057D775C /* Announcer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Announcer.swift; sourceTree = "<group>"; };
+		1601062720FEDF5A0A270648 /* QuietTestRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuietTestRun.swift; sourceTree = "<group>"; };
 		165F1A73BF2EF3A425305B99 /* Readers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Readers.swift; sourceTree = "<group>"; };
 		1B27A540F5EA9C5AAFF7FD51 /* EverydayToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EverydayToolsTests.swift; sourceTree = "<group>"; };
 		1CF3299924E24F7F6C46A876 /* SystemStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemStatus.swift; sourceTree = "<group>"; };
@@ -340,6 +342,7 @@
 				DE9C752C304C17A2D36E1B09 /* LessonsExtraTests.swift */,
 				57E60AE325830BBA9CD22B23 /* LogicTests.swift */,
 				EB801A5DFF2869EE2218A6C1 /* MeetingHelpersTests.swift */,
+				1601062720FEDF5A0A270648 /* QuietTestRun.swift */,
 				5A1D7274E5A9AE0C3B3BD86F /* StuckAppTests.swift */,
 			);
 			path = Tests;
@@ -490,6 +493,7 @@
 				C0A1CC698A6A2BA7AD8F863F /* LessonsExtraTests.swift in Sources */,
 				997555B7B4206628D4863F44 /* LogicTests.swift in Sources */,
 				52E2AE8DC0DF3B2B0435E8C0 /* MeetingHelpersTests.swift in Sources */,
+				7C7389CF0C6BEDCE431767C3 /* QuietTestRun.swift in Sources */,
 				AA880813C5DB74838B44E85C /* StuckAppTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -620,6 +624,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = QuietTestRun;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -666,7 +671,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612041659;
+				CURRENT_PROJECT_VERSION = 202612042123;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -706,6 +711,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = QuietTestRun;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -773,7 +779,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612041659;
+				CURRENT_PROJECT_VERSION = 202612042123;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_NS_ASSERTIONS = NO;

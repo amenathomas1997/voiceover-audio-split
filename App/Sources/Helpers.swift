@@ -7,6 +7,27 @@
 import AppKit
 import SwiftUI
 
+/// True while the app only hosts its unit tests (Xcode starts it for that). The tests run on
+/// the developer's own Mac, often while it is in use, in another app, with VoiceOver on. So
+/// under tests the app says nothing aloud, plays its sounds silently and puts no window on
+/// the screen: announcements stop in `Announcer`, sounds are muted in `Tones`, and windows
+/// are shown with `putOnScreen`, which does nothing here. (On 4 December 2026 a test's "Keep
+/// This Sound Setting?" window came up in the middle of the developer's screen and was
+/// dismissed a third of a second later by something other than the test, which then failed.)
+enum UnderTests {
+    static let isOn = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+}
+
+extension NSWindow {
+    /// Puts the window on the screen: taking the keyboard, or only showing itself. The app's
+    /// own windows are shown through here and nowhere else (file dialogs and alerts wait for
+    /// an answer and are never reached by a test; the debug self-checks show their own).
+    func putOnScreen(takingKeyboard: Bool) {
+        guard !UnderTests.isOn else { return }
+        if takingKeyboard { makeKeyAndOrderFront(nil) } else { orderFrontRegardless() }
+    }
+}
+
 /// Windows are kept and reused, which keeps their position but means SwiftUI's onDisappear
 /// never ran when the window closed, so cameras, tests and timers kept going. Now the
 /// window's content is let go when it closes, and a fresh view is put in when it's shown
@@ -27,8 +48,9 @@ enum ReusableWindow {
         if existing != nil, window.contentViewController == nil {
             window.contentViewController = NSHostingController(rootView: view)
         }
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        // (Not under tests: coming to the front would take the keyboard from the app in use.)
+        if !UnderTests.isOn { NSApp.activate() }
+        window.putOnScreen(takingKeyboard: true)
         return window
     }
 }

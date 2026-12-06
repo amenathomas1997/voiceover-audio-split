@@ -86,6 +86,7 @@
 		A9E8A7FFD2CC4F9D8311D27B /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5216CA11DB18B7E70675A8C3 /* Updater.swift */; };
 		AA880813C5DB74838B44E85C /* StuckAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D7274E5A9AE0C3B3BD86F /* StuckAppTests.swift */; };
 		AADF8CDB93933EF7E0556B8E /* ClipboardHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75D92429728E66A9F39CE2C8 /* ClipboardHistory.swift */; };
+		AF400CE681BFA1B81DE595FE /* MicrophoneTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E78D94DD2C37BB28D2452B8 /* MicrophoneTap.swift */; };
 		B4C472D6599B7D2958FB9560 /* Commands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2903F36A41CAE18B15E34E70 /* Commands.swift */; };
 		BE4ECA4B1CFB6123DD2E1042 /* DoItForMe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86869C904A7EDF0B72C0C829 /* DoItForMe.swift */; };
 		C0A1CC698A6A2BA7AD8F863F /* LessonsExtraTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE9C752C304C17A2D36E1B09 /* LessonsExtraTests.swift */; };
@@ -172,6 +173,7 @@
 		760BD6D213BAE3CF4CB72D2B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		76C2756EF9F338EDC6F94254 /* SpeechTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechTools.swift; sourceTree = "<group>"; };
 		7B1C81BFD8ACC3BF8DAA1F36 /* TypingTrainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypingTrainer.swift; sourceTree = "<group>"; };
+		7E78D94DD2C37BB28D2452B8 /* MicrophoneTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneTap.swift; sourceTree = "<group>"; };
 		7FBEEE5BCF915A4797A7E517 /* TextTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextTools.swift; sourceTree = "<group>"; };
 		82695415ABA7CC0C5E7836C9 /* CameraToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraToolsTests.swift; sourceTree = "<group>"; };
 		82D75DB9606C17C21FCC54CC /* Hotkeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hotkeys.swift; sourceTree = "<group>"; };
@@ -268,6 +270,7 @@
 				12C566C892F028DB4224A4B4 /* LowVision.swift */,
 				F6FCEAD93336156E19E05748 /* MeetingHelpers.swift */,
 				D77A939022365857F90AE2E9 /* MicCheck.swift */,
+				7E78D94DD2C37BB28D2452B8 /* MicrophoneTap.swift */,
 				712B0A64C8C45245EEDA2DCD /* Mixer.swift */,
 				6BD77DE5F7FE265A6DA9D3D0 /* Net.swift */,
 				32A059563D24885B108AC9EE /* ObjCExceptions.h */,
@@ -538,6 +541,7 @@
 				E23ABF60C137767A1BD60600 /* LowVision.swift in Sources */,
 				CDCEDF8AEAFF64EF1008BA4E /* MeetingHelpers.swift in Sources */,
 				5E3B041382BD7E1721821B0C /* MicCheck.swift in Sources */,
+				AF400CE681BFA1B81DE595FE /* MicrophoneTap.swift in Sources */,
 				0A1FD19BF9780FD08F310972 /* Mixer.swift in Sources */,
 				FE35D733803DA45C45132368 /* Net.swift in Sources */,
 				9696CCB08B5B54EFC236BF08 /* ObjCExceptions.m in Sources */,
@@ -671,7 +675,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612042123;
+				CURRENT_PROJECT_VERSION = 202612052333;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -779,7 +783,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612042123;
+				CURRENT_PROJECT_VERSION = 202612052333;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_NS_ASSERTIONS = NO;

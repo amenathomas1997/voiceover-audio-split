@@ -1091,6 +1091,27 @@ final class LessonTeachingTests: XCTestCase {
 }
 
 final class VoiceCommandTests: XCTestCase {
+    /// What the microphone tap hands on: one channel, at the microphone's own rate (the
+    /// unit that listens can't change the rate). Opening a microphone itself isn't tried
+    /// here: it needs a microphone and the permission for it.
+    func testTheMicrophoneIsHeardInOneChannelAtItsOwnRate() {
+        func description(rate: Double, channels: UInt32) -> AudioStreamBasicDescription {
+            var description = AudioStreamBasicDescription()
+            description.mSampleRate = rate
+            description.mChannelsPerFrame = channels
+            return description
+        }
+        let builtIn = MicrophoneTap.heardFormat(for: description(rate: 48000, channels: 1))
+        XCTAssertEqual(builtIn?.sampleRate, 48000)
+        XCTAssertEqual(builtIn?.channelCount, 1)
+        let wired = MicrophoneTap.heardFormat(for: description(rate: 44100, channels: 8))
+        XCTAssertEqual(wired?.sampleRate, 44100)
+        XCTAssertEqual(wired?.channelCount, 1, "the first channel of several")
+        XCTAssertEqual(wired?.commonFormat, .pcmFormatFloat32)
+        XCTAssertNil(MicrophoneTap.heardFormat(for: description(rate: 0, channels: 1)), "a device still waking gives no rate")
+        XCTAssertNil(MicrophoneTap.heardFormat(for: description(rate: 48000, channels: 0)))
+    }
+
     func testLaunchPhrase() {
         XCTAssertTrue(VoiceCommand.isLaunchCommand("Launch VoiceOver training"))
         XCTAssertTrue(VoiceCommand.isLaunchCommand("launch voice over training"))

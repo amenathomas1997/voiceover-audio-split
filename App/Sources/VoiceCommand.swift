@@ -5,7 +5,8 @@
 // Listening is done on the Mac (on-device speech recognition): nothing is recorded,
 // saved or sent. It uses the Mac's built-in microphone, because using AirPods' or
 // another Bluetooth headset's microphone would drop their sound to low quality; with
-// only a Bluetooth microphone, it waits until another one is available.
+// only a Bluetooth microphone, it waits until another one is available. The microphone
+// is opened by name (MicrophoneTap.swift), so a Bluetooth one is never even got ready.
 
 import AppKit
 import AVFoundation
@@ -16,7 +17,7 @@ import os
 final class VoiceCommand {
     static let shared = VoiceCommand()
 
-    private var engine: AVAudioEngine?
+    private var microphone: MicrophoneTap?
     private var recognizer: SFSpeechRecognizer?
     /// The audio thread appends to the current request while the main thread replaces it.
     private let currentRequest = OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>(initialState: nil)
@@ -26,7 +27,6 @@ final class VoiceCommand {
     }
     private var task: SFSpeechRecognitionTask?
     private var restartTimer: Timer?
-    private var configurationObserver: Any?
     private var lastHeard = Date.distantPast
     private(set) var isListening = false
     private var wanted = false
@@ -187,8 +187,12 @@ final class VoiceCommand {
             // Looking for the microphone asks the sound system about every device, a
             // sleeping headset included, so that is done here too, not on the main thread
             // (where it ran at launch, on every change of microphone, and every try after).
-            let opened: Result<AVAudioEngine, MicrophoneFailure> = Self.builtInMicrophone()
-                .map { Self.openMicrophone($0, appendingTo: current) } ?? .failure(.none)
+            let opened: Result<MicrophoneTap, MicrophoneFailure> = Self.builtInMicrophone()
+                .map { device in
+                    Self.openMicrophone(device, appendingTo: current) { tap in
+                        DispatchQueue.main.async { self.microphoneChanged(tap) }
+                    }
+                } ?? .failure(.none)
             DispatchQueue.main.async {
                 let took = Date().timeIntervalSince(began)
                 if took > 2 { log("Voice command: the microphone took \(Int(took)) seconds to open.") }
@@ -196,7 +200,7 @@ final class VoiceCommand {
                 guard mine == self.stops else {
                     // Stopped while the microphone was opening: put it away. If listening
                     // has been asked for again since, open it afresh.
-                    if case .success(let engine) = opened { Self.closeMicrophone(engine) }
+                    if case .success(let microphone) = opened { Self.closeMicrophone(microphone) }
                     return self.startAgain ? self.start(quiet: quiet) : self.started()
                 }
                 self.startAgain = false
@@ -217,43 +221,60 @@ final class VoiceCommand {
 
     /// Opens the built-in microphone, feeding whatever the current request is. On the audio queue.
     private static func openMicrophone(_ microphone: AudioDeviceID,
-                                       appendingTo current: OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>)
-        -> Result<AVAudioEngine, MicrophoneFailure> {
-        let engine = AVAudioEngine()
-        var device = microphone
-        // If the built-in microphone can't be chosen, don't fall back to a Bluetooth headset's.
-        // (Reaching for the input can itself throw an Objective-C exception while devices change.)
-        var unit: AudioUnit?
-        _ = VOACatchException({ unit = engine.inputNode.audioUnit }, nil)
-        guard let unit,
-              AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
-                                   &device, UInt32(MemoryLayout<AudioDeviceID>.size)) == noErr else {
-            return .failure(.device)
+                                       appendingTo current: OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>,
+                                       changed: @escaping (MicrophoneTap) -> Void) -> Result<MicrophoneTap, MicrophoneFailure> {
+        // By name, never through the Mac's own microphone setting: see MicrophoneTap.swift.
+        MicrophoneTap.open(microphone, changed: changed) { buffer in
+            VoiceCommand.buffersHeard &+= 1
+            current.withLock { $0 }?.append(buffer)
+        }.mapError { failure in
+            switch failure {
+            case .unit, .device: .device
+            case .format: .format
+            case .start: .start
+            }
         }
-        guard installTap(on: engine, appendingTo: current) else { return .failure(.format) }
-        var started = false
-        // Starting can also throw an Objective-C exception; that mustn't close the app.
-        let caught = VOACatchException({
-            do { try engine.start(); started = true } catch { started = false }
-        }, nil)
-        guard caught, started else {
-            _ = VOACatchException({ engine.inputNode.removeTap(onBus: 0) }, nil)
-            return .failure(.start)
-        }
-        return .success(engine)
     }
 
-    /// Removing a tap can throw an Objective-C exception when the microphone has just
-    /// changed, which is exactly when this runs.
-    private static func closeMicrophone(_ engine: AVAudioEngine) {
+    #if DEBUG
+    /// For the self-check: opens the microphone as voice commands do, listens for a few
+    /// seconds and closes it, saying and recognizing nothing. Read beside the system's
+    /// Bluetooth log, it shows whether Bluetooth headphones were put into call mode.
+    static func checkOpening(seconds: TimeInterval = 4, then done: @escaping () -> Void) {
         audio.async {
-            _ = VOACatchException({ engine.inputNode.removeTap(onBus: 0) }, nil)
-            _ = VOACatchException({ engine.stop() }, nil)
+            let system = AudioObjectID(kAudioObjectSystemObject)
+            let input = readValue(system, kAudioHardwarePropertyDefaultInputDevice, default: AudioDeviceID(0))
+            let bluetooth = readValue(input, kAudioDevicePropertyTransportType, default: UInt32(0)) == kAudioDeviceTransportTypeBluetooth
+            log("Check: microphone: the Mac's own microphone setting is \(readString(input, kAudioObjectPropertyName) ?? "none"), Bluetooth = \(bluetooth)")
+            guard let device = builtInMicrophone() else {
+                log("Check: microphone: no built-in or wired microphone, so nothing was opened")
+                return DispatchQueue.main.async(execute: done)
+            }
+            let nobody = OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>(initialState: nil)
+            let before = buffersHeard, began = Date()
+            log("Check: microphone: opening \(readString(device, kAudioObjectPropertyName) ?? "?") now")
+            switch openMicrophone(device, appendingTo: nobody, changed: { _ in log("Check: microphone: it says it changed") }) {
+            case .failure(let failure):
+                log("Check: microphone: could not open: \(failure)")
+            case .success(let tap):
+                log("Check: microphone: open after \(Int(Date().timeIntervalSince(began) * 1000)) ms, running = \(tap.isRunning)")
+                Thread.sleep(forTimeInterval: seconds)
+                log("Check: microphone: pieces of sound heard in \(Int(seconds)) seconds = \(buffersHeard &- before), still running = \(tap.isRunning)")
+                tap.close()
+                log("Check: microphone: closed, running = \(tap.isRunning)")
+            }
+            DispatchQueue.main.async(execute: done)
         }
     }
+    #endif
 
-    private func finishStart(_ opened: Result<AVAudioEngine, MicrophoneFailure>, recognizer: SFSpeechRecognizer, quiet: Bool) {
-        let engine: AVAudioEngine
+    /// Letting a microphone go waits for its sound thread, so not on the main thread.
+    private static func closeMicrophone(_ microphone: MicrophoneTap) {
+        audio.async { microphone.close() }
+    }
+
+    private func finishStart(_ opened: Result<MicrophoneTap, MicrophoneFailure>, recognizer: SFSpeechRecognizer, quiet: Bool) {
+        let microphone: MicrophoneTap
         switch opened {
         case .failure(.none):
             if !quiet {
@@ -274,16 +295,13 @@ final class VoiceCommand {
             if !quiet { log("Voice command: microphone couldn't start.") }
             return failedToListen(quiet: quiet)
         case .success(let opened):
-            engine = opened
+            microphone = opened
         }
-        self.engine = engine
+        // (A microphone that goes away or changes, as when the lid is closed, says so
+        // itself: see `microphoneChanged`.)
+        self.microphone = microphone
         self.recognizer = recognizer
         isListening = true
-        // A microphone change (closing the lid, plugging something in) stops the engine.
-        configurationObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine,
-                                                                       queue: .main) { [weak self] _ in
-            self?.microphoneChanged(engine)
-        }
         log("Voice command: listening on the device.")
         listen()
         // A question asked while the microphone was still opening is answered on this
@@ -303,25 +321,24 @@ final class VoiceCommand {
     private var changeCheck: Timer?
     private var changeRestarts = RestartLimit()
 
-    /// The engine says its microphone or output changed. Opening the microphone sets one of
-    /// these off by itself, a twentieth of a second after it opens, with nothing stopped. The
-    /// app used to answer every one by closing the microphone and opening it again, which
-    /// set off the next: measured on the user's Mac, six times a second for as long as voice
-    /// commands were on, hearing nothing. So the changes are left to settle, and then it is
-    /// the microphone that is asked: if sound is still arriving, there is nothing to do.
-    /// Only if it has stopped is listening started afresh, and not over and over.
-    private func microphoneChanged(_ changed: AVAudioEngine) {
-        guard isListening, engine === changed else { return }
+    /// The microphone says it went away or changed its rate. A notice of change is not
+    /// proof that anything stopped. (With the sound engine this was built on until 1.4.5,
+    /// opening the microphone set one off by itself, and the app answered every one by
+    /// closing the microphone and opening it again, which set off the next: measured on
+    /// the user's Mac, six times a second for as long as voice commands were on, hearing
+    /// nothing.) So the changes are left to settle, and then it is the microphone that is
+    /// asked: if sound is still arriving, there is nothing to do. Only if it has stopped
+    /// is listening started afresh, and not over and over.
+    private func microphoneChanged(_ changed: MicrophoneTap) {
+        guard isListening, microphone === changed else { return }
         changeCheck?.invalidate()
         let before = Self.buffersHeard
         let check = Timer(timeInterval: Self.changeSettle, repeats: false) { [weak self] _ in
-            guard let self, self.isListening, self.engine === changed else { return }
+            guard let self, self.isListening, self.microphone === changed else { return }
             Self.audio.async {
-                var running = false
-                _ = VOACatchException({ running = changed.isRunning }, nil)
-                let arriving = running && Self.buffersHeard != before
+                let arriving = changed.isRunning && Self.buffersHeard != before
                 DispatchQueue.main.async {
-                    guard self.isListening, self.engine === changed, !arriving else { return }
+                    guard self.isListening, self.microphone === changed, !arriving else { return }
                     self.startAfreshAfterChange()
                 }
             }
@@ -351,35 +368,9 @@ final class VoiceCommand {
         }
     }
 
-    /// Listens to the input with a format it accepts. Some Macs (and newer macOS versions)
-    /// reject the format the input reports right after its device is changed, by throwing an
-    /// Objective-C exception that would end the app: catch it, and try the formats in turn.
-    private static func installTap(on engine: AVAudioEngine,
-                                   appendingTo current: OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>) -> Bool {
-        let input = engine.inputNode
-        let block: AVAudioNodeTapBlock = { buffer, _ in
-            VoiceCommand.buffersHeard &+= 1
-            current.withLock { $0 }?.append(buffer)
-        }
-        let hardware = input.inputFormat(forBus: 0)
-        var candidates: [AVAudioFormat?] = [nil] // The input's own current format.
-        if hardware.sampleRate > 0, hardware.channelCount > 0 { candidates.append(hardware) }
-        let output = input.outputFormat(forBus: 0)
-        if output.sampleRate > 0, output.channelCount > 0 { candidates.append(output) }
-        for format in candidates {
-            var error: NSError?
-            if VOACatchException({ input.installTap(onBus: 0, bufferSize: 2048, format: format, block: block) }, &error) {
-                return true
-            }
-            log("Voice command: tap format rejected: \(error?.localizedDescription ?? "unknown").")
-            _ = VOACatchException({ input.removeTap(onBus: 0) }, nil)
-        }
-        return false
-    }
-
     /// Listening couldn't start: voice commands stay off this time, and say so once.
     private func failedToListen(quiet: Bool = false) {
-        engine = nil
+        microphone = nil
         isListening = false
         if !quiet {
             Announcer.say(String(localized: "Voice commands couldn't start the microphone, so they're off for now. The rest of the app works as usual. Try turning voice commands on again in Settings."))
@@ -391,8 +382,8 @@ final class VoiceCommand {
     private var quietRestarts = 0
 
     /// Fifty seconds into a recognition task, it is time for a new one. If the microphone
-    /// delivered nothing in all that time, it is the microphone that is opened afresh: an
-    /// engine can stop delivering without saying that anything changed, and voice commands
+    /// delivered nothing in all that time, it is the microphone that is opened afresh: a
+    /// microphone can stop delivering without saying that anything changed, and voice commands
     /// then heard nothing until they were turned off and on again.
     private func taskTimeIsUp() {
         guard isListening else { return }
@@ -620,10 +611,8 @@ final class VoiceCommand {
         task?.cancel()
         task = nil
         request = nil
-        if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
-        configurationObserver = nil
-        if let engine { Self.closeMicrophone(engine) }
-        engine = nil
+        if let microphone { Self.closeMicrophone(microphone) }
+        microphone = nil
         isListening = false
         // A microphone still being opened is put away when it arrives.
         stops += 1

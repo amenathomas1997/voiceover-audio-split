@@ -444,6 +444,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
+        // Opens the microphone as voice commands do, for a few seconds, saying nothing.
+        // Read beside the system's Bluetooth log (bluetoothd's "coexChanged" lines: hfp is
+        // call mode), it shows whether Bluetooth headphones were put into call mode, which
+        // cuts their sound. With --ask it first asks for the microphone, where that has
+        // never been answered; otherwise it never puts a question on a busy screen.
+        if CommandLine.arguments.contains("--check-microphone") {
+            func run() {
+                guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+                    log("Check: microphone: not allowed for this copy (status \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue)), so nothing was opened")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
+                    return
+                }
+                VoiceCommand.checkOpening { NSApp.terminate(nil) }
+            }
+            if CommandLine.arguments.contains("--ask"), AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+                AVCaptureDevice.requestAccess(for: .audio) { _ in DispatchQueue.main.async { run() } }
+            } else {
+                run()
+            }
+            return
+        }
         // Starts voice commands as at launch with them on: logs whether listening started.
         if CommandLine.arguments.contains("--check-voice") {
             AudioSystem.queue.async {

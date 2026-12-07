@@ -61,7 +61,11 @@ final class SettingsSidebarTests: XCTestCase {
         XCTAssertEqual(SettingsNavigation.shared.category, .general)
     }
 
-    func testTheSidebarHasANameForVoiceOver() {
+    /// Only where VoiceOver is on, as it is on the developer's Mac: SwiftUI builds what
+    /// VoiceOver reads only once something asks for it. On GitHub's runner nothing does, and
+    /// the view then has no list to find (the test failed there on 7 December 2026).
+    func testTheSidebarHasANameForVoiceOver() throws {
+        try XCTSkipUnless(NSWorkspace.shared.isVoiceOverEnabled, "VoiceOver is off, so the view says nothing about itself")
         let (_, host) = hosted()
         var found: [String] = []
         outlines(in: host, depth: 0, into: &found)

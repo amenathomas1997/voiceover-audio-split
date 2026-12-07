@@ -2,7 +2,7 @@
 
 ## 1.4.6, build 202612061308, 6 December 2026
 
-Out on 6 December 2026 as the GitHub release v1.4.6, which is what the website's download and Check for Updates offer, and, as build 202612061338, uploaded to App Store Connect the same afternoon: submitted for App Review at 1:46, where it took the place of 1.4.5, given at once to the internal Team group on TestFlight, and added to the Public beta group at 1:54 (waiting for Apple's beta review). Until Apple's beta review passes it, the public TestFlight link gives 1.4.5, and the workaround at the end of the first item applies there.
+Out on 6 December 2026 as the GitHub release v1.4.6, which is what the website's download and Check for Updates offer, and, as build 202612061338, uploaded to App Store Connect the same afternoon: submitted for App Review at 1:46, where it took the place of 1.4.5, given at once to the internal Team group on TestFlight, and added to the Public beta group at 1:54 (waiting for Apple's beta review). Until Apple's beta review passes it, the public TestFlight link gives 1.4.5, and the workaround at the end of the first item applies there. (It had passed by noon on 7 December: its status read Testing then, so the public link gives 1.4.6. In App Review it still waited that day, with no reviewer yet, and the app was not on the App Store.)
 
 Version 1.4.6 holds one fix for people who use the app, found on 5 December 2026, and one change for whoever works on it.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Next
+
+One change for whoever works on the app, made on 7 December 2026. Nothing changes for people who use it.
+
+- **For whoever works on the app: a unit test that failed at random on a slow machine is fixed.** The test `testAToneStoppedBeforeItStartsNeverPlays` starts a tone, stops it at once, and expects the stop to be counted before the tone's own queue looks at the start. Nothing made that order certain. On GitHub's runner on 7 December the queue looked first and opened a sound engine, and the test failed on a commit that had changed only two documents and the build number. The test now holds the tone's queue while it gives the start and the stop, so the stop is always counted first; for that, `LiveTone`'s queue is no longer private. Checked on the developer's Mac: with a fifth of a second put between the start and the stop, the old test failed five times out of five and the new one passed five times out of five, and without the delay the new one passed a hundred times in a row. The app itself was never affected: everything that hears whether a tone is playing checks a counter of its own first.
+
 ## 1.4.6, build 202612061308, 6 December 2026
 
 Out on 6 December 2026 as the GitHub release v1.4.6, which is what the website's download and Check for Updates offer, and, as build 202612061338, uploaded to App Store Connect the same afternoon: submitted for App Review at 1:46, where it took the place of 1.4.5, given at once to the internal Team group on TestFlight, and added to the Public beta group at 1:54 (waiting for Apple's beta review). Until Apple's beta review passes it, the public TestFlight link gives 1.4.5, and the workaround at the end of the first item applies there. (It had passed by noon on 7 December: its status read Testing then, so the public link gives 1.4.6. In App Review it still waited that day, with no reviewer yet, and the app was not on the App Store.)

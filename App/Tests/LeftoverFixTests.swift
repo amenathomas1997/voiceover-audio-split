@@ -85,11 +85,18 @@ final class OffMainThreadTests: XCTestCase {
     func testAToneStoppedBeforeItStartsNeverPlays() {
         let tone = LiveTone("test-overtaken")
         let answered = expectation(description: "answered")
+        // The tone's queue is held while the start and the stop are given, so the stop is
+        // certain to be counted before the start is looked at. Without that the test raced
+        // the queue: on a slow machine the start was looked at first and opened an engine, and
+        // the test failed (GitHub's runner, 7 December 2026). The app doesn't depend on which
+        // comes first: everything that hears `done` checks a counter of its own.
+        tone.queue.suspend()
         tone.start(sampleRate: 44100, channels: 2, render: silence, done: { playing in
             XCTAssertFalse(playing, "the stop came first, so no engine was opened")
             answered.fulfill()
         })
         tone.stop()
+        tone.queue.resume()
         wait(for: [answered], timeout: 10)
     }
 }

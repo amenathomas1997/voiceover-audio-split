@@ -353,7 +353,9 @@ enum Tones {
 /// asleep (a wireless headset with the Mac locked), and the main thread carries the
 /// keyboard shortcuts.
 final class LiveTone: @unchecked Sendable {
-    private let queue: DispatchQueue
+    /// The queue all of the engine's work runs on. Not private only so that a unit test can
+    /// hold it while it gives a start and a stop; nothing else in the app should touch it.
+    let queue: DispatchQueue
     /// Counts starts and stops, so a start that was overtaken while it waited is dropped.
     private let generation = OSAllocatedUnfairLock(initialState: 0)
     // Used on the queue only.

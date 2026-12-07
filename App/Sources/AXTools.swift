@@ -48,6 +48,13 @@ enum AX {
         return value as? [AXUIElement] ?? []
     }
 
+    /// The names of the attributes an element has.
+    static func attributeNames(_ element: AXUIElement) -> [String] {
+        var names: CFArray?
+        guard AXUIElementCopyAttributeNames(element, &names) == .success else { return [] }
+        return names as? [String] ?? []
+    }
+
     /// Screen frame, top-left based like VoiceOver's bounds.
     static func frame(_ element: AXUIElement) -> CGRect? {
         var position: CFTypeRef?, size: CFTypeRef?

@@ -88,7 +88,7 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 ## New in this version
 
 - [ ] AI on this Mac (macOS 27 with Apple Intelligence): with no API key, Describe Image Under VoiceOver Cursor and Ask the Assistant answer, with no upload consent asked. Settings, Use AI, switches between this Mac and Claude.
-- [ ] Describe images automatically (Settings, or the Assistant menu): in Photos, move through photos with VoiceOver; about a second after landing on each one, you hear a short description. Icons aren't described. Coming back to a photo repeats its description straight away.
+- [ ] Describe images automatically (Settings, or the Assistant menu): in Photos, move through the photos of an album's grid with VoiceOver; about a second after landing on each one, you hear a short description. Icons aren't described. Coming back to a photo repeats its description, a moment after the app has looked at it again. Then open a photo large and rest on it: it is described too. In the large view, step through a few photos: each gets its own description, never an earlier one's. (Two photos that Photos gives the same name and shape, one straight after the other in the large view, are a known limit: the second is described after moving off it and back.) The app's log has a line "Auto describe: a picture of … points under the cursor" for each.
 - [ ] Record the Screen (give it a key in Command keys): start, do something with VoiceOver speaking, stop. The movie in Movies, VoiceOver Audio Split Recordings has the picture, the Mac's sound with VoiceOver, and your voice if the microphone is included.
 - [ ] "Audio Split, can you see me?" checks the camera framing and says whether your face is centered.
 

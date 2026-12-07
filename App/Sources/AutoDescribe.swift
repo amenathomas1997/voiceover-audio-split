@@ -2,8 +2,9 @@
 // a picture for a second (a photo in Photos, an image on a web page), the AI on this Mac
 // describes it, without a key press. It makes going through a photo album much quicker.
 // Only the on-device model is used, so pictures are never sent anywhere for this. Small
-// icons are skipped, a picture already described is repeated from memory, and moving on
-// before a description is ready cancels it.
+// icons are skipped, a picture already described is repeated from memory when it still
+// looks the same, and moving on before a description is ready cancels it. What counts as
+// a picture, and as the same picture, is in Pictures.swift.
 
 import AppKit
 import ImageIO
@@ -15,8 +16,9 @@ enum AutoDescribe {
     nonisolated(unsafe) private static var candidate: (key: String, since: Date)?
     /// The picture last described, so resting on it doesn't repeat it.
     nonisolated(unsafe) private static var described: String?
-    /// Recent descriptions, by picture, to say again at once.
-    nonisolated(unsafe) private static var cache: [String: String] = [:]
+    /// Recent descriptions, by picture, to say again at once: each with how the picture
+    /// looked, since two pictures can go by the same key (see Pictures.swift).
+    nonisolated(unsafe) private static var cache: [String: (look: [UInt8], text: String)] = [:]
     nonisolated(unsafe) private static var cacheOrder: [String] = []
     nonisolated(unsafe) private static var permissionWarned = false
     /// The description being worked on, cancelled when the cursor moves on.
@@ -25,7 +27,7 @@ enum AutoDescribe {
     /// How long the cursor rests on a picture before it's described.
     static let delay: TimeInterval = 1
     /// Smaller than this (in points, either way) counts as an icon, not a picture.
-    static let minimumSide: CGFloat = 64
+    static let minimumSide = Pictures.minimumSide
 
     /// Starts or stops watching the VoiceOver cursor, to match the setting.
     static func update(enabled: Bool) {
@@ -44,9 +46,7 @@ enum AutoDescribe {
     }
 
     /// Whether a size is a picture rather than an icon.
-    static func isPictureSized(_ size: CGSize) -> Bool {
-        size.width >= minimumSide && size.height >= minimumSide
-    }
+    static func isPictureSized(_ size: CGSize) -> Bool { Pictures.isPictureSized(size) }
 
     /// Identifies a picture by its app, place and name, so the same one isn't described twice.
     static func key(pid: pid_t, frame: CGRect, name: String) -> String {
@@ -73,7 +73,8 @@ enum AutoDescribe {
         // at again at the next check.
         var found: (key: String, frame: CGRect)?
         let target = NSWorkspace.shared.frontmostApplication.map { Sparing.key($0.processIdentifier) } ?? "nothing in front"
-        guard Sparing.ask(target, { found = AX.element(atMiddleOf: bounds).flatMap(picture(at:)) }) else {
+        let middle = CGPoint(x: bounds.midX, y: bounds.midY)
+        guard Sparing.ask(target, { found = AX.element(atMiddleOf: bounds).flatMap { picture(at: $0, middle: middle) } }) else {
             return lastLook.flatMap { $0.bounds == bounds ? $0.picture : nil }
         }
         lastLook = (bounds, found, now)
@@ -96,18 +97,27 @@ enum AutoDescribe {
         }
         guard now.timeIntervalSince(current.since) >= delay, described != picture.key else { return }
         described = picture.key
-        if let known = cache[picture.key] { return say(known) }
         let key = picture.key
+        let known = cache[key]
+        log("Auto describe: a picture of \(Int(picture.frame.width)) by \(Int(picture.frame.height)) points under the cursor.")
         work = Task {
             do {
                 let png = try await ScreenPicture.underVoiceOverCursor()
                 // The picture is taken where the cursor is now: if it has moved on since
                 // the check, this isn't the picture the key names.
                 guard !Task.isCancelled, stillOn(key), let image = cgImage(png) else { return }
+                let look = Pictures.fingerprint(of: image) ?? []
+                // From memory only when it is the same picture to look at: another photo
+                // can stand in the same place under the same name.
+                if let known, Pictures.alike(known.look, look) {
+                    log("Auto describe: said from memory.")
+                    queue.async { if candidate?.key == key { say(known.text) } }
+                    return
+                }
                 let text = try await OnDeviceAI.respond([.text(prompt), .image(image)], instructions: Claude.system)
                 guard !Task.isCancelled else { return }
                 queue.async {
-                    remember(text, for: key)
+                    remember(text, look: look, for: key)
                     // Said only if the cursor is still on that picture.
                     if candidate?.key == key { say(text) }
                 }
@@ -118,7 +128,7 @@ enum AutoDescribe {
                     say(failure.message)
                 }
             } catch {
-                log("Auto describe failed.")
+                log("Auto describe failed: \(error.localizedDescription)")
             }
         }
     }
@@ -128,25 +138,21 @@ enum AutoDescribe {
     Read any text in it. Don't start with "This image" or "The picture".
     """
 
-    /// The picture under the cursor: an image, or a cell or group holding one (photos in
-    /// Photos), big enough not to be an icon.
-    private static func picture(at element: AXUIElement) -> (key: String, frame: CGRect)? {
-        var pid: pid_t = 0
-        AXUIElementGetPid(element, &pid)
-        guard pid != getpid() else { return nil }
-        let role = AX.string(element, kAXRoleAttribute)
-        let image: AXUIElement?
-        if role == kAXImageRole {
-            image = element
-        } else if [kAXCellRole, kAXGroupRole, "AXLink", kAXButtonRole].contains(role) {
-            // (The first few children: a group can hold hundreds.)
-            image = AX.children(element).prefix(24).first { AX.string($0, kAXRoleAttribute) == kAXImageRole }
-        } else {
-            image = nil
-        }
-        guard let image, let frame = AX.frame(image) ?? AX.frame(element), isPictureSized(frame.size) else { return nil }
-        let name = AX.text(image)
-        return (key(pid: pid, frame: frame, name: name), frame)
+    /// The picture under the cursor, when `element` is the control in its middle: what
+    /// counts as one is in Pictures.swift.
+    private static func picture(at element: AXUIElement, middle: CGPoint) -> (key: String, frame: CGRect)? {
+        let pid = AX.pid(element)
+        guard pid != getpid(), let found = Pictures.find(in: element, at: middle, by: asking) else { return nil }
+        return (key(pid: pid, frame: found.frame, name: AX.text(found.image)), found.frame)
+    }
+
+    /// How the picture rules ask another app's controls.
+    private static var asking: Pictures.Looks<AXUIElement> {
+        Pictures.Looks(role: { AX.string($0, kAXRoleAttribute) },
+                       saidAs: { AX.string($0, kAXRoleDescriptionAttribute) },
+                       attributes: AX.attributeNames,
+                       frame: AX.frame,
+                       parts: AX.children)
     }
 
     private static func cancelWork() {
@@ -161,9 +167,9 @@ enum AutoDescribe {
         queue.sync { candidate?.key == key }
     }
 
-    private static func remember(_ text: String, for key: String) {
-        cache[key] = text
-        cacheOrder.append(key)
+    private static func remember(_ text: String, look: [UInt8], for key: String) {
+        if cache[key] == nil { cacheOrder.append(key) }
+        cache[key] = (look, text)
         if cacheOrder.count > 100 { cache[cacheOrder.removeFirst()] = nil }
     }
 

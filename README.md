@@ -194,7 +194,22 @@ You can change Right Option to Right Command, Right Control or Right Shift in Se
 - At the bottom: Start at Login, **Backup and Diagnostics** (export, import, diagnostics report, app performance), Settings, Setup Guide and Quit
 
 **Settings window:**
-- **Permissions** (at the top): each permission the app uses and what it's for, whether it's allowed, and a button that opens the right page of System Settings. Also buttons for VoiceOver Utility and the setup guide. macOS doesn't let apps check system audio recording, so that one only has the button.
+
+Settings has a sidebar of nine categories on the left, and the chosen category's sections on the right. Move through the sidebar with the arrow keys, or press Command with a category's number from anywhere in the window; VoiceOver's cursor is then put on the category's heading.
+
+1. **General:** Permissions, Backup and diagnostics, Updates, About
+2. **Sound:** Where sounds go, Volume, Clearer speech and hearing, Feedback tones
+3. **Apps and presets:** Apps, Presets, Automatic presets, Presets for websites
+4. **Calls:** Calls
+5. **Voice and announcements:** Voice command, Spoken events and clock
+6. **Keys:** Command keys (the shortcut key first), Your commands
+7. **Tools:** Everyday tools, Custom labels and place markers
+8. **Assistant:** Assistant and image descriptions
+9. **Low vision:** Low vision
+
+Settings opens on General, and after that on the category it was closed on. What the sections hold:
+
+- **Permissions** (at the top of General): each permission the app uses and what it's for, whether it's allowed, and a button that opens the right page of System Settings. Also buttons for VoiceOver Utility and the setup guide. macOS doesn't let apps check system audio recording, so that one only has the button.
 - **Layout:**
   - speech in one ear, other sounds in the other (like JAWS)
   - speech in both ears, other sounds in one ear
@@ -206,7 +221,7 @@ You can change Right Option to Right Command, Right Control or Right Shift in Se
   - the largest difference, 6 to 30 dB
   - lowering other sounds while VoiceOver speaks, and by how much
 - **Calls:** audio from call apps can be split like other sounds, kept in both ears, or put with VoiceOver speech. Zoom, Teams, FaceTime, Slack, Discord, Webex and Skype are listed by default. You can add any open app or remove one.
-- **Keyboard and sounds:** the shortcut key, and whether to play tones.
+- **Feedback tones:** whether to play a short tone with each change, and a beep each time VoiceOver would speak while it's silenced.
 - **Clearer speech and hearing:**
   - **Speech clarity boost:** makes VoiceOver easier to understand over loud media by cutting rumble and lifting the frequencies that carry words.
   - **Even out loud media:** turns down sudden loud moments in other sounds.
@@ -220,7 +235,7 @@ You can change Right Option to Right Command, Right Control or Right Shift in Se
 - **Low vision:** reading colors, Doc Reader and caption text sizes, and the focus frame's color, thickness and flash.
 - **Your commands:** AppleScripts and Shortcuts on keys.
 - **Custom labels and place markers:** the count of each, place markers to delete, and a button to manage labels.
-- **Command keys:** a key for every command, or No key.
+- **Command keys:** the shortcut key, then a key for every command, or No key.
 - **Assistant and image descriptions:** the Anthropic API key and whether pictures may be sent.
 - **Backup and diagnostics**, and **About** (version, license, source code, privacy policy).
 

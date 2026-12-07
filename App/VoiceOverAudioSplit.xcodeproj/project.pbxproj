@@ -35,6 +35,7 @@
 		3FEDEA0A4818B3F57EB564A2 /* OnDeviceAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = D37C15332A9E6EFAC2B8F1EF /* OnDeviceAI.swift */; };
 		44C8230BBD362E49923931A3 /* Timers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C254E12144E2A8EB417323D /* Timers.swift */; };
 		460C20151914D3E5BDCB61E0 /* VoiceCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55D93A789E8C3E97D04624C9 /* VoiceCommand.swift */; };
+		4726A9B75F8E6F47A34CD136 /* SettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE659D81B360C6A1AB5C247 /* SettingsTests.swift */; };
 		4D01AD2D2EDF83DD8E3B1DE4 /* AXTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 444B37868A677F10581E1B92 /* AXTools.swift */; };
 		4D308CBB80FC0103B6D01871 /* Practice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41718968341F2C831BA48924 /* Practice.swift */; };
 		4E0166972FF319DA20CDCEE6 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32DC305F6B600AF15463D660 /* HistoryView.swift */; };
@@ -138,6 +139,7 @@
 		2903F36A41CAE18B15E34E70 /* Commands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Commands.swift; sourceTree = "<group>"; };
 		2B337487B15203F3A63CBCA8 /* BrailleGrade2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrailleGrade2Tests.swift; sourceTree = "<group>"; };
 		2DBDFD5EDAB77DAE517B9BF5 /* Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Extras.swift; sourceTree = "<group>"; };
+		2DE659D81B360C6A1AB5C247 /* SettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTests.swift; sourceTree = "<group>"; };
 		32A059563D24885B108AC9EE /* ObjCExceptions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ObjCExceptions.h; sourceTree = "<group>"; };
 		32DC305F6B600AF15463D660 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		3519EC347741B9E1B5860513 /* liblouis.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = liblouis.h; sourceTree = "<group>"; };
@@ -346,6 +348,7 @@
 				57E60AE325830BBA9CD22B23 /* LogicTests.swift */,
 				EB801A5DFF2869EE2218A6C1 /* MeetingHelpersTests.swift */,
 				1601062720FEDF5A0A270648 /* QuietTestRun.swift */,
+				2DE659D81B360C6A1AB5C247 /* SettingsTests.swift */,
 				5A1D7274E5A9AE0C3B3BD86F /* StuckAppTests.swift */,
 			);
 			path = Tests;
@@ -497,6 +500,7 @@
 				997555B7B4206628D4863F44 /* LogicTests.swift in Sources */,
 				52E2AE8DC0DF3B2B0435E8C0 /* MeetingHelpersTests.swift in Sources */,
 				7C7389CF0C6BEDCE431767C3 /* QuietTestRun.swift in Sources */,
+				4726A9B75F8E6F47A34CD136 /* SettingsTests.swift in Sources */,
 				AA880813C5DB74838B44E85C /* StuckAppTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -675,7 +679,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612071227;
+				CURRENT_PROJECT_VERSION = 202612071432;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -783,7 +787,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612071227;
+				CURRENT_PROJECT_VERSION = 202612071432;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_NS_ASSERTIONS = NO;

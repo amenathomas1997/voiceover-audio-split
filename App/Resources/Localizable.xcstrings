@@ -9054,6 +9054,28 @@
         }
       }
     },
+    "Apps and presets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps und Voreinstellungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps y preajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps et préréglages"
+          }
+        }
+      }
+    },
     "Arabic" : {
       "localizations" : {
         "de" : {
@@ -12218,6 +12240,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chat"
+          }
+        }
+      }
+    },
+    "Categories" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kategorien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categorías"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catégories"
           }
         }
       }
@@ -19590,6 +19634,28 @@
         }
       }
     },
+    "Feedback tones" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweistöne"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonos de aviso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaux sonores"
+          }
+        }
+      }
+    },
     "Filter headlines (optional)" : {
       "localizations" : {
         "de" : {
@@ -25370,28 +25436,6 @@
         }
       }
     },
-    "Keyboard and sounds" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tastatur und Töne"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Teclado y sonidos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clavier et sons"
-          }
-        }
-      }
-    },
     "Keyboard focus" : {
       "localizations" : {
         "de" : {
@@ -25454,6 +25498,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keynote est l'app de présentation d'Apple. Choisissez un thème quand vous créez une nouvelle présentation ; la première diapositive a un titre et un sous-titre. À gauche se trouve le navigateur de diapositives, une liste des diapositives, et au milieu la diapositive elle-même."
+          }
+        }
+      }
+    },
+    "Keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teclas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touches"
           }
         }
       }
@@ -36374,6 +36440,28 @@
         }
       }
     },
+    "Press Command %lld to show these settings from anywhere in Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke Befehl %lld, um diese Einstellungen von überall in den Einstellungen aus zu zeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Comando %lld para mostrar estos ajustes desde cualquier parte de Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur Commande %lld pour afficher ces réglages depuis n'importe où dans Réglages."
+          }
+        }
+      }
+    },
     "Press Escape" : {
       "localizations" : {
         "de" : {
@@ -44159,6 +44247,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Désolé, je n'ai pas compris."
+          }
+        }
+      }
+    },
+    "Sound" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son"
           }
         }
       }
@@ -52375,6 +52485,28 @@
         }
       }
     },
+    "Tools" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkzeuge"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herramientas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outils"
+          }
+        }
+      }
+    },
     "Topic to look up" : {
       "localizations" : {
         "de" : {
@@ -56019,6 +56151,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vietnamien"
+          }
+        }
+      }
+    },
+    "Voice and announcements" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme und Ansagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voz y avisos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voix et annonces"
           }
         }
       }

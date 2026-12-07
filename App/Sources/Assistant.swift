@@ -18,6 +18,11 @@ enum APIKey {
     private static let service = "com.fullcircleat.VoiceOverAudioSplit.anthropic"
 
     static var current: String? {
+        // Never under tests. To the keychain the test copy is another app, so reading the key
+        // the installed app saved puts a keychain question on the developer's screen, and the
+        // test waits for the answer. It did, twice, on 7 December 2026, when a test first
+        // made the Settings window's view, which asks whether a key is saved.
+        guard !UnderTests.isOn else { return nil }
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var item: CFTypeRef?
@@ -39,6 +44,8 @@ enum APIKey {
     }
 
     static func save(_ key: String) {
+        // Nor is the keychain changed under tests (see `current`).
+        guard !UnderTests.isOn else { return }
         defer { remembered.withLock { $0 = nil } }
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
         SecItemDelete(base as CFDictionary)

@@ -1127,7 +1127,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Windows
 
-    private func showSettings() {
+    /// Shows Settings: on `category` when one is given, otherwise where it was left.
+    private func showSettings(_ category: SettingsCategory? = nil) {
+        if let category { SettingsNavigation.shared.category = category }
         settingsWindow = show(settingsWindow, title: String(localized: "VoiceOver Audio Split Settings"), view: SettingsView())
     }
 
@@ -1414,7 +1416,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add(to: presetsMenu, preset.name, equivalent: index < 9 ? "\(index + 1)" : nil) { $0.applyPreset(preset) }
         }
         if !preferences.presets.isEmpty { presetsMenu.addItem(.separator()) }
-        add(to: presetsMenu, String(localized: "Save or Edit Presets in Settings…")) { [weak self] _ in self?.showSettings() }
+        add(to: presetsMenu, String(localized: "Save or Edit Presets in Settings…")) { [weak self] _ in self?.showSettings(.appsAndPresets) }
 
         // Speech
         let speech = submenu(in: menu, String(localized: "Speech"))

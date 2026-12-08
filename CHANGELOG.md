@@ -2,7 +2,7 @@
 
 ## 1.4.7, build 202612071625, 7 December 2026
 
-Out on 7 December 2026 as the GitHub release v1.4.7, which is what the website's download and Check for Updates offer, and, as build 202612071632, uploaded to App Store Connect the same afternoon: submitted for App Review at 4:38, where it took the place of 1.4.6 (a day in the queue, no reviewer yet), and given at once to the internal Team group on TestFlight. It is not in the Public beta group yet: the note that goes to testers with it is the developer's to choose. Until it is added there and Apple's beta review passes it, the public TestFlight link gives 1.4.6.
+Out on 7 December 2026 as the GitHub release v1.4.7, which is what the website's download and Check for Updates offer, and, as build 202612071632, uploaded to App Store Connect the same afternoon: submitted for App Review at 4:38, where it took the place of 1.4.6 (a day in the queue, no reviewer yet), and given at once to the internal Team group on TestFlight. That evening, at ten past nine, it was added to the Public beta group with a note for testers and now waits for Apple's beta review; until that passes, the public TestFlight link gives 1.4.6.
 
 Version 1.4.7 holds three changes for people who use the app, made on 7 December 2026, and two for whoever works on it.
 

@@ -226,6 +226,7 @@ final class VoiceCommand {
         // By name, never through the Mac's own microphone setting: see MicrophoneTap.swift.
         MicrophoneTap.open(microphone, changed: changed) { buffer in
             VoiceCommand.buffersHeard &+= 1
+            VoiceCommand.loudness.withLock { $0.add(buffer) }
             current.withLock { $0 }?.append(buffer)
         }.mapError { failure in
             switch failure {
@@ -239,27 +240,38 @@ final class VoiceCommand {
     #if DEBUG
     /// For the self-check: opens the microphone as voice commands do, listens for a few
     /// seconds and closes it, saying and recognizing nothing. Read beside the system's
-    /// Bluetooth log, it shows whether Bluetooth headphones were put into call mode.
-    static func checkOpening(seconds: TimeInterval = 4, then done: @escaping () -> Void) {
+    /// Bluetooth log, it shows whether Bluetooth headphones were put into call mode. It also
+    /// logs how loud what arrived was (two numbers; the sound itself is not kept), which
+    /// shows a microphone that is open but delivers silence, or hears someone only faintly.
+    /// `wired` opens the first USB microphone instead, such as a headset's on its USB
+    /// receiver, to compare the two.
+    static func checkOpening(seconds: TimeInterval = 4, wired: Bool = false, then done: @escaping () -> Void) {
         audio.async {
             let system = AudioObjectID(kAudioObjectSystemObject)
             let input = readValue(system, kAudioHardwarePropertyDefaultInputDevice, default: AudioDeviceID(0))
             let bluetooth = readValue(input, kAudioDevicePropertyTransportType, default: UInt32(0)) == kAudioDeviceTransportTypeBluetooth
             log("Check: microphone: the Mac's own microphone setting is \(readString(input, kAudioObjectPropertyName) ?? "none"), Bluetooth = \(bluetooth)")
-            guard let device = builtInMicrophone() else {
-                log("Check: microphone: no built-in or wired microphone, so nothing was opened")
+            guard let device = wired ? microphone(transports: [kAudioDeviceTransportTypeUSB]) : builtInMicrophone() else {
+                log("Check: microphone: no \(wired ? "USB" : "built-in or wired") microphone, so nothing was opened")
                 return DispatchQueue.main.async(execute: done)
             }
-            let nobody = OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>(initialState: nil)
-            let before = buffersHeard, began = Date()
-            log("Check: microphone: opening \(readString(device, kAudioObjectPropertyName) ?? "?") now")
-            switch openMicrophone(device, appendingTo: nobody, changed: { _ in log("Check: microphone: it says it changed") }) {
+            let heard = OSAllocatedUnfairLock(initialState: (pieces: 0, loudness: Loudness()))
+            let began = Date()
+            log("Check: microphone: opening \(readString(device, kAudioObjectPropertyName) ?? "?") now, its volume setting = \(inputVolume(device).map { "\(Int(($0 * 100).rounded())) percent" } ?? "none")")
+            let opened = MicrophoneTap.open(device, changed: { _ in log("Check: microphone: it says it changed") }) { buffer in
+                heard.withLock {
+                    $0.pieces += 1
+                    $0.loudness.add(buffer)
+                }
+            }
+            switch opened {
             case .failure(let failure):
                 log("Check: microphone: could not open: \(failure)")
             case .success(let tap):
                 log("Check: microphone: open after \(Int(Date().timeIntervalSince(began) * 1000)) ms, running = \(tap.isRunning)")
                 Thread.sleep(forTimeInterval: seconds)
-                log("Check: microphone: pieces of sound heard in \(Int(seconds)) seconds = \(buffersHeard &- before), still running = \(tap.isRunning)")
+                let (pieces, loudness) = heard.withLock { $0 }
+                log("Check: microphone: pieces of sound heard in \(Int(seconds)) seconds = \(pieces), \(loudness.described), still running = \(tap.isRunning)")
                 tap.close()
                 log("Check: microphone: closed, running = \(tap.isRunning)")
             }
@@ -267,6 +279,12 @@ final class VoiceCommand {
         }
     }
     #endif
+
+    /// A microphone's own volume setting, from 0 to 1; nil where it has none.
+    static func inputVolume(_ device: AudioDeviceID) -> Float? {
+        let volume = readValue(device, kAudioDevicePropertyVolumeScalar, scope: kAudioObjectPropertyScopeInput, default: Float(-1))
+        return volume < 0 ? nil : volume
+    }
 
     /// Letting a microphone go waits for its sound thread, so not on the main thread.
     private static func closeMicrophone(_ microphone: MicrophoneTap) {
@@ -380,18 +398,46 @@ final class VoiceCommand {
     /// What the microphone had delivered when the present recognition task began.
     private var heardAtTask: UInt64 = 0
     private var quietRestarts = 0
+    /// How loud what the microphone delivered has been since it was last looked at: two
+    /// numbers, added to on the sound thread. The sound itself goes to the recognizer and
+    /// nowhere else.
+    private static let loudness = OSAllocatedUnfairLock(initialState: Loudness())
+    private var loudnessLog = LoudnessLog()
+    private var silences = 0
+    /// For the diagnostics report: what the microphone last gave. Written on the main thread.
+    nonisolated(unsafe) private(set) static var heardSummary = "not measured yet"
 
     /// Fifty seconds into a recognition task, it is time for a new one. If the microphone
     /// delivered nothing in all that time, it is the microphone that is opened afresh: a
     /// microphone can stop delivering without saying that anything changed, and voice commands
     /// then heard nothing until they were turned off and on again.
+    ///
+    /// A microphone can also deliver, on time, nothing but silence, or a voice too faint to
+    /// make words of; counting what arrives shows neither. (On 8 December 2026 voice
+    /// commands took nothing on the developer's Mac, with the microphone open and
+    /// delivering, and nothing in the log could say what it was hearing.) So how loud the
+    /// fifty seconds were goes into the log, now and then, and into the diagnostics report.
     private func taskTimeIsUp() {
         guard isListening else { return }
+        let heard = Self.loudness.withLock { loudness in
+            defer { loudness = Loudness() }
+            return loudness
+        }
         guard Self.buffersHeard == heardAtTask else {
             quietRestarts = 0
+            Self.heardSummary = heard.described
+            if loudnessLog.takes(heard) { log("Voice command: in the last 50 seconds the microphone gave \(heard.described).") }
+            // Every sample zero is a microphone that is muted or broken off, not a quiet
+            // room. It is opened afresh, once: if that doesn't help, more of it won't.
+            silences = heard.isSilence ? silences + 1 : 0
+            if silences == 1 {
+                log("Voice command: the microphone gave only silence; opening it afresh.")
+                return startAfreshAfterChange()
+            }
             return listen()
         }
         quietRestarts += 1
+        Self.heardSummary = "nothing arrived"
         if quietRestarts == 1 || quietRestarts % 10 == 0 {
             log("Voice command: nothing came from the microphone for 50 seconds (\(quietRestarts) in a row); opening it afresh.")
         }
@@ -654,6 +700,11 @@ final class VoiceCommand {
 
     /// The Mac's built-in (or a wired USB) microphone, but never a Bluetooth one.
     static func builtInMicrophone() -> AudioDeviceID? {
+        microphone(transports: [kAudioDeviceTransportTypeBuiltIn, kAudioDeviceTransportTypeUSB])
+    }
+
+    /// The first microphone connected in the first of these ways that any microphone is.
+    static func microphone(transports: [UInt32]) -> AudioDeviceID? {
         MainThreadRule.check("reading the sound system")
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal,
                                                  mElement: kAudioObjectPropertyElementMain)
@@ -663,8 +714,10 @@ final class VoiceCommand {
         guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &devices) == noErr else { return nil }
         let inputs = devices.filter { channelCount($0, scope: kAudioObjectPropertyScopeInput) > 0 }
         func transport(_ device: AudioDeviceID) -> UInt32 { readValue(device, kAudioDevicePropertyTransportType, default: UInt32(0)) }
-        return inputs.first { transport($0) == kAudioDeviceTransportTypeBuiltIn }
-            ?? inputs.first { transport($0) == kAudioDeviceTransportTypeUSB }
+        for wanted in transports {
+            if let found = inputs.first(where: { transport($0) == wanted }) { return found }
+        }
+        return nil
     }
 }
 

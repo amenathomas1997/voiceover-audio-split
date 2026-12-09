@@ -344,6 +344,41 @@ final class SlowingDownTests: XCTestCase {
         let page = Array(repeating: "word", count: 20000).joined(separator: " ")
         XCTAssertEqual(Announcer.speakingSeconds(page), Announcer.longestSpeaking)
     }
+
+    /// After a choice in the menu VoiceOver says where the keyboard landed, cutting off
+    /// whatever it was saying. An answer waits until VoiceOver has begun on something new,
+    /// or has had long enough to, and never for longer than that.
+    func testAnAnswerAfterAMenuChoiceWaitsForVoiceOverToLand() {
+        let chosen = Date()
+        let landing = Announcer.Landing(began: chosen, saidBefore: "What's Next on My Calendar")
+        func isOver(after seconds: TimeInterval, saying: String?) -> Bool {
+            landing.isOver(at: chosen.addingTimeInterval(seconds), saying: saying)
+        }
+        // At once: not yet, whatever VoiceOver says. It needs a moment to notice.
+        XCTAssertFalse(isOver(after: 0, saying: "Mail, Inbox, table"))
+        XCTAssertFalse(isOver(after: Announcer.Landing.shortest - 0.01, saying: "Mail, Inbox, table"))
+        // VoiceOver is still on the menu item's name: it hasn't landed.
+        XCTAssertFalse(isOver(after: 0.5, saying: "What's Next on My Calendar"))
+        // It didn't answer just now: that is not news of a landing.
+        XCTAssertFalse(isOver(after: 0.5, saying: nil))
+        // It has begun on something new: now the answer cuts that off, not the other way round.
+        XCTAssertTrue(isOver(after: Announcer.Landing.shortest + 0.01, saying: "Mail, Inbox, table"))
+        XCTAssertTrue(isOver(after: 0.5, saying: ""), "saying nothing new is also new")
+        // However quiet VoiceOver stays, or however long it doesn't answer, the wait ends.
+        XCTAssertTrue(isOver(after: Announcer.Landing.longest + 0.01, saying: "What's Next on My Calendar"))
+        XCTAssertTrue(isOver(after: Announcer.Landing.longest + 0.01, saying: nil))
+        XCTAssertTrue(isOver(after: 60, saying: nil))
+        // A clock that was put back must not hold an answer for hours.
+        XCTAssertTrue(isOver(after: -3600, saying: "What's Next on My Calendar"))
+        XCTAssertLessThanOrEqual(Announcer.Landing.longest, 1.5, "an answer is never held long")
+
+        // VoiceOver couldn't be asked what it had last said: a new phrase can't be told
+        // from the old one, so the wait is a fixed one, whatever VoiceOver says meanwhile.
+        let unheard = Announcer.Landing(began: chosen, saidBefore: nil)
+        XCTAssertFalse(unheard.isOver(at: chosen.addingTimeInterval(0.5), saying: "Mail, Inbox, table"))
+        XCTAssertTrue(unheard.isOver(at: chosen.addingTimeInterval(Announcer.Landing.unheard + 0.01), saying: nil))
+        XCTAssertLessThan(Announcer.Landing.unheard, Announcer.Landing.longest)
+    }
 }
 
 final class AudioHubTests: XCTestCase {

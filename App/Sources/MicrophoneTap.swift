@@ -156,3 +156,60 @@ final class MicrophoneTap {
 private let microphoneHeard: AURenderCallback = { context, flags, time, _, frames, _ in
     Unmanaged<MicrophoneTap>.fromOpaque(context).takeUnretainedValue().heard(flags, time, frames)
 }
+
+/// How loud what a microphone delivered was: its loudest moment and its average, in
+/// decibels below the loudest a microphone can deliver (0 is that loudest; a quiet room is
+/// around minus 60). Only these two numbers are kept, never the sound. A microphone that
+/// is open and delivering can still be delivering nothing but silence, and counting the
+/// pieces of sound that arrive does not show it.
+struct Loudness: Equatable {
+    private(set) var loudest: Float = 0
+    private var squares: Double = 0
+    private(set) var samples = 0
+
+    mutating func add(_ buffer: AVAudioPCMBuffer) {
+        guard let channel = buffer.floatChannelData?[0] else { return }
+        add(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+    }
+
+    mutating func add(_ heard: UnsafeBufferPointer<Float>) {
+        for sample in heard {
+            let size = abs(sample)
+            if size > loudest { loudest = size }
+            squares += Double(sample) * Double(sample)
+        }
+        samples += heard.count
+    }
+
+    /// Nothing but silence arrived: every sample was exactly zero. False until something has arrived.
+    var isSilence: Bool { samples > 0 && loudest == 0 }
+
+    /// Nil for silence, which has no decibels.
+    static func decibels(_ level: Double) -> Double? { level > 0 ? 20 * log10(level) : nil }
+    var loudestDecibels: Double? { Self.decibels(Double(loudest)) }
+    var averageDecibels: Double? { samples > 0 ? Self.decibels((squares / Double(samples)).squareRoot()) : nil }
+
+    /// For the log: "loudest -23 dB, average -51 dB", or "silence".
+    var described: String {
+        guard samples > 0 else { return "nothing arrived" }
+        guard let loudest = loudestDecibels, let average = averageDecibels else { return "silence (every sample zero)" }
+        return "loudest \(Int(loudest.rounded())) dB, average \(Int(average.rounded())) dB"
+    }
+}
+
+/// Which of the measures of loudness go into the log. Voice commands take one every fifty
+/// seconds, all day: the log gets the first, any that turns from sound to silence or back,
+/// and otherwise one in twelve, which is one every ten minutes.
+struct LoudnessLog: Equatable {
+    static let oneIn = 12
+    private var measures = 0
+    private var wasSilence: Bool?
+
+    mutating func takes(_ loudness: Loudness) -> Bool {
+        defer {
+            measures += 1
+            wasSilence = loudness.isSilence
+        }
+        return measures % Self.oneIn == 0 || wasSilence != loudness.isSilence
+    }
+}

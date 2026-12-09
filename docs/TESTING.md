@@ -28,6 +28,7 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] Right Option + Return opens the command palette. Type "battery" and press Return.
 - [ ] Right Option + Grave Accent turns input help on. Shortcuts then only describe themselves.
 - [ ] The tutorial (in the menu) notices each step.
+- [ ] In another app, open the menu with its key and choose What's Next on My Calendar, then Open My Meeting's Link, then List Timers and Reminders (all under Everyday Tools): each answer is heard in full, after VoiceOver has begun saying where the keyboard went back to. Before 1.4.8 the answer began and was cut off at once. Do the same from the Command Palette.
 - [ ] Right Option + M opens the menu, even when the menu bar is full. Each submenu opens with Right Arrow and closes with Left Arrow, and shortcuts are read with their items.
 
 ## Reading and seeing
@@ -56,6 +57,7 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] Identify a banknote (needs an API key).
 - [ ] VoiceOver practice in learn and quiz mode: right and wrong keys are recognized, and Escape stops.
 - [ ] Voice commands: with voice commands on, try "Audio Split, what time is it?", "Audio Split, quiet everything", "Audio Split, sound back", "Audio Split, where am I?", "Audio Split, what can I say?" and "Audio Split, restart VoiceOver" (it asks yes or no). Ordinary talking without "Audio Split" does nothing. With voice commands off, give Listen for a Voice Command a key and try it.
+- [ ] Voice commands and the log: with voice commands on, wait a minute, then look in the app's log for "Voice command: in the last 50 seconds the microphone gave loudest … dB, average … dB". Talking at the Mac gives a loudest figure well above the average (for example loudest -12, average -45). "silence (every sample zero)" means the microphone is muted or broken off. Save Diagnostics: the report has a line "Voice commands' microphone, last fifty seconds".
 - [ ] Voice command: turn on voice commands in Settings, allow speech recognition and the microphone, then say "Launch VoiceOver training" from another app: the lessons open. With AirPods in, their sound stays full quality.
 - [ ] Voice commands with AirPods: connect AirPods (they become the Mac's microphone in System Settings, Sound, Input), turn voice commands on, and read with VoiceOver for five minutes: the speech never drops out or turns to telephone quality, and "Audio Split, what time is it?" is still answered (speak towards the Mac, not the AirPods). In 1.4.5 and earlier the speech cut out every two minutes.
 - [ ] VoiceOver Lessons, spoken welcome: opening the lessons asks on your own (1) or with a trainer (2); Return then starts the next lesson.
@@ -109,7 +111,7 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 
 These are the faults that once left the app stuck, slow, or starting itself again. Each takes a minute or two.
 
-- [ ] Open the app's menu with its shortcut (Right Option + M, or the key you chose) and leave it open for a full minute, moving through the submenus. The app must not say it "had stopped responding", and the menu must stay. Press a shortcut such as What's On while the menu is open: it answers at once, not when the menu closes.
+- [ ] Open the app's menu with its shortcut (Right Option + M, or the key you chose) and leave it open for a full minute, moving through the submenus. The app must not say it "had stopped responding", and the menu must stay. Press a shortcut such as What's On while the menu is open: nothing happens and the menu stays (while the menu opened with its key is up, the app's shortcuts are not taken, so a finger that slips onto a neighbouring key opens nothing; the log notes "not taken: the app's menu is open"). Press the menu's own key again: no second menu opens on top. Close the menu with Escape: the shortcuts work again at once.
 - [ ] Check for Updates when there is one, or Save a Diagnostics Report: leave the dialog unanswered for a minute. The app stays, and the dialog is still there.
 - [ ] Open VoiceOver Lessons, start a lesson, then switch to another app without stopping it and type and navigate there for a while. VoiceOver feels as quick as with the lessons window closed. Back in the lessons window, the lesson still takes its keys.
 - [ ] Log out and in again (start at login on): within a few seconds the shortcuts work, even with a wireless headset still connecting.

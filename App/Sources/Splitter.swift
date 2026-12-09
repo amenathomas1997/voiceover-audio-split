@@ -77,9 +77,10 @@ func address(_ selector: AudioObjectPropertySelector,
 }
 
 func readValue<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                                   scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,
                                    default value: T) -> T {
     MainThreadRule.check("reading the sound system")
-    var addr = address(selector)
+    var addr = address(selector, scope: scope)
     var result = value
     var size = UInt32(MemoryLayout<T>.size)
     let status = AudioObjectGetPropertyData(object, &addr, 0, nil, &size, &result)

@@ -456,7 +456,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
                     return
                 }
-                VoiceCommand.checkOpening { NSApp.terminate(nil) }
+                // With --wired it opens the first USB microphone instead (a headset's on its
+                // USB receiver); with --long it listens for twelve seconds, time to say a sentence.
+                VoiceCommand.checkOpening(seconds: CommandLine.arguments.contains("--long") ? 12 : 4,
+                                          wired: CommandLine.arguments.contains("--wired")) { NSApp.terminate(nil) }
             }
             if CommandLine.arguments.contains("--ask"), AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
                 AVCaptureDevice.requestAccess(for: .audio) { _ in DispatchQueue.main.async { run() } }
@@ -1121,6 +1124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let menu = NSMenu()
             menuNeedsUpdate(menu)
             NSApp.activate()
+            // While the menu is up the app's shortcuts are not taken (see Hotkeys.menuIsOpen).
+            // Put back the moment `popUp` returns, however the menu was closed: a note left
+            // standing would stop every shortcut.
+            Hotkeys.menuIsOpen = true
+            defer { Hotkeys.menuIsOpen = false }
             menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
         }
     }
@@ -1165,7 +1173,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func showPalette() {
         paletteWindow = show(paletteWindow, title: String(localized: "Command Palette"), view: CommandPaletteView { [weak self] in
             self?.paletteWindow?.close()
-            // Give the keyboard back to the app that was in front.
+            // Give the keyboard back to the app that was in front. The command chosen runs a
+            // moment later and may speak, as VoiceOver says where the keyboard landed.
+            Announcer.keyboardIsGoingBack()
             NSApp.hide(nil)
         })
     }
@@ -1624,7 +1634,14 @@ final class ClosureMenuItem: NSMenuItem {
 
     required init(coder: NSCoder) { fatalError(String(localized: "not used")) }
 
-    @objc private func run() { handler() }
+    @objc private func run() {
+        // The menu has closed and the keyboard is going back to the app in front: what
+        // was chosen may speak, and VoiceOver is about to say where it landed (see Announcer).
+        Announcer.keyboardIsGoingBack()
+        // (A choice closes the menu, whoever else has or hasn't said so.)
+        Hotkeys.menuIsOpen = false
+        handler()
+    }
 }
 
 #if DEBUG

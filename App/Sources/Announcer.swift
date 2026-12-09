@@ -49,6 +49,8 @@ enum Announcer {
         queue.async {
             var notice: String?
             if !useSystemVoice && NSWorkspace.shared.isVoiceOverEnabled {
+                // After a choice in the menu, VoiceOver first says where the keyboard landed.
+                if waitForLanding() { markSpeaking(text) }
                 if sendToVoiceOver(text) { return }
                 notice = noticeAfterRefusal()
             }
@@ -58,6 +60,84 @@ enum Announcer {
                 // Said after the announcement itself, by the same voice.
                 if let notice { synthesizer.speak(AVSpeechUtterance(string: notice)) }
             }
+        }
+    }
+
+    // MARK: After a choice in the menu
+
+    /// The keyboard is on its way back to another app: a choice was made in the app's menu,
+    /// or one of its windows closed itself. VoiceOver then says where the keyboard landed
+    /// ("Mail, Inbox, table"), and whatever it was saying is cut off for that, an answer
+    /// this app has only just given included. (Found on 8 December 2026: What's Next on My
+    /// Calendar, chosen in the menu, began its answer and was cut off at once; Open My
+    /// Meeting's Link and the timers' list said, as far as could be heard, nothing at all.
+    /// The same commands by their keys, with no menu to close, were heard in full.)
+    ///
+    /// So the next announcement waits until VoiceOver has begun saying something new, or
+    /// has had long enough to: then it is the answer that cuts off "Mail, Inbox, table",
+    /// not the other way round.
+    struct Landing: Equatable {
+        /// VoiceOver needs a moment to notice: nothing is said sooner than this.
+        static let shortest: TimeInterval = 0.3
+        /// However quiet VoiceOver stays, the announcement is made by now.
+        static let longest: TimeInterval = 1.2
+        /// The wait when VoiceOver couldn't be asked what it had last said, so that a new
+        /// phrase can't be told from the old one: long enough for it to land, as a rule.
+        static let unheard: TimeInterval = 0.7
+        /// When the choice was made.
+        var began: Date
+        /// The last thing VoiceOver had said by then: the menu item's name, as a rule. Nil
+        /// when it couldn't be asked (it is asked sparingly: see Sparing).
+        var saidBefore: String?
+
+        /// Whether the announcement can be made at `now`, with `saying` the last thing
+        /// VoiceOver has said (nil when it didn't answer).
+        func isOver(at now: Date, saying: String?) -> Bool {
+            let waited = now.timeIntervalSince(began)
+            // (A clock put back counts as long enough.)
+            if waited >= Self.longest || waited < 0 { return true }
+            guard let saidBefore else { return waited >= Self.unheard }
+            guard waited >= Self.shortest, let saying else { return false }
+            return saying != saidBefore
+        }
+    }
+
+    /// Used on the announcer's queue only.
+    nonisolated(unsafe) private static var landing: Landing?
+
+    /// Call when a choice in the menu, or a window closing itself, sends the keyboard back
+    /// to another app, before what was chosen is done. From the main thread.
+    static func keyboardIsGoingBack() {
+        guard !UnderTests.isOn else { return }
+        let began = Date()
+        queue.async {
+            landing = nil
+            // Only VoiceOver cuts itself off: the Mac's own voice is heard over it.
+            guard !useSystemVoice, NSWorkspace.shared.isVoiceOverEnabled else { return }
+            landing = Landing(began: began, saidBefore: lastPhrase())
+        }
+    }
+
+    /// The last thing VoiceOver said; nil when it doesn't answer. On the announcer's queue.
+    private static func lastPhrase() -> String? {
+        var answer: String?
+        Sparing.ask(VoiceOverText.bundleID) { answer = VoiceOverText.run("return content of last phrase", logErrors: false, keep: true) }
+        return answer
+    }
+
+    /// Waits, when the keyboard is on its way back, until VoiceOver has said where it
+    /// landed. Only the first announcement after the choice waits: the ones behind it are
+    /// behind it anyway. True when it waited at all. On the announcer's queue.
+    private static func waitForLanding() -> Bool {
+        guard let waiting = landing else { return false }
+        landing = nil
+        var waited = false
+        while true {
+            let now = Date()
+            let asking = waiting.saidBefore != nil && now.timeIntervalSince(waiting.began) >= Landing.shortest
+            if waiting.isOver(at: now, saying: asking ? lastPhrase() : nil) { return waited }
+            Thread.sleep(forTimeInterval: 0.1)
+            waited = true
         }
     }
 

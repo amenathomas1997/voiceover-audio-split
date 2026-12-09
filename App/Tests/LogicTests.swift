@@ -1112,6 +1112,63 @@ final class VoiceCommandTests: XCTestCase {
         XCTAssertNil(MicrophoneTap.heardFormat(for: description(rate: 48000, channels: 0)))
     }
 
+    /// A microphone can be open, and delivering, and deliver nothing but silence: counting
+    /// the pieces of sound that arrive does not show it. The loudness of what arrived does.
+    func testHowLoudWhatAMicrophoneDeliveredWas() {
+        func loudness(of samples: [Float]) -> Loudness {
+            var loudness = Loudness()
+            samples.withUnsafeBufferPointer { loudness.add($0) }
+            return loudness
+        }
+        let nothing = Loudness()
+        XCTAssertFalse(nothing.isSilence, "nothing has arrived yet, which is not the same as silence")
+        XCTAssertNil(nothing.averageDecibels)
+        XCTAssertEqual(nothing.described, "nothing arrived")
+
+        let silence = loudness(of: [Float](repeating: 0, count: 512))
+        XCTAssertTrue(silence.isSilence)
+        XCTAssertNil(silence.loudestDecibels, "silence has no decibels")
+        XCTAssertEqual(silence.described, "silence (every sample zero)")
+
+        // As loud as a microphone can deliver: 0 dB, the top of the scale.
+        let full = loudness(of: [1, -1, 1, -1])
+        XCTAssertEqual(full.loudestDecibels ?? 1, 0, accuracy: 0.001)
+        XCTAssertEqual(full.averageDecibels ?? 1, 0, accuracy: 0.001)
+
+        // A tenth of that is 20 dB down. One loud moment is the loudest, not the average.
+        var quiet = loudness(of: [Float](repeating: 0.1, count: 999) + [-0.5])
+        XCTAssertFalse(quiet.isSilence)
+        XCTAssertEqual(quiet.loudestDecibels ?? 0, -6.02, accuracy: 0.01)
+        XCTAssertEqual(quiet.averageDecibels ?? 0, -19.9, accuracy: 0.1)
+        XCTAssertEqual(quiet.described, "loudest -6 dB, average -20 dB")
+        // Pieces add up to one measure.
+        [Float](repeating: 0, count: 1000).withUnsafeBufferPointer { quiet.add($0) }
+        XCTAssertEqual(quiet.samples, 2000)
+        XCTAssertEqual(quiet.loudestDecibels ?? 0, -6.02, accuracy: 0.01)
+        XCTAssertEqual(quiet.averageDecibels ?? 0, -22.9, accuracy: 0.1, "half of it silence: 3 dB down")
+    }
+
+    /// Voice commands measure the microphone every fifty seconds, all day. The log takes
+    /// the first measure, every turn from sound to silence or back, and one in twelve besides.
+    func testOnlySomeMeasuresOfLoudnessGoIntoTheLog() {
+        func loudness(_ sample: Float) -> Loudness {
+            var loudness = Loudness()
+            [Float](repeating: sample, count: 64).withUnsafeBufferPointer { loudness.add($0) }
+            return loudness
+        }
+        var log = LoudnessLog()
+        XCTAssertTrue(log.takes(loudness(0.1)), "the first")
+        let hour = (0..<71).map { _ in log.takes(loudness(0.1)) }
+        XCTAssertEqual(hour.filter { $0 }.count, 5, "an hour of the same: one every ten minutes")
+        XCTAssertTrue(hour[11], "the twelfth after the first")
+        XCTAssertFalse(hour[0])
+        // It turns silent: said at once, and not again until its turn comes or sound returns.
+        XCTAssertTrue(log.takes(loudness(0)))
+        XCTAssertFalse(log.takes(loudness(0)))
+        XCTAssertTrue(log.takes(loudness(0.1)), "sound is back")
+        XCTAssertFalse(log.takes(loudness(0.2)), "louder is not news")
+    }
+
     func testLaunchPhrase() {
         XCTAssertTrue(VoiceCommand.isLaunchCommand("Launch VoiceOver training"))
         XCTAssertTrue(VoiceCommand.isLaunchCommand("launch voice over training"))

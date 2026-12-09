@@ -50,6 +50,8 @@ enum Hotkeys {
         var modifier = ShortcutModifier.option
         var observer: KeyObserver?
         var answerWaiting = false
+        /// The app's own menu is open: the keys are the menu's for now.
+        var menuOpen = false
         /// The observer only works in this app's own windows, and whether the app is in front.
         var observerNeedsThisApp = false
         var appInFront = false
@@ -101,6 +103,20 @@ enum Hotkeys {
             shared.withLockUnchecked { $0.answerWaiting = waiting }
         }
     }
+    /// Whether the app's own menu, opened with its key, is up. While it is, the app's
+    /// shortcuts are not taken: the keys are the menu's, and a shortcut then is most likely
+    /// a finger that slipped. (Seen on 8 December 2026 in the log of the developer's Mac:
+    /// the key for Report a Bug to Apple, which is beside the menu's key, came six tenths
+    /// of a second after the menu's key, and its window opened underneath the open menu,
+    /// to be found later among "windows I never asked for". The menu's own key pressed a
+    /// second time opened a second menu on top of the first.) Only the menu opened with the
+    /// key is counted, because that one is put back in one certain place (see `popUpMenu`).
+    /// Set on the main thread.
+    static var menuIsOpen: Bool {
+        get { shared.withLockUnchecked { $0.menuOpen } }
+        set { shared.withLockUnchecked { $0.menuOpen = newValue } }
+    }
+
     /// Set, after taking the keys, by an observer that only works in one of this app's own
     /// windows (the lessons, practice, the typing trainer). While another app is in front
     /// such an observer isn't asked at all, so the keys typed there go straight on. Without
@@ -337,6 +353,11 @@ enum Hotkeys {
 
         // Swallow the key either way so held keys don't type into the focused app.
         swallowedKeys.insert(keyCode)
+        // With the app's own menu open, the key is taken and nothing is done: see `menuIsOpen`.
+        if state.menuOpen {
+            if !isRepeat { log("Shortcut: \(action) not taken: the app's menu is open.") }
+            return nil
+        }
         if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
             log("Shortcut: \(action)")
             if action == .command(.layer) { layerUntil = Date().addingTimeInterval(4) }

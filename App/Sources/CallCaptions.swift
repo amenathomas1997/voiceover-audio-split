@@ -288,11 +288,20 @@ final class CallCaptions: ObservableObject {
 
     // MARK: Showing
 
+    /// What the strip shows: the sentence being spoken, else the last finished one.
+    var shown: String { Self.shown(partial: partial, last: lines.last) }
+
+    nonisolated static func shown(partial: String, last: String?) -> String {
+        partial.isEmpty ? (last ?? String(localized: "Call captions are on")) : partial
+    }
+
     private func showPanel() {
         guard panel == nil, let screen = NSScreen.main else { return }
         let width = screen.visibleFrame.width * 0.9
-        // Above the VoiceOver captions strip, if that's on too.
-        let frame = NSRect(x: screen.visibleFrame.midX - width / 2, y: screen.visibleFrame.minY + 280, width: width, height: 220)
+        // Above the VoiceOver captions strip, if that's on too. Up to two fifths of the
+        // screen tall: the words keep their size and take the room they need.
+        let frame = NSRect(x: screen.visibleFrame.midX - width / 2, y: screen.visibleFrame.minY + 280,
+                           width: width, height: max(220, screen.visibleFrame.height * 0.4))
         let panel = overlayWindow(frame)
         panel.contentView = NSHostingView(rootView: CallCaptionView())
         panel.putOnScreen(takingKeyboard: false)
@@ -305,20 +314,24 @@ private struct CallCaptionView: View {
     @ObservedObject var preferences = Preferences.shared
 
     var body: some View {
-        VStack {
-            Spacer(minLength: 0)
-            Text(captions.partial.isEmpty ? (captions.lines.last ?? String(localized: "Call captions are on")) : captions.partial)
-                .font(.system(size: CGFloat(preferences.captionSize), weight: .semibold))
-                .foregroundStyle(preferences.readingTheme.foreground)
-                .lineLimit(3)
-                .truncationMode(.head)
-                .minimumScaleFactor(0.5)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity)
-                .background(preferences.readingTheme.background.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
-                .accessibilityLabel(String(localized: "Call captions"))
-                .accessibilityValue(captions.lines.last ?? "")
+        GeometryReader { space in
+            VStack {
+                Spacer(minLength: 0)
+                Text(captions.shown)
+                    .font(.system(size: CGFloat(preferences.captionSize), weight: .semibold))
+                    .foregroundStyle(preferences.readingTheme.foreground)
+                    // At the size the user chose, with the newest words kept when it is too long.
+                    .lineLimit(Captions.lines(textSize: CGFloat(preferences.captionSize), height: space.size.height))
+                    .truncationMode(.head)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(preferences.readingTheme.background.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
+                    .accessibilityLabel(String(localized: "Call captions"))
+                    // The words on screen. (It was the last finished sentence, which was
+                    // empty at first and behind the sentence being spoken after that.)
+                    .accessibilityValue(captions.shown)
+            }
         }
     }
 }

@@ -29,11 +29,11 @@ struct SetupGuideView: View {
                 Text(shortcutsAllowed
                      ? String(localized: "Done. Keyboard shortcuts are allowed.")
                      : String(localized: "Not allowed yet. Open Accessibility settings and turn on VoiceOver Audio Split."))
-                if !shortcutsAllowed {
-                    Button(String(localized: "Open Accessibility settings")) {
-                        // Asking first puts VoiceOver Audio Split in the list, ready to turn on.
-                        Permission.accessibility.ask { NSWorkspace.shared.open(Permission.accessibility.settingsURL) }
-                    }
+                // The button stays when the step is done: it used to vanish from under
+                // the keyboard, a second after the permission was given.
+                Button(String(localized: "Open Accessibility settings")) {
+                    // Asking first puts VoiceOver Audio Split in the list, ready to turn on.
+                    Permission.accessibility.ask { NSWorkspace.shared.open(Permission.accessibility.settingsURL) }
                 }
             }
 
@@ -65,7 +65,7 @@ struct SetupGuideView: View {
                     Permission.microphone.ask { microphoneAsked = true }
                 }
                 Text(String(localized: "If you chose Don't Allow before, your Mac won't ask again: turn VoiceOver Audio Split on in System Settings, Privacy and Security, Camera or Microphone."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
 
             Section(String(localized: "Step 5, optional: Voice commands")) {
@@ -101,7 +101,12 @@ struct SetupGuideView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 640)
-        .onReceive(timer) { _ in shortcutsAllowed = Hotkeys.isTrusted }
+        .windowSize(width: 520, height: 640)
+        .onReceive(timer) { _ in
+            let allowed = Hotkeys.isTrusted
+            // Said when it happens: the line changed on screen without a word.
+            if allowed, !shortcutsAllowed { Announcer.say(String(localized: "Done. Keyboard shortcuts are allowed.")) }
+            shortcutsAllowed = allowed
+        }
     }
 }

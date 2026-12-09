@@ -786,21 +786,21 @@ struct StudentsSection: View {
     var body: some View {
         Section(String(localized: "Students")) {
             Text(String(localized: "For trainers: each student keeps their own progress and session reports on this Mac. Me has the progress from before."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Picker(String(localized: "Student"), selection: Binding(get: { progress.currentID }, set: choose)) {
                 ForEach(progress.students) { Text($0.name).tag($0.id) }
             }
             HStack {
                 Button(String(localized: "Add Student…")) { name = ""; naming = .adding }
-                Button(String(localized: "Rename…")) { name = progress.current.name; naming = .renaming }
-                Button(String(localized: "Remove…")) { removing = true }
+                Button(String(localized: "Rename Student…")) { name = progress.current.name; naming = .renaming }
+                Button(String(localized: "Remove Student…")) { removing = true }
                     .disabled(progress.currentID == LessonProgress.meID)
             }
             Text(String(localized: "\(progress.sessions.count) sessions in \(progress.current.name)'s report"))
             HStack {
                 Button(String(localized: "Export Report as Text…")) { tell(progress.exportWithPanel(csv: false)) }
                 Button(String(localized: "Export Report as CSV…")) { tell(progress.exportWithPanel(csv: true)) }
-                Button(String(localized: "Copy Report")) {
+                Button(String(localized: "Copy Student's Report")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(progress.reportText(for: progress.currentID), forType: .string)
                     tell(String(localized: "\(progress.current.name)'s report copied."))
@@ -865,7 +865,7 @@ struct CustomLessonsSection: View {
         Section(String(localized: "Your lessons")) {
             if lessons.lessons.isEmpty {
                 Text(String(localized: "Lessons from a trainer appear here. Import a .voalesson file, or save the sample file to write your own."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
             ForEach(lessons.lessons) { custom in
                 HStack {

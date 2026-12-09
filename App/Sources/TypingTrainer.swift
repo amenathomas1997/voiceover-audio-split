@@ -133,6 +133,10 @@ enum KeyHints {
 }
 
 final class TypingTrainer: ObservableObject {
+    /// The practice words and sentences are English in every language of the app; the
+    /// window says so when the app is not in English.
+    static func wordsAreInAnotherLanguage(app language: String) -> Bool { !language.hasPrefix("en") }
+
     static let shared = TypingTrainer()
 
     @Published var running = false
@@ -367,10 +371,13 @@ struct TypingTrainerView: View {
                     if trainer.itemCount > 0 { Text(String(localized: "\(trainer.itemNumber) of \(trainer.itemCount)")) }
                     Button(String(localized: "Stop")) { trainer.stop() }
                     Text(String(localized: "Just type; there is no text field. Press Escape to stop."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .helpText()
                 }
             } else {
                 Section(String(localized: "Lessons")) {
+                    if TypingTrainer.wordsAreInAnotherLanguage(app: Bundle.main.preferredLocalizations.first ?? "en") {
+                        Text(String(localized: "The practice words and sentences are in English."))
+                    }
                     ForEach(TypingLesson.all) { lesson in
                         Button(lessonTitle(lesson)) { trainer.start(lesson) }
                     }
@@ -385,7 +392,7 @@ struct TypingTrainerView: View {
                     Button(String(localized: "Hear It")) { Tones.playTyping(correct: true) }
                     Toggle(String(localized: "Say each key I type correctly"), isOn: $trainer.sayEachKey)
                     Text(String(localized: "Finger hints are for the US English keyboard. Lessons build on each other, so start with the first."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .helpText()
                 }
                 if !trainer.result.isEmpty {
                     Section(String(localized: "Last result")) { Text(trainer.result) }

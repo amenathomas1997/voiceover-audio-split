@@ -240,7 +240,7 @@ struct PlaceMarkersSection: View {
     var body: some View {
         Section(String(localized: "Custom labels and place markers")) {
             Text(String(localized: "Label an unlabeled control, and its label is spoken whenever VoiceOver lands on it. Place markers save a spot on a web page to jump back to. Both are in the menu and the command palette, and can be given keys."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Text(String(localized: "\(preferences.customLabels.count) labels, \(preferences.placeMarkers.count) place markers"))
             ForEach(preferences.placeMarkers) { marker in
                 HStack {

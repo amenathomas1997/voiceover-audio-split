@@ -9,12 +9,47 @@
 import AppKit
 import AVFoundation
 import os
+import UserNotifications
 
 enum Announcer {
     private static let synthesizer = AVSpeechSynthesizer()
     private static let queue = DispatchQueue(label: "VoiceOverAudioSplit.announcer")
     /// While VoiceOver is silenced its voice can't be heard, so use the system voice.
+    /// (Also set while VoiceOver is being started again, when it must be left alone.)
     nonisolated(unsafe) static var useSystemVoice = false
+    /// VoiceOver is silenced, not away: the words go to it as well as to the Mac's voice.
+    /// Its sound is muted, but its braille display and its caption panel show them. They
+    /// went to the Mac's voice alone, so someone who reads by braille and had silenced
+    /// speech (in a meeting, say) got none of the app's answers.
+    nonisolated(unsafe) static var sendsSilentCopy = false
+    /// Until when VoiceOver is "saying" such a copy, which is not something beeps mode
+    /// should beep for: the Mac's voice is saying the same words aloud.
+    private static let silentCopy = OSAllocatedUnfairLock(initialState: Date.distantPast)
+    static var silentCopyUntil: Date { silentCopy.withLock { $0 } }
+
+    /// Whether VoiceOver is handed the words.
+    static func asksVoiceOver(voiceOverOn: Bool, macVoiceWanted: Bool, silentCopy: Bool) -> Bool {
+        voiceOverOn && (!macVoiceWanted || silentCopy)
+    }
+
+    /// Whether the Mac's own voice says them.
+    static func speaksItself(macVoiceWanted: Bool, voiceOverTook: Bool) -> Bool {
+        macVoiceWanted || !voiceOverTook
+    }
+
+    /// Whether they are shown on screen: when VoiceOver did not take them (it is off, or
+    /// refuses), the Mac's voice was the only place they went. A status message that is
+    /// only spoken is no message for someone who can't hear it.
+    static func showsWords(voiceOverTook: Bool, wanted: Bool) -> Bool {
+        wanted && !voiceOverTook
+    }
+
+    /// Whether announcements are reaching VoiceOver now, as far as the app knows.
+    static var reachesVoiceOver: Bool {
+        reaches(voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled, refusing: refusingSince.withLock { $0 } != nil)
+    }
+
+    static func reaches(voiceOverOn: Bool, refusing: Bool) -> Bool { voiceOverOn && !refusing }
 
     /// Announcements are asked for from the main thread and from the queues that look at
     /// devices, other apps and the camera, so the two notes below sit behind a lock.
@@ -47,19 +82,93 @@ enum Announcer {
         // Under the unit tests the words are noted, as above, and not said: `UnderTests`.
         guard !UnderTests.isOn else { return }
         queue.async {
+            let macVoiceWanted = useSystemVoice
+            let asks = asksVoiceOver(voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled, macVoiceWanted: macVoiceWanted, silentCopy: sendsSilentCopy)
+            // The Mac's voice, when it is the one wanted, does not wait for VoiceOver.
+            if macVoiceWanted { speakItself(text, shown: !asks) }
+            var took = false
             var notice: String?
-            if !useSystemVoice && NSWorkspace.shared.isVoiceOverEnabled {
+            if asks {
                 // After a choice in the menu, VoiceOver first says where the keyboard landed.
                 if waitForLanding() { markSpeaking(text) }
-                if sendToVoiceOver(text) { return }
-                notice = noticeAfterRefusal()
+                if macVoiceWanted { silentCopy.withLock { $0 = Date().addingTimeInterval(speakingSeconds(text) + 1) } }
+                took = sendToVoiceOver(text)
+                if !took {
+                    silentCopy.withLock { $0 = .distantPast }
+                    notice = noticeAfterRefusal()
+                }
             }
-            DispatchQueue.main.async {
-                synthesizer.stopSpeaking(at: .immediate)
-                synthesizer.speak(utterance(text))
-                // Said after the announcement itself, by the same voice.
-                if let notice { synthesizer.speak(utterance(notice)) }
+            guard !took else { return }
+            if macVoiceWanted {
+                // Already being said. VoiceOver did not take its copy: the words are shown
+                // instead, and the refusal is told after them.
+                if asks { tellAfter(text, notice: notice) }
+            } else {
+                speakItself(text, notice: notice, shown: true)
             }
+        }
+    }
+
+    /// The Mac's own voice says `text`, then `notice`. From any thread.
+    private static func speakItself(_ text: String, notice: String? = nil, shown: Bool) {
+        DispatchQueue.main.async {
+            synthesizer.stopSpeaking(at: .immediate)
+            synthesizer.speak(utterance(text))
+            if shown { show(text, notice: notice) }
+            tell(notice, after: text)
+        }
+    }
+
+    /// The Mac's voice is already saying `text`, and it turned out VoiceOver would not
+    /// take its copy: the words go on screen, and the refusal is said after them.
+    private static func tellAfter(_ text: String, notice: String?) {
+        DispatchQueue.main.async {
+            show(text, notice: notice)
+            tell(notice, after: text)
+        }
+    }
+
+    /// On the main thread: the refusal, said after the announcement itself by the same
+    /// voice, and a banner once it has been said.
+    private static func tell(_ notice: String?, after text: String) {
+        guard let notice else { return }
+        synthesizer.speak(utterance(notice))
+        postBanner(after: speakingSeconds(text) + speakingSeconds(notice) + 1)
+    }
+
+    /// On the main thread: the words on screen, when the user has not turned that off.
+    private static func show(_ text: String, notice: String?) {
+        MainActor.assumeIsolated {
+            guard showsWords(voiceOverTook: false, wanted: Preferences.shared.showSpokenWords) else { return }
+            SpokenWords.show([text, notice].compactMap { $0 }.joined(separator: " "))
+        }
+    }
+
+    /// Stops the Mac's own voice at once. VoiceOver is stopped with the Control key; its
+    /// own voice had nothing: a scanned page, read aloud for minutes, could only be
+    /// stopped by having the app say something else. From any thread.
+    static func stop() {
+        notes.withLock { $0.speakingUntil = Date() }
+        guard !UnderTests.isOn else { return }
+        DispatchQueue.main.async {
+            synthesizer.stopSpeaking(at: .immediate)
+            MainActor.assumeIsolated { SpokenWords.hide() }
+        }
+    }
+
+    /// The refusal as a notification banner as well, once the Mac's voice has said it.
+    /// VoiceOver reads a banner and shows it on a braille display even while it refuses
+    /// the app's own announcements: for someone who reads by braille it is the only way
+    /// to learn why the app has gone quiet. Nothing is asked for: where notifications
+    /// are not allowed, none is shown.
+    private static func postBanner(after seconds: TimeInterval) {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+            let content = UNMutableNotificationContent()
+            content.title = String(localized: "VoiceOver is not taking announcements")
+            content.body = String(localized: "VoiceOver Audio Split is using the Mac's own voice. To put it right, turn VoiceOver off and on again: press Command F5 twice.")
+            let request = UNNotificationRequest(identifier: "voiceover-refuses", content: content, trigger: nil)
+            UNUserNotificationCenter.current().add(request) { _ in }
         }
     }
 
@@ -267,6 +376,9 @@ enum Announcer {
         DispatchQueue.main.async {
             synthesizer.stopSpeaking(at: .immediate)
             synthesizer.speak(utterance(text))
+            MainActor.assumeIsolated {
+                if Preferences.shared.showSpokenWords { SpokenWords.show(text) }
+            }
         }
     }
 

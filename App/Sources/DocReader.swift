@@ -59,6 +59,19 @@ struct TextLayout {
 }
 
 final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+    /// The language a document is written in, when that is clear and it is not the
+    /// system's own: "fr" for a French document on an English Mac. Nil leaves the voice
+    /// the user chose for their own language alone.
+    static func otherLanguage(of text: String, system: String) -> String? {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(String(text.prefix(2000)))
+        guard let found = recognizer.dominantLanguage,
+              (recognizer.languageHypotheses(withMaximum: 1)[found] ?? 0) >= 0.8 else { return nil }
+        let code = found.rawValue
+        let own = system.split(separator: "-").first.map(String.init) ?? system
+        return code.split(separator: "-").first.map(String.init) == own ? nil : code
+    }
+
     static let shared = DocReaderModel()
 
     @Published private(set) var text = ""
@@ -207,6 +220,12 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         utteranceStart = offset
         position = offset
         let utterance = Announcer.utterance(ns.substring(from: offset)) // Under the volume limit.
+        // A document in another language is read by a voice for that language, not by
+        // the system's voice with the wrong pronunciation.
+        if let language = Self.otherLanguage(of: text, system: Locale.preferredLanguages.first ?? "en"),
+           let voice = AVSpeechSynthesisVoice(language: language) {
+            utterance.voice = voice
+        }
         let rate = Float(Preferences.shared.readerRate)
         utterance.rate = AVSpeechUtteranceMinimumSpeechRate
             + (AVSpeechUtteranceMaximumSpeechRate - AVSpeechUtteranceMinimumSpeechRate) * rate
@@ -299,8 +318,31 @@ struct DocReaderView: View {
         .onDisappear { model.stop() }
     }
 
+    /// One row when the window is wide enough for every name, else two. (In one row the
+    /// ten controls need about 1100 points; in a narrower window their names were cut to
+    /// a few letters.)
     private var controls: some View {
-        HStack {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                readingControls
+                Spacer()
+                fileControls
+            }
+            VStack(alignment: .leading) {
+                HStack {
+                    readingControls
+                    Spacer(minLength: 0)
+                }
+                HStack {
+                    fileControls
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+
+    private var readingControls: some View {
+        Group {
             Button(model.speaking && !model.paused ? String(localized: "Pause") : String(localized: "Read")) { model.togglePlay() }
                 .keyboardShortcut(.return, modifiers: .command)
             Button(String(localized: "Previous Sentence")) { model.step(sentences: -1) }
@@ -311,11 +353,18 @@ struct DocReaderView: View {
                 .keyboardShortcut(.upArrow, modifiers: .command)
             Button(String(localized: "Next Paragraph")) { model.step(paragraphs: 1) }
                 .keyboardShortcut(.downArrow, modifiers: .command)
-            Spacer()
+        }
+        .fixedSize()
+    }
+
+    private var fileControls: some View {
+        Group {
             Button(String(localized: "Paste Clipboard")) { model.loadClipboard() }
+                .fixedSize()
                 .keyboardShortcut("v", modifiers: [.command, .shift])
             Button(String(localized: "Open File…")) { choosingFile = true }
                 .keyboardShortcut("o", modifiers: .command)
+                .fixedSize()
             Menu(String(localized: "Save")) {
                 Button(String(localized: "Save as Text…")) { TextExport.save(model.text, as: .text, name: String(localized: "Document")) }
                 Button(String(localized: "Save as Word…")) { TextExport.save(model.text, as: .word, name: String(localized: "Document")) }

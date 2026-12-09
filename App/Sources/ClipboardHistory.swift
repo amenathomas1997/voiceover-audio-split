@@ -136,11 +136,12 @@ struct ClipboardHistoryView: View {
                 Button(String(localized: "Clear")) {
                     history.clear()
                     selection = nil
+                    Announcer.say(String(localized: "Cleared"))
                 }
                 .disabled(history.items.isEmpty)
             }
             Text(String(localized: "Press Return to copy the selected item again. Kept in memory only, never saved to disk. Passwords that password managers mark as private are left out."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
         .padding()
         .frame(width: 520, height: 480)

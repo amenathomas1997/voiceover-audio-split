@@ -172,6 +172,28 @@ Documents, camera tools, the assistant and braille (fifth batch):
 - [ ] Text to Braille, uncontracted, with "año café über": the preview shows a sign before each accented letter, and saving reports nothing left out. With contracted chosen and a paragraph of Spanish, a sentence under the grade says the contractions follow English rules.
 - [ ] Automatic image descriptions on, resting on a picture the Mac's model declines: it says once that the picture could not be described.
 
+What is said is shown, and what is shown is said (sixth batch, the WCAG findings):
+
+- [ ] With a braille display: turn on Silence VoiceOver and ask for the status. The Mac's voice says it and the braille display shows it. With beeps mode on, there is no beep for it.
+- [ ] Turn VoiceOver off and ask for the status: the words show in a strip at the bottom of the screen for a few seconds. In Settings, Low vision, turn off "Show the words on screen when the Mac's own voice speaks": no strip.
+- [ ] Turn VoiceOver off and on at the lock screen, unlock, and set a timer for one minute: when it goes off a banner shows, and a notification says VoiceOver is not taking announcements.
+- [ ] With VoiceOver off, scan a page in Scan and Read and press Stop Speaking: the Mac's voice stops at once. The same with Stop the Mac's Own Voice in the Speech menu.
+- [ ] Command palette: type "mute" and wait a second. It says how many commands and names the first. Type "zzzz" and press Return: it says there are no matching commands. The same in Switch to a Window.
+- [ ] Settings, Presets: Restore default presets asks first. Cancel leaves your presets. Restore says the presets were restored.
+- [ ] Scan to Accessible PDF: scan a page, press Done and Save, and press Escape in the save panel. It says the pages are still here, and Pages scanned still says 1. Start Over asks first.
+- [ ] Timers and Reminders with two timers: Cancel all asks first.
+- [ ] In a call, with voice commands off, choose Leave Meeting: Escape answers Stay. With an update on offer from Check for Updates: Escape answers Later.
+- [ ] Do It for Me: ask it to press a button, wait two minutes, then press Return. The button is pressed, and "Pressed" is in What happened.
+- [ ] Large-print captions at size 96 with a long phrase: the text stays at 96 and takes more lines. Turn on "Show captions at the top of the screen": the strip moves to the top.
+- [ ] Light detector: cover the camera, then point it at a lamp. It says dark, then bright or very bright.
+- [ ] Settings, Permissions: for a permission not asked yet, press its Ask button and choose Allow. It says the permission is allowed, and the keyboard stays on the same button.
+- [ ] Settings, Command keys: give a command the key that Open the Menu has. It says what Open the Menu has now.
+- [ ] With the display set to larger text: Settings and Lessons open inside the screen, can be resized, and every row can be reached by scrolling.
+- [ ] Doc Reader in a narrow window: the controls are on two rows with their names in full. Try the two steppers in its Display menu.
+- [ ] By eye, in the light appearance: the notes under the settings are easy to read, and nothing is cut off where a note now takes more lines.
+- [ ] Translate into German with VoiceOver on: the translation is read as German. With a language that is not downloaded and Wi-Fi off: the problem stays in the window.
+- [ ] Doc Reader with a French text on an English Mac: it is read by a French voice.
+
 ## Staying alive
 
 These are the faults that once left the app stuck, slow, or starting itself again. Each takes a minute or two.

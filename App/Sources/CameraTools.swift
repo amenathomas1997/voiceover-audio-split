@@ -433,6 +433,38 @@ enum LightDetector {
 
     static var isRunning: Bool { feed.isRunning }
 
+    /// The light in words. The tone alone said nothing to someone who cannot hear it, and
+    /// nothing reached a braille display.
+    enum Level: Int, CaseIterable {
+        case dark, dim, bright, veryBright
+
+        var name: String {
+            switch self {
+            case .dark: String(localized: "Dark")
+            case .dim: String(localized: "Dim")
+            case .bright: String(localized: "Bright")
+            case .veryBright: String(localized: "Very bright")
+            }
+        }
+    }
+
+    /// Where one level ends and the next begins, for a brightness from 0 to 1.
+    static let edges: [Double] = [0.08, 0.3, 0.7]
+
+    /// The level for a brightness. A light right at the edge of two levels stays in the
+    /// one it `was`, so the two words are not said in turn.
+    static func level(forBrightness brightness: Double, was: Level? = nil) -> Level {
+        let index = edges.filter { brightness >= $0 }.count
+        if let was, abs(index - was.rawValue) == 1, abs(brightness - edges[min(index, was.rawValue)]) < 0.03 { return was }
+        return Level(rawValue: index) ?? .veryBright
+    }
+
+    /// The level last said, and when. On the camera's queue.
+    nonisolated(unsafe) private static var said: Level?
+    nonisolated(unsafe) private static var saidAt = Date.distantPast
+    /// A level is said when it changes, and not more often than this.
+    static let wordsEvery: TimeInterval = 2
+
     static func toggle() {
         isRunning ? stop(announce: true) : start()
     }
@@ -450,10 +482,20 @@ enum LightDetector {
     }
 
     private static func start() {
-        Announcer.say(String(localized: "Light detector on. The tone rises with more light."))
+        Announcer.say(String(localized: "Light detector on. The tone rises with more light, and the level is said when it changes."))
+        said = nil
+        // The first word waits until the sentence above has been said.
+        saidAt = Date().addingTimeInterval(4)
         feed.start({ pixels in
             let color = CameraFeed.averageColor(pixels, centerFraction: 0.8)
-            frequency = tone(forBrightness: (color.r + color.g + color.b) / 3)
+            let brightness = (color.r + color.g + color.b) / 3
+            frequency = tone(forBrightness: brightness)
+            let now = level(forBrightness: brightness, was: said)
+            if now != said, Date().timeIntervalSince(saidAt) >= wordsEvery {
+                said = now
+                saidAt = Date()
+                Announcer.say(now.name)
+            }
         }, started: {
             // Start the tone once pictures arrive (after any permission question),
             // and after the announcement, so it doesn't talk over it.

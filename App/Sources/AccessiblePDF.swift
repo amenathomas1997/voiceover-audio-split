@@ -449,9 +449,19 @@ enum AccessiblePDF {
     }
 
     /// Asks where to save, writes the PDF, then checks it and says what was found.
-    @MainActor static func save(_ pages: [[Block]], name: String?, notes: [String] = []) {
+    /// How a save ended. `PDFScanModel` keeps its pages unless the file was written.
+    enum SaveOutcome: Equatable { case saved, cancelled, failed, nothingToSave }
+
+    /// Asks where, then makes and writes the PDF. With `finished`, the outcome and the
+    /// words for it go there and are not said here; without it they are said.
+    @MainActor static func save(_ pages: [[Block]], name: String?, notes: [String] = [],
+                                finished: (@MainActor (SaveOutcome, String) -> Void)? = nil) {
         let pages = pages.filter { !$0.isEmpty }
-        guard !pages.isEmpty else { return Announcer.say(String(localized: "No text was found, so there's nothing to save.")) }
+        guard !pages.isEmpty else {
+            let nothing = String(localized: "No text was found, so there's nothing to save.")
+            if let finished { return finished(.nothingToSave, nothing) }
+            return Announcer.say(nothing)
+        }
         let title = title(for: pages) ?? String(localized: "Scanned document")
         let panel = NSSavePanel()
         let base = (name ?? title).replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
@@ -460,15 +470,18 @@ enum AccessiblePDF {
         panel.canCreateDirectories = true
         panel.message = String(localized: "Save the accessible PDF")
         NSApp.activate()
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let url = panel.url else {
+            finished?(.cancelled, "")
+            return
+        }
         // Drawing every page, writing the file and reading it back to check it took
         // seconds for a long document, on the main thread. Only the panel needs that thread.
         let notice = StillWorking(String(localized: "Still making the PDF…"))
         Task.detached(priority: .userInitiated) {
-            let spoken = write(pages, title: title, to: url, notes: notes)
+            let result = wrote(pages, title: title, to: url, notes: notes)
             await MainActor.run {
                 notice.done()
-                Announcer.say(spoken)
+                if let finished { finished(result.saved ? .saved : .failed, result.spoken) } else { Announcer.say(result.spoken) }
             }
         }
     }
@@ -476,12 +489,17 @@ enum AccessiblePDF {
     /// Makes the PDF, writes it, then reads it back and checks it. Returns what to say.
     /// For any thread but the main one.
     nonisolated static func write(_ pages: [[Block]], title: String, to url: URL, notes: [String] = []) -> String {
+        wrote(pages, title: title, to: url, notes: notes).spoken
+    }
+
+    /// The same, with whether the file was written.
+    nonisolated static func wrote(_ pages: [[Block]], title: String, to url: URL, notes: [String] = []) -> (saved: Bool, spoken: String) {
         MainThreadRule.check("making a PDF")
-        guard let data = document(pages: pages, title: title) else { return String(localized: "Couldn't make the PDF") }
+        guard let data = document(pages: pages, title: title) else { return (false, String(localized: "Couldn't make the PDF")) }
         do {
             try data.write(to: url, options: .atomic)
         } catch {
-            return String(localized: "Couldn't save the file")
+            return (false, String(localized: "Couldn't save the file"))
         }
         let headings = pages.joined().filter { if case .heading = $0 { true } else { false } }.count
         var spoken = String(localized: "Saved \(url.lastPathComponent). Headings found: \(headings).")
@@ -489,7 +507,7 @@ enum AccessiblePDF {
             spoken += " " + DocumentCheck.summary(DocumentCheck.checkPDF(saved), name: url.deletingPathExtension().lastPathComponent)
         }
         // After the check, which looks at tags, title and language and cannot know these.
-        return ([spoken] + notes).joined(separator: " ")
+        return (true, ([spoken] + notes).joined(separator: " "))
     }
 
     private static var window: NSWindow?
@@ -564,14 +582,32 @@ final class PDFScanModel: ObservableObject {
         report(String(localized: "Page \(pages.count) added. Press Next Page for another, or Done to save."))
     }
 
-    /// Saves every page scanned so far as one PDF, then starts fresh.
+    /// Saves every page scanned so far as one PDF, and starts fresh once the file is
+    /// written. (The pages used to be dropped as soon as the save panel opened: Escape
+    /// in that panel by mistake, or a file that could not be written, and twelve scanned
+    /// pages were gone without a word.)
     func done() {
         stopCamera()
         guard !pages.isEmpty else { return report(String(localized: "No pages yet. Press Scan Page first.")) }
         let finished = pages.map(AccessiblePDF.blocks)
-        AccessiblePDF.save(finished, name: nil, notes: AccessiblePDF.notes(columns: pages.contains(where: AccessiblePDF.hasColumns), pictures: false))
-        pages = []
-        status = String(localized: "Press Scan Page, then hold the first page up to the camera.")
+        let notes = AccessiblePDF.notes(columns: pages.contains(where: AccessiblePDF.hasColumns), pictures: false)
+        AccessiblePDF.save(finished, name: nil, notes: notes) { [weak self] outcome, spoken in
+            guard let self else { return }
+            if Self.clearsPages(after: outcome) { pages = [] }
+            report(Self.words(after: outcome, spoken: spoken))
+        }
+    }
+
+    /// Only a written file lets the pages go.
+    nonisolated static func clearsPages(after outcome: AccessiblePDF.SaveOutcome) -> Bool { outcome == .saved }
+
+    /// What the window shows and the app says once a save has ended.
+    nonisolated static func words(after outcome: AccessiblePDF.SaveOutcome, spoken: String) -> String {
+        switch outcome {
+        case .saved, .nothingToSave: spoken
+        case .cancelled: String(localized: "Not saved. The pages you scanned are still here: press Done and Save to try again.")
+        case .failed: spoken + " " + String(localized: "The pages you scanned are still here: press Done and Save to try again.")
+        }
     }
 
     /// Throws away the pages scanned so far.
@@ -595,6 +631,7 @@ final class PDFScanModel: ObservableObject {
 
 struct PDFScanView: View {
     @ObservedObject var model = PDFScanModel.shared
+    @State private var askingToStartOver = false
 
     var body: some View {
         Form {
@@ -609,18 +646,24 @@ struct PDFScanView: View {
                         .disabled(model.pages.isEmpty)
                     Button(String(localized: "Stop Scanning")) { model.stopCamera() }
                         .disabled(!model.scanning)
-                    Button(String(localized: "Start Over")) { model.startOver() }
+                    Button(String(localized: "Start Over…")) { askingToStartOver = true }
                         .disabled(model.pages.isEmpty)
                 }
                 Button(String(localized: "Make a File Accessible…")) { AccessiblePDF.makeFromFile() }
             }
             Section {
                 Text(String(localized: "The PDF gets real text, headings, bookmarks, a title and its language. Headings are guessed from larger text, so check them. Text is recognized on your Mac; pictures are never saved or sent anywhere."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
         }
         .formStyle(.grouped)
         .frame(width: 520, height: 360)
         .onDisappear { model.stopCamera() }
+        .alert(String(localized: "Throw away the pages you scanned?"), isPresented: $askingToStartOver) {
+            Button(String(localized: "Throw Away"), role: .destructive) { model.startOver() }
+            Button(String(localized: "Keep Them"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "They have not been saved."))
+        }
     }
 }

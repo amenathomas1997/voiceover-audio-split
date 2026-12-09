@@ -1098,3 +1098,190 @@ final class DecemberAuditDocumentAndCameraTests: XCTestCase {
         XCTAssertNil(Braille.languageNote(for: "Hola", grade: .contracted), "too short to tell")
     }
 }
+
+// MARK: - The WCAG 2.2 findings: what is said is also shown, and what is shown is also said
+
+final class DecemberAuditAccessTests: XCTestCase {
+    /// With VoiceOver silenced, every announcement went to the Mac's own voice alone: a
+    /// braille reader who had silenced speech got none of the app's answers. The words now
+    /// go to VoiceOver as well (its sound is muted, its braille is not).
+    func testSilencedAnnouncementsStillGoToVoiceOver() {
+        XCTAssertTrue(Announcer.asksVoiceOver(voiceOverOn: true, macVoiceWanted: true, silentCopy: true))
+        XCTAssertFalse(Announcer.asksVoiceOver(voiceOverOn: true, macVoiceWanted: true, silentCopy: false),
+                       "while VoiceOver is being started again it is left alone")
+        XCTAssertTrue(Announcer.asksVoiceOver(voiceOverOn: true, macVoiceWanted: false, silentCopy: false))
+        XCTAssertFalse(Announcer.asksVoiceOver(voiceOverOn: false, macVoiceWanted: true, silentCopy: true))
+        // The Mac's voice speaks when it is the one wanted, or when VoiceOver did not take the words.
+        XCTAssertTrue(Announcer.speaksItself(macVoiceWanted: true, voiceOverTook: true))
+        XCTAssertTrue(Announcer.speaksItself(macVoiceWanted: false, voiceOverTook: false))
+        XCTAssertFalse(Announcer.speaksItself(macVoiceWanted: false, voiceOverTook: true))
+    }
+
+    /// Words that only the Mac's voice said were nowhere to be seen. They are shown when
+    /// VoiceOver did not take them, unless the user turned that off, and a reminder's
+    /// banner is no longer hidden when VoiceOver refuses the app's announcements.
+    func testWordsOnlyTheMacsVoiceSaidAreShown() {
+        XCTAssertTrue(Announcer.showsWords(voiceOverTook: false, wanted: true))
+        XCTAssertFalse(Announcer.showsWords(voiceOverTook: true, wanted: true))
+        XCTAssertFalse(Announcer.showsWords(voiceOverTook: false, wanted: false))
+        XCTAssertTrue(Announcer.reaches(voiceOverOn: true, refusing: false))
+        XCTAssertFalse(Announcer.reaches(voiceOverOn: true, refusing: true), "the banner is the only place the reminder appears")
+        XCTAssertFalse(Announcer.reaches(voiceOverOn: false, refusing: false))
+        // They stay long enough to be read, and longer for more words.
+        XCTAssertGreaterThanOrEqual(SpokenWords.seconds(for: "Done"), 5)
+        let long = Array(repeating: "word", count: 40).joined(separator: " ")
+        XCTAssertGreaterThan(SpokenWords.seconds(for: long), SpokenWords.seconds(for: "Done"))
+    }
+
+    /// The Mac's own voice could only be stopped by having the app say something else.
+    func testTheMacsOwnVoiceCanBeStopped() {
+        Announcer.say(Array(repeating: "word", count: 60).joined(separator: " "))
+        XCTAssertGreaterThan(Announcer.speakingUntil, Date().addingTimeInterval(10))
+        Announcer.stop()
+        XCTAssertLessThanOrEqual(Announcer.speakingUntil, Date().addingTimeInterval(0.5), "voice commands listen again at once")
+        XCTAssertNil(Command.stopSpeaking.defaultKey, "in the menu and the palette; a key can be given in Settings")
+        XCTAssertFalse(Command.stopSpeaking.title.isEmpty)
+    }
+
+    /// The line under a search box changed without a word, and Return ran a command, or
+    /// switched to a window, that the user had not heard named.
+    func testSearchBoxesSayWhatReturnWillDo() {
+        XCTAssertEqual(SearchWords.commands(count: 0, first: nil), String(localized: "No matching commands"))
+        XCTAssertEqual(SearchWords.windows(count: 0, first: nil), String(localized: "No matching windows"))
+        let commands = SearchWords.commands(count: 3, first: "Scan and read")
+        XCTAssertTrue(commands.contains("3") && commands.contains("Scan and read"), commands)
+        XCTAssertTrue(SearchWords.commands(count: 1, first: "Mute").contains("Mute"))
+        let windows = SearchWords.windows(count: 2, first: "Safari: Apple")
+        XCTAssertTrue(windows.contains("2") && windows.contains("Safari: Apple"), windows)
+    }
+
+    /// Choosing a key another command had took it from that command in silence.
+    func testAKeyTakenFromAnotherCommandIsSaid() {
+        XCTAssertTrue(SettingsView.keyMoved(other: "Open the menu", to: "J").contains("Open the menu"))
+        XCTAssertTrue(SettingsView.keyMoved(other: "Open the menu", to: "J").contains("J"))
+        XCTAssertNotEqual(SettingsView.keyMoved(other: "Open the menu", to: nil), SettingsView.keyMoved(other: "Open the menu", to: "J"))
+    }
+
+    /// Each Restore button asks first, says what will be lost, and says when it is done.
+    func testEveryRestoreAsksFirst() {
+        for choice in RestoreChoice.allCases {
+            XCTAssertTrue(choice.question.hasSuffix("?"), choice.question)
+            XCTAssertFalse(choice.consequence.isEmpty)
+            XCTAssertFalse(choice.done.isEmpty)
+        }
+        XCTAssertEqual(Set(RestoreChoice.allCases.map(\.question)).count, RestoreChoice.allCases.count)
+        XCTAssertEqual(Set(RestoreChoice.allCases.map(\.done)).count, RestoreChoice.allCases.count)
+    }
+
+    /// Scanned pages were dropped as soon as the save panel opened: Escape in it, or a
+    /// file that could not be written, and every page was gone without a word.
+    func testScannedPagesAreKeptUntilTheFileIsWritten() {
+        XCTAssertTrue(PDFScanModel.clearsPages(after: .saved))
+        for outcome in [AccessiblePDF.SaveOutcome.cancelled, .failed, .nothingToSave] {
+            XCTAssertFalse(PDFScanModel.clearsPages(after: outcome), "\(outcome)")
+        }
+        XCTAssertEqual(PDFScanModel.words(after: .saved, spoken: "Saved Bill.pdf."), "Saved Bill.pdf.")
+        XCTAssertFalse(PDFScanModel.words(after: .cancelled, spoken: "").isEmpty, "the window and the voice both say the pages are kept")
+        XCTAssertTrue(PDFScanModel.words(after: .failed, spoken: "Couldn't save the file").hasPrefix("Couldn't save the file"))
+        XCTAssertGreaterThan(PDFScanModel.words(after: .failed, spoken: "Couldn't save the file").count, "Couldn't save the file".count)
+        // A file that cannot be written is reported as not saved.
+        let nowhere = URL(fileURLWithPath: "/nonexistent-\(UUID().uuidString)/Bill.pdf")
+        let written = expectation(description: "written")
+        DispatchQueue.global().async {
+            let result = AccessiblePDF.wrote([[.heading(level: 1, text: "Bill"), .paragraph("The amount due is 42 dollars.")]], title: "Bill", to: nowhere)
+            XCTAssertFalse(result.saved)
+            XCTAssertFalse(result.spoken.isEmpty)
+            written.fulfill()
+        }
+        wait(for: [written], timeout: 30)
+    }
+
+    /// Do It for Me's offer ran out a minute after it was made, before it had been read
+    /// out, and the late Return heard only "Cancelled".
+    func testAnOfferedPressLastsAndSaysWhenItHasRunOut() {
+        let now = Date()
+        XCTAssertGreaterThanOrEqual(DoItModel.offerSeconds, 300)
+        XCTAssertTrue(DoItModel.offerIsGood(since: now.addingTimeInterval(-DoItModel.offerSeconds + 1), now: now))
+        XCTAssertFalse(DoItModel.offerIsGood(since: now.addingTimeInterval(-DoItModel.offerSeconds - 1), now: now))
+        XCTAssertTrue(DoItModel.expiredMessage.contains("\(Int(DoItModel.offerSeconds / 60))"), DoItModel.expiredMessage)
+    }
+
+    /// Captions were drawn at as little as half the size the user chose, to fit three
+    /// lines into a fixed strip, and could only sit at the bottom of the screen.
+    func testCaptionsKeepTheChosenSizeAndCanSitAtTheTop() {
+        XCTAssertEqual(Captions.lines(textSize: 40, height: 450), 8)
+        XCTAssertEqual(Captions.lines(textSize: 96, height: 372), 2)
+        XCTAssertEqual(Captions.lines(textSize: 96, height: 50), 1, "never none")
+        let screen = NSRect(x: 0, y: 40, width: 1440, height: 800)
+        let bottom = Captions.frame(in: screen, atTop: false), top = Captions.frame(in: screen, atTop: true)
+        XCTAssertEqual(bottom.width, 1296, accuracy: 0.5)
+        XCTAssertEqual(bottom.minY, 60, accuracy: 0.5)
+        XCTAssertEqual(top.maxY, screen.maxY - 20, accuracy: 0.5)
+        XCTAssertTrue(screen.contains(top) && screen.contains(bottom))
+    }
+
+    /// The call-caption strip told assistive technology the last finished sentence, not
+    /// the words on screen.
+    func testTheCallCaptionValueIsWhatIsShown() {
+        XCTAssertEqual(CallCaptions.shown(partial: "and then we", last: "Good morning."), "and then we")
+        XCTAssertEqual(CallCaptions.shown(partial: "", last: "Good morning."), "Good morning.")
+        XCTAssertFalse(CallCaptions.shown(partial: "", last: nil).isEmpty)
+    }
+
+    /// The light detector answered with a pitch and nothing else.
+    func testTheLightLevelIsSaidInWords() {
+        XCTAssertEqual(LightDetector.level(forBrightness: 0), .dark)
+        XCTAssertEqual(LightDetector.level(forBrightness: 0.2), .dim)
+        XCTAssertEqual(LightDetector.level(forBrightness: 0.5), .bright)
+        XCTAssertEqual(LightDetector.level(forBrightness: 0.9), .veryBright)
+        // A light at the edge of two levels keeps the level it had.
+        XCTAssertEqual(LightDetector.level(forBrightness: 0.09, was: .dark), .dark)
+        XCTAssertEqual(LightDetector.level(forBrightness: 0.07, was: .dim), .dim)
+        XCTAssertEqual(LightDetector.level(forBrightness: 0.2, was: .dark), .dim)
+        XCTAssertEqual(LightDetector.level(forBrightness: 0.9, was: .dark), .veryBright)
+        XCTAssertEqual(Set(LightDetector.Level.allCases.map(\.name)).count, 4)
+    }
+
+    /// A permission's row changed to "allowed" without a word.
+    func testAPermissionThatChangesIsSaid() {
+        XCTAssertTrue(PermissionsModel.changes(from: [:], to: [.microphone: .allowed]).isEmpty, "the first look says nothing")
+        let changed = PermissionsModel.changes(from: [.microphone: .notAsked, .camera: .allowed], to: [.microphone: .allowed, .camera: .allowed])
+        XCTAssertEqual(changed.count, 1)
+        XCTAssertTrue(changed[0].contains(Permission.microphone.title), changed[0])
+        XCTAssertTrue(PermissionsModel.changes(from: [.camera: .allowed], to: [.camera: .allowed]).isEmpty)
+    }
+
+    /// Settings, Lessons and the setup guide were taller than a display set to larger text.
+    func testAWindowOpensNoLargerThanTheScreen() {
+        XCTAssertEqual(ReusableWindow.fitted(NSSize(width: 830, height: 748), into: NSSize(width: 1147, height: 665)), NSSize(width: 830, height: 665))
+        XCTAssertEqual(ReusableWindow.fitted(NSSize(width: 520, height: 420), into: NSSize(width: 1147, height: 665)), NSSize(width: 520, height: 420))
+    }
+
+    /// A failed translation was spoken once and left no trace in the window; the result
+    /// carried no language for VoiceOver or braille.
+    func testTranslateKeepsItsProblemsAndMarksItsLanguage() {
+        let model = TranslateModel()
+        model.report("Couldn't translate that.")
+        XCTAssertEqual(model.status, "Couldn't translate that.")
+        XCTAssertEqual(Announcer.lastText, "Couldn't translate that.")
+        XCTAssertEqual(TranslateModel.marked("Guten Tag", language: "de").languageIdentifier, "de")
+    }
+
+    /// Doc Reader read a French document with the system's voice.
+    func testADocumentInAnotherLanguageGetsAVoiceForIt() {
+        let french = "Demain matin nous emmenons les enfants à l'école, puis nous achèterons du pain à la boulangerie du coin de la rue."
+        let english = "Tomorrow morning we are taking the children to school, and afterwards we will buy bread at the bakery on the corner."
+        XCTAssertEqual(DocReaderModel.otherLanguage(of: french, system: "en-US"), "fr")
+        XCTAssertNil(DocReaderModel.otherLanguage(of: french, system: "fr-CA"), "the user's own voice is left alone")
+        XCTAssertNil(DocReaderModel.otherLanguage(of: english, system: "en-GB"))
+        XCTAssertNil(DocReaderModel.otherLanguage(of: "", system: "en-US"))
+    }
+
+    /// Colour names were English in every language, and the typing words still are: the
+    /// window says so when the app is in another language.
+    func testNamesAndWordsInAnotherLanguageAreOwnedUpTo() {
+        XCTAssertEqual(Set(FrameColor.allCases.map(\.title)).count, FrameColor.allCases.count)
+        XCTAssertTrue(TypingTrainer.wordsAreInAnotherLanguage(app: "de"))
+        XCTAssertFalse(TypingTrainer.wordsAreInAnotherLanguage(app: "en"))
+    }
+}

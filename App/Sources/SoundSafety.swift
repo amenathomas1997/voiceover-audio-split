@@ -156,8 +156,10 @@ private struct SoundSafetyView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(String(localized: "You changed \(ListFormatter.localizedString(byJoining: safety.changes))."))
                 .font(.headline)
+            // (Its accessibility label used to be fixed at the full time: with 12 seconds
+            // left, VoiceOver still read "goes back in 60 seconds".)
             Text(String(localized: "Keep this sound setting? If you do nothing, it goes back in \(safety.secondsLeft) seconds."))
-                .accessibilityLabel(String(localized: "Keep this sound setting? If you do nothing, it goes back in \(SoundSafety.seconds) seconds."))
+                .accessibilityAddTraits(.updatesFrequently)
             HStack {
                 Spacer()
                 Button(String(localized: "Go Back")) { safety.undo() }

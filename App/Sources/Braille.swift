@@ -317,7 +317,7 @@ struct BrailleView: View {
                 Button(String(localized: "Save as Braille File…")) { save() }
                     .disabled(saving || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Text(String(localized: "Unified English Braille, as a .brf file for embossers and notetakers. The text starts as what's on the clipboard."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
             Section(String(localized: "Preview")) {
                 Text(preview)

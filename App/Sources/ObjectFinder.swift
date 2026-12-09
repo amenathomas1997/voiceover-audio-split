@@ -529,9 +529,9 @@ struct ObjectFinderView: View {
             Section {
                 Toggle(String(localized: "The camera faces me"), isOn: $facesYou)
                 Text(String(localized: "Leave this on for a Mac camera or an iPhone on the Mac. Turn it off if you point the camera away from you, so left and right are the right way round."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
                 Text(String(localized: "People, pets and words are found with a direction. Other things are only recognized in the picture, without a direction. Pictures are checked on your Mac and never saved or sent anywhere. The finder stops after a minute."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
         }
         .formStyle(.grouped)

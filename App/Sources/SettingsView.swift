@@ -64,7 +64,46 @@ final class SettingsNavigation: ObservableObject {
     }
 }
 
+/// One of the three "Restore default…" buttons. Each replaced what the user had made at
+/// one press, without a question or a word afterwards.
+enum RestoreChoice: String, Identifiable, CaseIterable {
+    case presets, callApps, keys
+
+    var id: String { rawValue }
+
+    var question: String {
+        switch self {
+        case .presets: String(localized: "Restore the default presets?")
+        case .callApps: String(localized: "Restore the default call apps?")
+        case .keys: String(localized: "Restore the default keys?")
+        }
+    }
+
+    var consequence: String {
+        switch self {
+        case .presets: String(localized: "The presets you made are removed, and apps and websites stop using them.")
+        case .callApps: String(localized: "The apps you added are taken off the list, and the ones you removed come back.")
+        case .keys: String(localized: "Every key you chose for a command goes back to the key it came with.")
+        }
+    }
+
+    var done: String {
+        switch self {
+        case .presets: String(localized: "Presets restored to the defaults.")
+        case .callApps: String(localized: "Call apps restored to the defaults.")
+        case .keys: String(localized: "Keys restored to the defaults.")
+        }
+    }
+}
+
 struct SettingsView: View {
+    /// What is said when choosing a key takes it from another command: that command gets
+    /// the key this one had, or is left without one. (It happened without a word.)
+    static func keyMoved(other: String, to key: String?) -> String {
+        if let key { return String(localized: "\(other) now has the key \(key).") }
+        return String(localized: "\(other) now has no key.")
+    }
+
     /// Whether the speech device pop-up needs a row for a chosen device that isn't
     /// among the connected ones.
     static func needsRow(saved: String, connected: [String]) -> Bool { !saved.isEmpty && !connected.contains(saved) }
@@ -77,6 +116,7 @@ struct SettingsView: View {
     @State private var appToAdd = ""
     @State private var ruleAppToAdd = ""
     @State private var newPresetName = ""
+    @State private var restoring: RestoreChoice?
     @State private var presetAppToAdd = ""
     @State private var apiKey = ""
     @State private var hasAPIKey = APIKey.isSet
@@ -112,10 +152,31 @@ struct SettingsView: View {
             }
             .frame(width: Self.sectionsWidth)
         }
-        .frame(height: 720)
+        .frame(minHeight: 400, idealHeight: 720, maxHeight: .infinity)
         .background { categoryKeys }
+        .alert(restoring?.question ?? "", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }),
+               presenting: restoring) { choice in
+            Button(String(localized: "Restore"), role: .destructive) { restore(choice) }
+            Button(String(localized: "Cancel"), role: .cancel) {}
+        } message: { choice in
+            Text(choice.consequence)
+        }
         .onChange(of: navigation.jumps) { headingFocused = true }
         .onAppear { AudioSystem.refresh { devices = $0.outputs } }
+    }
+
+    private func restore(_ choice: RestoreChoice) {
+        switch choice {
+        case .presets:
+            preferences.presets = Preset.defaults
+            preferences.forgetMissingPresets()
+        case .callApps:
+            preferences.callApps = CallApp.defaults
+        case .keys:
+            preferences.customKeys = [:]
+            KeyMap.update(custom: preferences.customKeys, userCommands: preferences.userCommands)
+        }
+        Announcer.say(choice.done)
     }
 
     /// The sidebar's selection. A list can be left with nothing selected (a click below
@@ -185,7 +246,7 @@ struct SettingsView: View {
             }
             Toggle(String(localized: "Keep other sounds in stereo"), isOn: $preferences.stereoOthers)
             Text(String(localized: "Music keeps its stereo sound but leans toward its ear. Off mixes other sounds to mono, like JAWS."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Picker(String(localized: "Play speech on"), selection: $preferences.speechDeviceUID) {
                 Text(String(localized: "Same device as other sounds")).tag("")
                 ForEach(devices) { Text($0.name).tag($0.uid) }
@@ -197,14 +258,14 @@ struct SettingsView: View {
                 }
             }
             Text(String(localized: "Choose another device, such as AirPods, to hear VoiceOver privately while other sounds play on the current output."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Button(String(localized: "Refresh device list")) { AudioSystem.refresh { devices = $0.outputs } }
             Toggle(String(localized: "Keep audio awake, so the first words VoiceOver says aren't cut off"), isOn: $preferences.keepAudioAwake)
             Text(String(localized: "Plays silence so headphones and Bluetooth devices like AirPods don't go to sleep between phrases."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Ask before keeping sound changes"), isOn: $preferences.confirmSoundChanges)
             Text(String(localized: "After a change that could stop you hearing your Mac, such as the output device, one-ear mode, the volume limit or the hearing profile, the app asks whether to keep it. If you don't answer within a minute, it goes back by itself."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
     }
 
@@ -225,28 +286,28 @@ struct SettingsView: View {
         Section(String(localized: "Clearer speech and hearing")) {
             Toggle(String(localized: "Speech clarity boost"), isOn: $preferences.clarity)
             Text(String(localized: "Makes VoiceOver easier to understand over loud media, without just making it louder."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Even out loud media"), isOn: $preferences.leveler)
             Text(String(localized: "Turns down sudden loud moments in videos, music and ads."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Volume limit"), isOn: $preferences.volumeLimit)
             Stepper(String(localized: "Limit: \(-preferences.volumeLimitLevel) decibels below full volume"),
                     value: $preferences.volumeLimitLevel, in: -24...(-1), step: 1)
                 .disabled(!preferences.volumeLimit)
             Text(String(localized: "Keeps all sound below this level to protect your hearing. It works on top of the Mac's volume."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Picker(String(localized: "One ear"), selection: $preferences.oneEar) {
                 ForEach(OneEar.allCases) { Text($0.title).tag($0) }
             }
             Text(String(localized: "For hearing in one ear: VoiceOver and every other sound are combined into that ear."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Stepper(earBalanceTitle, value: $preferences.earBalance, in: -12...12)
             Text(String(localized: "Makes one ear louder than the other, for people who hear less on one side."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Use my hearing profile"), isOn: $preferences.hearingProfileOn)
             Button(String(localized: "Set Up My Hearing Profile…")) { (NSApp.delegate as? AppDelegate)?.showHearingProfile() }
             Text(String(localized: "Boosts the frequencies you hear less well, for each ear, from an audiogram or a quick listening test."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
     }
 
@@ -261,10 +322,10 @@ struct SettingsView: View {
     private var appsSection: some View {
         Section(String(localized: "Apps")) {
             Text(String(localized: "Give an app its own volume, ear or place between your ears, and bass and treble. You can also hold the shortcut key and press equals, minus or zero to change the app in front."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             ForEach(preferences.appRules) { rule in
                 VStack(alignment: .leading) {
-                    Text(rule.name).font(.headline)
+                    Text(rule.name).font(.headline).accessibilityAddTraits(.isHeader)
                     Stepper(String(localized: "\(rule.name) volume: \(Controller.describe(appVolume: rule.volume))"),
                             value: ruleBinding(rule, \.volume), in: -30...6, step: 3)
                     Toggle(String(localized: "Mute \(rule.name)"), isOn: ruleBinding(rule, \.muted))
@@ -279,20 +340,20 @@ struct SettingsView: View {
                             value: ruleBinding(rule, \.bass), in: -12...12, step: 3)
                     Stepper(String(localized: "\(rule.name) treble: \(Controller.describe(tone: rule.treble))"),
                             value: ruleBinding(rule, \.treble), in: -12...12, step: 3)
-                    Button(String(localized: "Reset \(rule.name)")) {
+                    Button(String(localized: "Remove \(rule.name)")) {
                         preferences.appRules.removeAll { $0.bundleID == rule.bundleID }
                         Announcer.say(String(localized: "Removed"))
                     }
                 }
             }
             HStack {
-                Picker(String(localized: "Add an app"), selection: $ruleAppToAdd) {
+                Picker(String(localized: "Add sound settings for an app"), selection: $ruleAppToAdd) {
                     Text(String(localized: "Choose an open app")).tag("")
                     ForEach(openApps.filter { app in preferences.rule(for: app.bundleID) == nil }, id: \.bundleID) {
                         Text($0.name).tag($0.bundleID)
                     }
                 }
-                Button(String(localized: "Add")) {
+                Button(String(localized: "Add sound settings")) {
                     if let app = openApps.first(where: { $0.bundleID == ruleAppToAdd }) {
                         // Start at a slightly lower volume so the new rule takes effect.
                         preferences.setRule(AppRule(name: app.name, bundleID: app.bundleID, volume: -3))
@@ -307,13 +368,13 @@ struct SettingsView: View {
     private var presetsSection: some View {
         Section(String(localized: "Presets")) {
             Text(String(localized: "Hold the shortcut key and press a number to switch to a preset."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             ForEach(Array(preferences.presets.enumerated()), id: \.element.id) { index, preset in
                 HStack {
                     Text(index < 9 ? "\(index + 1): \(preset.name)" : preset.name)
                     Spacer()
                     Button(String(localized: "Use \(preset.name)")) { Controller.shared.applyPreset(preset) }
-                    Button(String(localized: "Delete \(preset.name)")) {
+                    Button(String(localized: "Remove \(preset.name)")) {
                         preferences.presets.removeAll { $0.id == preset.id }
                         preferences.forgetMissingPresets()
                         Announcer.say(String(localized: "Removed"))
@@ -328,17 +389,14 @@ struct SettingsView: View {
                 }
                 .disabled(newPresetName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            Button(String(localized: "Restore default presets")) {
-                preferences.presets = Preset.defaults
-                preferences.forgetMissingPresets()
-            }
+            Button(String(localized: "Restore default presets…")) { restoring = .presets }
         }
     }
 
     private var automaticPresetsSection: some View {
         Section(String(localized: "Automatic presets")) {
             Text(String(localized: "Switch to a preset whenever an app comes to the front, for example Meeting for Zoom."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             ForEach(preferences.appPresets.keys.sorted(), id: \.self) { bundleID in
                 HStack {
                     Picker(appName(bundleID), selection: appPresetBinding(bundleID)) {
@@ -348,13 +406,13 @@ struct SettingsView: View {
                 }
             }
             HStack {
-                Picker(String(localized: "Add an app"), selection: $presetAppToAdd) {
+                Picker(String(localized: "Add a preset for an app"), selection: $presetAppToAdd) {
                     Text(String(localized: "Choose an open app")).tag("")
                     ForEach(openApps.filter { preferences.appPresets[$0.bundleID] == nil }, id: \.bundleID) {
                         Text($0.name).tag($0.bundleID)
                     }
                 }
-                Button(String(localized: "Add")) {
+                Button(String(localized: "Add app preset")) {
                     if let first = preferences.presets.first, !presetAppToAdd.isEmpty {
                         preferences.appPresets[presetAppToAdd] = first.id.uuidString
                         presetAppToAdd = ""
@@ -372,7 +430,7 @@ struct SettingsView: View {
     private var sitePresetsSection: some View {
         Section(String(localized: "Presets for websites")) {
             Text(String(localized: "Switch to a preset on a website in Safari or Chrome, for example a quieter preset on youtube.com. The first time, your Mac asks to let VoiceOver Audio Split see which site is open."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             ForEach(preferences.sitePresets.keys.sorted(), id: \.self) { site in
                 HStack {
                     Picker(site, selection: Binding(get: { preferences.sitePresets[site] ?? "" },
@@ -384,7 +442,7 @@ struct SettingsView: View {
             }
             HStack {
                 TextField(String(localized: "Website, for example youtube.com"), text: $newSite)
-                Button(String(localized: "Add")) {
+                Button(String(localized: "Add website")) {
                     if let first = preferences.presets.first {
                         preferences.sitePresets[SitePresets.normalize(newSite)] = first.id.uuidString
                         newSite = ""
@@ -415,7 +473,7 @@ struct SettingsView: View {
                     Text(String(localized: "Choose an open app")).tag("")
                     ForEach(addableApps, id: \.bundleID) { Text($0.name).tag($0.bundleID) }
                 }
-                Button(String(localized: "Add")) {
+                Button(String(localized: "Add call app")) {
                     if let app = addableApps.first(where: { $0.bundleID == appToAdd }) {
                         preferences.callApps.append(app)
                         appToAdd = ""
@@ -423,11 +481,11 @@ struct SettingsView: View {
                 }
                 .disabled(appToAdd.isEmpty)
             }
-            Button(String(localized: "Restore default call apps")) { preferences.callApps = CallApp.defaults }
+            Button(String(localized: "Restore default call apps…")) { restoring = .callApps }
             Toggle(String(localized: "Read new meeting chat messages as they arrive"), isOn: Binding(
                 get: { MeetingHelpers.chatAnnounceEnabled }, set: { MeetingHelpers.chatAnnounceEnabled = $0 }))
             Text(String(localized: "Call captions and the meeting commands, such as Am I Muted and Raise My Hand, are in the menu under Calls and Meetings. Captions are recognized on your Mac and never recorded or sent."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
     }
 
@@ -435,12 +493,12 @@ struct SettingsView: View {
         Section(String(localized: "Voice command")) {
             Toggle(String(localized: "Always listen for \u{201C}Audio Split\u{201D} and \u{201C}Launch VoiceOver training\u{201D}"), isOn: $preferences.voiceCommand)
             Text(String(localized: "Say Audio Split, then a command, such as: Audio Split, quiet everything. Say Audio Split, what can I say, to hear them all. Launch VoiceOver training works on its own. Speech is recognized on your Mac and never recorded or saved; only Audio Split, find… sends your request to Anthropic, through Do It for Me. It uses the built-in microphone, so AirPods keep their full sound, and the microphone indicator stays on while it listens."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Text(String(localized: "Prefer not to keep the microphone on? Leave this off and give Listen for a Voice Command a key in Command keys: press it, then say the command without Audio Split."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Don't take risky voice commands while a call plays through speakers"), isOn: $preferences.voiceCommandGuard)
             Text(String(localized: "With a call on loudspeakers, the microphone hears the other people too. While that's so, unmuting, turning on the camera, recording, leaving, switching the output and Find aren't done by voice alone. Pressing the Listen for a Voice Command key first still works, and so do headphones."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Button(String(localized: "Hear the Voice Commands")) { Announcer.say(VoiceCommands.whatCanISay()) }
         }
     }
@@ -470,16 +528,17 @@ struct SettingsView: View {
                 ForEach(ShortcutModifier.allCases) { Text($0.title).tag($0) }
             }
             Text(String(localized: "Hold it with a command's key below, or press the layer key first and then the command's key on its own. Digits 1 to 9 switch presets. The key of the same kind on the left keeps working normally."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
+            // Before the hundred pickers it is about, not after them.
+            Text(String(localized: "Choosing a key another command uses swaps the two commands' keys."))
+                .helpText()
             ForEach(Command.allCases) { command in
                 Picker(command.title, selection: keyBinding(command)) {
                     Text(String(localized: "No key")).tag(Key.none)
                     ForEach(Key.assignable) { Text($0.name).tag($0.code) }
                 }
             }
-            Button(String(localized: "Restore default keys")) { preferences.customKeys = [:] }
-            Text(String(localized: "Choosing a key another command uses swaps the two commands' keys."))
-                .font(.caption).foregroundStyle(.secondary)
+            Button(String(localized: "Restore default keys…")) { restoring = .keys }
         }
     }
 
@@ -488,27 +547,27 @@ struct SettingsView: View {
             Toggle(String(localized: "Keep a clipboard history"), isOn: Binding(
                 get: { ClipboardHistory.shared.isEnabled }, set: { ClipboardHistory.shared.isEnabled = $0 }))
             Text(String(localized: "Keeps the last 20 things you copy, in memory only, so you can hear and copy them again. Passwords copied from password managers are left out."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Say what you copy"), isOn: $preferences.announceClipboard)
             Toggle(String(localized: "Keep timers and reminders in Notification Center"), isOn: Binding(
                 get: { UserDefaults.standard.object(forKey: Reminders.notificationsKey) as? Bool ?? true },
                 set: { UserDefaults.standard.set($0, forKey: Reminders.notificationsKey) }))
             Text(String(localized: "Timers and reminders are always spoken. A notification is also kept in Notification Center, to find later. While VoiceOver is on it's filed there quietly, so the words aren't spoken twice; with VoiceOver off it shows on screen too."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Progress bar tones"), isOn: $preferences.progressTones)
             Text(String(localized: "A short tone that rises as a progress bar in the front app fills, so you can hear a download or an installer move along without checking it."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Indentation tones"), isOn: $preferences.indentTones)
             Text(String(localized: "For reading code: when the text cursor moves to a line that is indented differently, a tone plays, higher the further in the line starts. Say This Line's Indentation, in Everyday Tools, says it in words. Works best in Xcode and other native editors."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Keep speech history"), isOn: $preferences.speechHistory)
             Text(String(localized: "Keeps a list of what VoiceOver says, in memory only, to review and copy from the Speech History window."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Include my microphone in screen recordings"), isOn: $preferences.recordMicrophone)
             Text(String(localized: "Off unless you turn it on. Each recording says, as it starts, whether your microphone is included."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Text(String(localized: "Record the Screen, in Everyday Tools, starts and stops with one command; give it a key in Command keys. Recordings, with the Mac's sound and VoiceOver, are saved in Movies, VoiceOver Audio Split Recordings, and never sent anywhere."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Use a nearby iPhone as the camera when available"), isOn: $preferences.preferIPhoneCamera)
         }
     }
@@ -519,11 +578,11 @@ struct SettingsView: View {
                 ForEach(AIProvider.allCases) { Text($0.title).tag($0.rawValue) }
             }
             Text(OnDeviceAI.status + " " + String(localized: "The AI on this Mac describes images and videos, answers questions, finds controls and identifies money without sending anything anywhere, and needs no key. Claude can give longer, more detailed answers."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Toggle(String(localized: "Describe images automatically when VoiceOver lands on them"), isOn: $preferences.autoDescribeImages)
                 .disabled(!OnDeviceAI.canSeeImages)
             Text(String(localized: "After VoiceOver rests on a picture for a second, the AI on this Mac describes it, so you can go through photos quickly. Pictures are never sent anywhere for this. Needs screen recording permission."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Text(hasAPIKey ? String(localized: "An Anthropic API key is saved in your Keychain.") :
                     String(localized: "The assistant and image descriptions use Claude. Paste an API key from console.anthropic.com. Requests are billed to that account."))
             SecureField(hasAPIKey ? String(localized: "Replace API key") : String(localized: "API key"), text: $apiKey)
@@ -544,7 +603,7 @@ struct SettingsView: View {
             }
             Toggle(String(localized: "Allow sending pictures of the screen for image descriptions"), isOn: $preferences.allowImageUpload)
             Text(String(localized: "Only the item under the VoiceOver cursor is sent (the whole screen when VoiceOver is off, the front window for a video, a camera picture for money), and only when you ask."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
     }
 
@@ -557,6 +616,8 @@ struct SettingsView: View {
             Toggle(String(localized: "Show large-print captions of what VoiceOver says"), isOn: Binding(
                 get: { preferences.captionsOn },
                 set: { on in if on != Captions.isShowing { Controller.shared.toggleCaptions() } }))
+            Toggle(String(localized: "Show captions at the top of the screen"), isOn: $preferences.captionsAtTop)
+            Toggle(String(localized: "Show the words on screen when the Mac's own voice speaks"), isOn: $preferences.showSpokenWords)
             Toggle(String(localized: "Show a focus frame around the VoiceOver cursor"), isOn: Binding(
                 get: { preferences.focusFrameOn },
                 set: { on in if on != FocusFrame.isShowing { Controller.shared.toggleFocusFrame() } }))
@@ -581,7 +642,7 @@ struct SettingsView: View {
             }
             Button(String(localized: "Save a Diagnostics Report…")) { Diagnostics.save() }
             Text(String(localized: "Export saves your keys, presets, app and website rules and other settings in one file, to back up or set up another Mac. Diagnostics reports include the app's recent log for bug reports; never your API key or files."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
     }
 
@@ -591,7 +652,7 @@ struct SettingsView: View {
             Toggle(String(localized: "Check for updates automatically"), isOn: $preferences.checkForUpdates)
             Button(String(localized: "Check for Updates Now")) { Updater.shared.check(userInitiated: true) }
             Text(String(localized: "Once a day, the app asks GitHub whether a newer version is out; nothing about you is sent. If there is one, it asks before downloading. The installer is checked, then opens in Apple's Installer."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
     }
 
@@ -599,7 +660,7 @@ struct SettingsView: View {
         Section(String(localized: "About")) {
             Text(String(localized: "VoiceOver Audio Split \(Self.version)"))
             Text(String(localized: "Copyright 2026 Full Circle AT LLC. Free software under the GNU General Public License version 3."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Link("Privacy policy", destination: URL(string: "https://github.com/amenathomas1997/voiceover-audio-split/blob/main/PRIVACY.md")!)
             Link("Source code on GitHub", destination: URL(string: "https://github.com/amenathomas1997/voiceover-audio-split")!)
             // Email needs no account; GitHub issues need a GitHub account.
@@ -623,9 +684,12 @@ struct SettingsView: View {
             set: { newKey in
                 var keys = preferences.customKeys
                 let oldKey = KeyMap.key(for: command)?.code ?? Key.none
+                var moved: String?
                 if newKey != Key.none, let other = KeyMap.commandForKey[newKey], other != command {
                     keys[other.rawValue] = oldKey
+                    moved = Self.keyMoved(other: other.title, to: Key.named(oldKey)?.name)
                 }
+                defer { if let moved { Announcer.say(moved) } }
                 keys[command.rawValue] = newKey
                 // Keep only real changes, so restoring a default key leaves nothing saved.
                 preferences.customKeys = keys.filter { id, key in key != (Command(rawValue: id)?.defaultKey ?? Key.none) }

@@ -685,6 +685,50 @@
         }
       }
     },
+    "%@ now has no key." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat jetzt keine Taste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se queda sin tecla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n'a plus de touche."
+          }
+        }
+      }
+    },
+    "%@ now has the key %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat jetzt die Taste %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ahora tiene la tecla %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a maintenant la touche %@."
+          }
+        }
+      }
+    },
     "%@ of swap is in use." : {
       "localizations" : {
         "de" : {
@@ -2544,6 +2588,28 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld commands. The first is %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Befehle. Der erste ist %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld comandos. El primero es %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld commandes. La première est %@"
           }
         }
       }
@@ -5562,6 +5628,28 @@
         }
       }
     },
+    "%lld windows. The first is %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Fenster. Das erste ist %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ventanas. La primera es %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fenêtres. La première est %@"
+          }
+        }
+      }
+    },
     "%lld words" : {
       "localizations" : {
         "de" : {
@@ -6162,6 +6250,28 @@
         }
       }
     },
+    "1 command: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Befehl: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 comando: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 commande : %@"
+          }
+        }
+      }
+    },
     "1 double space" : {
       "localizations" : {
         "de" : {
@@ -6492,6 +6602,28 @@
         }
       }
     },
+    "1 window: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Fenster: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ventana: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 fenêtre : %@"
+          }
+        }
+      }
+    },
     "1 word" : {
       "localizations" : {
         "de" : {
@@ -6536,24 +6668,24 @@
         }
       }
     },
-    "1. Open Safari. 2. Search for something. 3. ..." : {
+    "1. Open Safari. 2. Search for something. 3. …" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1. Öffne Safari. 2. Suche nach etwas. 3. ..."
+            "value" : "1. Öffne Safari. 2. Suche nach etwas. 3. …"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1. Abre Safari. 2. Busca algo. 3. ..."
+            "value" : "1. Abre Safari. 2. Busca algo. 3. …"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1. Ouvrez Safari. 2. Recherchez quelque chose. 3. ..."
+            "value" : "1. Ouvrez Safari. 2. Recherchez quelque chose. 3. …"
           }
         }
       }
@@ -8186,6 +8318,28 @@
         }
       }
     },
+    "Add a preset for an app" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voreinstellung für eine App hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir un preajuste para una app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un préréglage pour une app"
+          }
+        }
+      }
+    },
     "Add a row below" : {
       "localizations" : {
         "de" : {
@@ -8230,24 +8384,90 @@
         }
       }
     },
-    "Add an app" : {
+    "Add app preset" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App hinzufügen"
+            "value" : "App-Voreinstellung hinzufügen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir una app"
+            "value" : "Añadir preajuste de app"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter une app"
+            "value" : "Ajouter le préréglage d'app"
+          }
+        }
+      }
+    },
+    "Add call app" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewählte Anruf-App hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir app de llamadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter l'app d'appel"
+          }
+        }
+      }
+    },
+    "Add sound settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toneinstellungen hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir ajustes de sonido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter les réglages de son"
+          }
+        }
+      }
+    },
+    "Add sound settings for an app" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toneinstellungen für eine App hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir ajustes de sonido para una app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter des réglages de son pour une app"
           }
         }
       }
@@ -8270,6 +8490,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter la page à la Liste de lecture"
+          }
+        }
+      }
+    },
+    "Add website" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir sitio web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter le site web"
           }
         }
       }
@@ -11032,6 +11274,28 @@
         }
       }
     },
+    "Bright" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hell"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luminoso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lumineux"
+          }
+        }
+      }
+    },
     "Bring Finder to the front, for real." : {
       "localizations" : {
         "de" : {
@@ -11282,6 +11546,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sous-titres d'appel"
+          }
+        }
+      }
+    },
+    "Call apps restored to the defaults." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anruf-Apps auf die Standardwerte zurückgesetzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps de llamadas restauradas a las predeterminadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps d'appel restaurées par défaut."
           }
         }
       }
@@ -11704,28 +11990,6 @@
         }
       }
     },
-    "Camera and Microphone in Use" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kamera und Mikrofon in Verwendung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cámara y micrófono en uso"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caméra et micro utilisés"
-          }
-        }
-      }
-    },
     "Camera off" : {
       "localizations" : {
         "de" : {
@@ -11880,6 +12144,28 @@
         }
       }
     },
+    "Cancel Them All" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar todos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout annuler"
+          }
+        }
+      }
+    },
     "Cancel a dialog" : {
       "localizations" : {
         "de" : {
@@ -11902,24 +12188,46 @@
         }
       }
     },
-    "Cancel all" : {
+    "Cancel all %lld timers and reminders?" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle abbrechen"
+            "value" : "Alle %lld Timer und Erinnerungen abbrechen?"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancelar todo"
+            "value" : "¿Cancelar los %lld temporizadores y recordatorios?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tout annuler"
+            "value" : "Annuler les %lld minuteurs et rappels ?"
+          }
+        }
+      }
+    },
+    "Cancel all…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle abbrechen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar todo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout annuler…"
           }
         }
       }
@@ -11946,30 +12254,24 @@
         }
       }
     },
-    "Cancel the Last Reminder" : {
+    "Cancel the Last Timer or Reminder" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Letzte Erinnerung abbrechen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Cancel the Last Reminder"
+            "value" : "Letzten Timer oder letzte Erinnerung abbrechen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancelar el último recordatorio"
+            "value" : "Cancelar el último temporizador o recordatorio"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Annuler le dernier rappel"
+            "value" : "Annuler le dernier minuteur ou rappel"
           }
         }
       }
@@ -13482,6 +13784,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Effacer"
+          }
+        }
+      }
+    },
+    "Cleared" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelöscht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacé"
           }
         }
       }
@@ -16578,6 +16902,50 @@
         }
       }
     },
+    "Copy Session Report" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzungsbericht kopieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar informe de la sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le rapport de la séance"
+          }
+        }
+      }
+    },
+    "Copy Student's Report" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bericht der lernenden Person kopieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar informe del estudiante"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le rapport de l'élève"
+          }
+        }
+      }
+    },
     "Copy Translation" : {
       "localizations" : {
         "de" : {
@@ -17568,6 +17936,28 @@
         }
       }
     },
+    "Cyan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cyan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cian"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cyan"
+          }
+        }
+      }
+    },
     "D: next output device. X: mute the microphone. 1 to 9: presets." : {
       "localizations" : {
         "de" : {
@@ -17706,6 +18096,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entraînement du jour terminé. %@."
+          }
+        }
+      }
+    },
+    "Dark" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dunkel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oscuro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombre"
           }
         }
       }
@@ -18322,6 +18734,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les zones de dialogue et les formulaires sont faits de commandes : champs de texte, cases à cocher, menus contextuels et boutons. Tab amène le focus clavier à la commande suivante, et Maj Tab à la précédente. Pour que Tab atteigne toutes les commandes, activez Navigation au clavier dans Réglages Système, Clavier."
+          }
+        }
+      }
+    },
+    "Dim" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwach"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tenue"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faible"
           }
         }
       }
@@ -19590,6 +20024,28 @@
         }
       }
     },
+    "Every key you chose for a command goes back to the key it came with." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Taste, die du für einen Befehl gewählt hast, wird wieder die ursprüngliche."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada tecla que elegiste para un comando vuelve a ser la que traía."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque touche que vous avez choisie pour une commande redevient celle d'origine."
+          }
+        }
+      }
+    },
     "Every quarter hour" : {
       "localizations" : {
         "de" : {
@@ -20004,6 +20460,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signaux sonores"
+          }
+        }
+      }
+    },
+    "Fill in What happened first. The three buttons below work once it has text." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fülle zuerst „Was ist passiert?“ aus. Die drei Tasten darunter funktionieren, sobald dort Text steht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero rellena «¿Qué pasó?». Los tres botones de abajo funcionan cuando tenga texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplissez d'abord « Que s'est-il passé ? ». Les trois boutons ci-dessous fonctionnent dès qu'il contient du texte."
           }
         }
       }
@@ -21952,6 +22430,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Accent grave"
+          }
+        }
+      }
+    },
+    "Green" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grün"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verde"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vert"
           }
         }
       }
@@ -25316,6 +25816,28 @@
         }
       }
     },
+    "Keep Them" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les garder"
+          }
+        }
+      }
+    },
     "Keep This Sound Setting?" : {
       "localizations" : {
         "de" : {
@@ -26048,6 +26570,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les touches reviennent à l'entraînement selon un calendrier : peu après une erreur, et moins souvent une fois que vous les connaissez."
+          }
+        }
+      }
+    },
+    "Keys restored to the defaults." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten auf die Standardwerte zurückgesetzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teclas restauradas a las predeterminadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touches restaurées par défaut."
           }
         }
       }
@@ -27322,24 +27866,24 @@
         }
       }
     },
-    "Light detector on. The tone rises with more light." : {
+    "Light detector on. The tone rises with more light, and the level is said when it changes." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lichtdetektor ein. Der Ton wird bei mehr Licht höher."
+            "value" : "Lichtdetektor ein. Der Ton wird bei mehr Licht höher, und die Stufe wird angesagt, wenn sie sich ändert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Detector de luz activado. El tono sube con más luz."
+            "value" : "Detector de luz activado. El tono sube con más luz, y el nivel se dice cuando cambia."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Détecteur de lumière activé. Le son monte avec la lumière."
+            "value" : "Détecteur de lumière activé. Le son monte avec la lumière, et le niveau est annoncé quand il change."
           }
         }
       }
@@ -28158,6 +28702,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Créé le %@"
+          }
+        }
+      }
+    },
+    "Magenta" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magenta"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magenta"
           }
         }
       }
@@ -32204,6 +32770,28 @@
         }
       }
     },
+    "Not saved. The pages you scanned are still here: press Done and Save to try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesichert. Die gescannten Seiten sind noch da: Drücke „Fertig und sichern“, um es erneut zu versuchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó. Las páginas que escaneaste siguen aquí: pulsa Terminar y guardar para intentarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non enregistré. Les pages que vous avez numérisées sont toujours là : appuyez sur Terminer et enregistrer pour réessayer."
+          }
+        }
+      }
+    },
     "Not yet. You pressed %@." : {
       "localizations" : {
         "de" : {
@@ -35478,6 +36066,28 @@
         }
       }
     },
+    "Orange" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naranja"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange"
+          }
+        }
+      }
+    },
     "Original saved. Copy the new version, then press the compare key again." : {
       "localizations" : {
         "de" : {
@@ -36930,6 +37540,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Préréglages pour les sites web. Seulement si vous les utilisez."
+          }
+        }
+      }
+    },
+    "Presets restored to the defaults." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voreinstellungen auf die Standardwerte zurückgesetzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preajustes restaurados a los predeterminados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préréglages restaurés par défaut."
           }
         }
       }
@@ -39716,6 +40348,28 @@
         }
       }
     },
+    "Red" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rot"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rojo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rouge"
+          }
+        }
+      }
+    },
     "Redo" : {
       "localizations" : {
         "de" : {
@@ -40024,6 +40678,28 @@
         }
       }
     },
+    "Remove Student…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lernende Person entfernen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar estudiante…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer l'élève…"
+          }
+        }
+      }
+    },
     "Remove key" : {
       "localizations" : {
         "de" : {
@@ -40118,28 +40794,6 @@
         }
       }
     },
-    "Remove…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entfernen …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer…"
-          }
-        }
-      }
-    },
     "Rename" : {
       "localizations" : {
         "de" : {
@@ -40184,6 +40838,28 @@
         }
       }
     },
+    "Rename Student…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lernende Person umbenennen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar nombre del estudiante…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer l'élève…"
+          }
+        }
+      }
+    },
     "Renamed to %@." : {
       "localizations" : {
         "de" : {
@@ -40202,28 +40878,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renommé en %@."
-          }
-        }
-      }
-    },
-    "Rename…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Umbenennen …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar nombre…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renommer…"
           }
         }
       }
@@ -40558,28 +41212,6 @@
         }
       }
     },
-    "Reset %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ zurücksetzen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restablecer %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réinitialiser %@"
-          }
-        }
-      }
-    },
     "Reset Volume Balance" : {
       "localizations" : {
         "de" : {
@@ -40802,68 +41434,156 @@
         }
       }
     },
-    "Restore default call apps" : {
+    "Restore" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Standard-Anruf-Apps wiederherstellen"
+            "value" : "Wiederherstellen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restaurar las apps de llamadas predeterminadas"
+            "value" : "Restaurar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restaurer les apps d'appel par défaut"
+            "value" : "Restaurer"
           }
         }
       }
     },
-    "Restore default keys" : {
+    "Restore default call apps…" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Standardtasten wiederherstellen"
+            "value" : "Standard-Anruf-Apps wiederherstellen …"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restaurar las teclas predeterminadas"
+            "value" : "Restaurar las apps de llamadas predeterminadas…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restaurer les touches par défaut"
+            "value" : "Restaurer les apps d'appel par défaut…"
           }
         }
       }
     },
-    "Restore default presets" : {
+    "Restore default keys…" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Standard-Voreinstellungen wiederherstellen"
+            "value" : "Standardtasten wiederherstellen …"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restaurar los preajustes predeterminados"
+            "value" : "Restaurar las teclas predeterminadas…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restaurer les préréglages par défaut"
+            "value" : "Restaurer les touches par défaut…"
+          }
+        }
+      }
+    },
+    "Restore default presets…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard-Voreinstellungen wiederherstellen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar los preajustes predeterminados…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer les préréglages par défaut…"
+          }
+        }
+      }
+    },
+    "Restore the default call apps?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard-Anruf-Apps wiederherstellen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restaurar las apps de llamadas predeterminadas?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer les apps d'appel par défaut ?"
+          }
+        }
+      }
+    },
+    "Restore the default keys?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardtasten wiederherstellen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restaurar las teclas predeterminadas?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer les touches par défaut ?"
+          }
+        }
+      }
+    },
+    "Restore the default presets?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard-Voreinstellungen wiederherstellen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restaurar los preajustes predeterminados?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer les préréglages par défaut ?"
           }
         }
       }
@@ -44311,6 +45031,28 @@
         }
       }
     },
+    "Show captions at the top of the screen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel oben auf dem Bildschirm anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar los subtítulos en la parte superior de la pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les sous-titres en haut de l'écran"
+          }
+        }
+      }
+    },
     "Show downloads" : {
       "localizations" : {
         "de" : {
@@ -44461,6 +45203,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher la page dans Lecteur"
+          }
+        }
+      }
+    },
+    "Show the words on screen when the Mac's own voice speaks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Worte auf dem Bildschirm anzeigen, wenn die Stimme des Mac spricht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar las palabras en pantalla cuando habla la voz de la Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les mots à l'écran quand la voix du Mac parle"
           }
         }
       }
@@ -46291,6 +47055,28 @@
         }
       }
     },
+    "Start Over…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu beginnen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar de nuevo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommencer…"
+          }
+        }
+      }
+    },
     "Start Practice" : {
       "localizations" : {
         "de" : {
@@ -47167,6 +47953,28 @@
         }
       }
     },
+    "Stop Speaking" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprechen beenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de hablar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter de parler"
+          }
+        }
+      }
+    },
     "Stop Tutorial" : {
       "localizations" : {
         "de" : {
@@ -47295,6 +48103,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrête de parler"
+          }
+        }
+      }
+    },
+    "Stop the Mac's Own Voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme des Mac stoppen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener la voz de la Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter la voix du Mac"
+          }
+        }
+      }
+    },
+    "Stop the Mac's own voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme des Mac stoppen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener la voz de la Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter la voix du Mac"
           }
         }
       }
@@ -48521,6 +49373,28 @@
         }
       }
     },
+    "That offer is more than %lld minutes old, so nothing was pressed. Ask again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Angebot ist älter als %lld Minuten, deshalb wurde nichts gedrückt. Frag noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa oferta tiene más de %lld minutos, así que no se pulsó nada. Vuelve a pedirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette proposition date de plus de %lld minutes, donc rien n'a été pressé. Redemandez."
+          }
+        }
+      }
+    },
     "That was %@. Type %@. %@" : {
       "localizations" : {
         "de" : {
@@ -49443,6 +50317,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La réponse s'arrête ici : elle a atteint la longueur maximale d'une réponse. Demandez la suite pour continuer."
+          }
+        }
+      }
+    },
+    "The apps you added are taken off the list, and the ones you removed come back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die von dir hinzugefügten Apps werden aus der Liste genommen, und die entfernten kommen zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las apps que añadiste salen de la lista, y las que quitaste vuelven."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps que vous avez ajoutées sont retirées de la liste, et celles que vous avez supprimées reviennent."
           }
         }
       }
@@ -50959,6 +51855,50 @@
         }
       }
     },
+    "The offer stays good for %lld minutes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Angebot gilt %lld Minuten lang."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La oferta vale durante %lld minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La proposition reste valable %lld minutes."
+          }
+        }
+      }
+    },
+    "The pages you scanned are still here: press Done and Save to try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die gescannten Seiten sind noch da: Drücke „Fertig und sichern“, um es erneut zu versuchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las páginas que escaneaste siguen aquí: pulsa Terminar y guardar para intentarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les pages que vous avez numérisées sont toujours là : appuyez sur Terminer et enregistrer pour réessayer."
+          }
+        }
+      }
+    },
     "The panning buttons move the display along the line, so you can read the rest." : {
       "localizations" : {
         "de" : {
@@ -50999,6 +51939,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La zone d'entraînement se trouve plus bas dans cette fenêtre. VO Flèche droite vous en rapproche."
+          }
+        }
+      }
+    },
+    "The practice words and sentences are in English." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Übungswörter und -sätze sind auf Englisch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las palabras y frases de práctica están en inglés."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les mots et les phrases d'exercice sont en anglais."
+          }
+        }
+      }
+    },
+    "The presets you made are removed, and apps and websites stop using them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die von dir erstellten Voreinstellungen werden entfernt, und Apps und Websites verwenden sie nicht mehr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los preajustes que creaste se eliminan, y las apps y los sitios web dejan de usarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les préréglages que vous avez créés sont supprimés, et les apps et les sites web cessent de les utiliser."
           }
         }
       }
@@ -52093,6 +53077,28 @@
         }
       }
     },
+    "They have not been saved." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie wurden nicht gesichert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han guardado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elles n'ont pas été enregistrées."
+          }
+        }
+      }
+    },
     "Things to find" : {
       "localizations" : {
         "de" : {
@@ -52657,6 +53663,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce texte ne semble pas être en anglais. Le braille abrégé suit ici les règles de l'anglais : pour une autre langue, choisissez le braille intégral."
+          }
+        }
+      }
+    },
+    "Throw Away" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeter"
+          }
+        }
+      }
+    },
+    "Throw away the pages you scanned?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die gescannten Seiten verwerfen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Descartar las páginas que escaneaste?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeter les pages que vous avez numérisées ?"
           }
         }
       }
@@ -57189,6 +58239,28 @@
         }
       }
     },
+    "Very bright" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr hell"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy luminoso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Très lumineux"
+          }
+        }
+      }
+    },
     "Vietnamese" : {
       "localizations" : {
         "de" : {
@@ -57543,6 +58615,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VoiceOver Audio Split ne répondait plus et s’est donc relancé de lui-même."
+          }
+        }
+      }
+    },
+    "VoiceOver Audio Split is using the Mac's own voice. To put it right, turn VoiceOver off and on again: press Command F5 twice." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver Audio Split verwendet die Stimme des Mac. Um das zu beheben, schalte VoiceOver aus und wieder ein: Drücke zweimal Befehl F5."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver Audio Split está usando la voz de la Mac. Para arreglarlo, desactiva VoiceOver y vuelve a activarlo: pulsa Comando F5 dos veces."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver Audio Split utilise la voix du Mac. Pour y remédier, désactivez VoiceOver puis réactivez-le : appuyez deux fois sur Commande F5."
           }
         }
       }
@@ -58159,6 +59253,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VoiceOver n’accepte plus les annonces de VoiceOver Audio Split, vous entendez donc la voix du Mac. Désactivez d’abord VoiceOver puis réactivez-le : appuyez deux fois sur Commande F5. Un VoiceOver démarré dans la fenêtre d’ouverture de session, ou pendant que l’écran était verrouillé, ne les accepte pas. Si cela ne suffit pas, vérifiez dans Utilitaire VoiceOver, sous Général, que Autoriser le contrôle de VoiceOver avec AppleScript est activé. Les étapes se trouvent dans les Réglages de cette app, sous Autorisations."
+          }
+        }
+      }
+    },
+    "VoiceOver is not taking announcements" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver nimmt keine Ansagen an"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver no acepta los anuncios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver n'accepte pas les annonces"
           }
         }
       }
@@ -59329,6 +60445,28 @@
         }
       }
     },
+    "What's Using the Camera and Microphone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was Kamera und Mikrofon verwendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué está usando la cámara y el micrófono"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui utilise la caméra et le micro"
+          }
+        }
+      }
+    },
     "What's happening in the video?" : {
       "localizations" : {
         "de" : {
@@ -60139,6 +61277,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "X, Z, point et barre oblique"
+          }
+        }
+      }
+    },
+    "Yellow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelb"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amarillo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jaune"
           }
         }
       }

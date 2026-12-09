@@ -261,13 +261,18 @@ struct ScanView: View {
             if !reader.text.isEmpty {
                 Section(String(localized: "Text")) {
                     Text(ScanReader.shown(reader.text)).textSelection(.enabled)
+                    // Two rows: in one, the names were cut short (five buttons in a
+                    // window 560 points wide, and longer names in other languages).
                     HStack {
                         Button(String(localized: "Read Again")) { Announcer.say(reader.text) }
+                        Button(String(localized: "Stop Speaking")) { Announcer.stop() }
                         Button(String(localized: "Copy")) {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(reader.text, forType: .string)
                             Announcer.say(String(localized: "Copied"))
                         }
+                    }
+                    HStack {
                         Button(String(localized: "Save as Text…")) { TextExport.save(reader.text, as: .text) }
                         Button(String(localized: "Save as Word…")) { TextExport.save(reader.text, as: .word) }
                         Button(String(localized: "Open in Doc Reader")) {
@@ -279,11 +284,11 @@ struct ScanView: View {
             }
             Section {
                 Text(String(localized: "Text is recognized on your Mac. Pictures are never saved or sent anywhere."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
         }
         .formStyle(.grouped)
-        .frame(width: 560, height: 520)
+        .windowSize(width: 560, height: 520)
         .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.image, .pdf]) {
             if case .success(let url) = $0 { reader.read(url) }
         }

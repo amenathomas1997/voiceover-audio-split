@@ -71,6 +71,7 @@ struct CommandPaletteView: View {
     var close: () -> Void
     @State private var query = ""
     @State private var selection: PaletteEntry.ID?
+    @State private var speaker = SearchResultSpeaker()
     @FocusState private var searchFocused: Bool
 
     private var results: [PaletteEntry] { PaletteEntry.search(query) }
@@ -79,7 +80,15 @@ struct CommandPaletteView: View {
         VStack(alignment: .leading, spacing: 8) {
             TextField(String(localized: "Type a command, for example louder, scan or battery"), text: $query)
                 .focused($searchFocused)
-                .onSubmit { run(results.first { $0.id == selection } ?? results.first) }
+                .onSubmit {
+                    // (Return on nothing did nothing, and said nothing.)
+                    if results.isEmpty {
+                        speaker.cancel()
+                        Announcer.say(String(localized: "No matching commands"))
+                    } else {
+                        run(results.first { $0.id == selection } ?? results.first)
+                    }
+                }
             Text(results.isEmpty ? String(localized: "No matching commands") : String(localized: "\(results.count) commands. Press Return to run the first, or choose one below."))
                 .font(.caption)
             List(results, selection: $selection) { entry in
@@ -96,12 +105,19 @@ struct CommandPaletteView: View {
             query = ""
             searchFocused = true
         }
+        // Which command Return runs is said once the typing stops.
+        .onChange(of: query) {
+            guard !query.isEmpty else { return speaker.cancel() }
+            speaker.say(SearchWords.commands(count: results.count, first: results.first?.title))
+        }
+        .onDisappear { speaker.cancel() }
     }
 
     /// Closes the palette first, so commands that act on the front app act on the app
     /// that was in front before the palette opened.
     private func run(_ entry: PaletteEntry?) {
         guard let entry else { return }
+        speaker.cancel()
         close()
         // (A command may open the menu or a dialog: see MainRunLoop.)
         MainRunLoop.perform(after: 0.3) { entry.run() }

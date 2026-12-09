@@ -221,7 +221,8 @@ final class AudioHub: ObservableObject {
     func choose(_ item: HubItem) {
         switch item.kind {
         case .audio(let url): play(url, title: item.title)
-        case .headline(let summary): Announcer.say(item.title + ". " + summary)
+        // In the window's status line as well as spoken: it was only spoken.
+        case .headline(let summary): report(item.title + ". " + summary)
         case .feed(let url):
             report(String(localized: "Opening \(item.title)"))
             loading?.cancel()

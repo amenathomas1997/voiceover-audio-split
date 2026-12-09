@@ -169,9 +169,17 @@ struct WindowSwitcherView: View {
     @ObservedObject var model = WindowSwitcherModel.shared
     @State private var query = ""
     @State private var selection: WindowEntry.ID?
+    @State private var speaker = SearchResultSpeaker()
     @FocusState private var searchFocused: Bool
 
     private var results: [WindowEntry] { WindowSwitcher.filter(model.entries, query: query) }
+
+    /// What is said once the typing stops: the count and the window Return switches to,
+    /// or why there is nothing to switch to.
+    private var spokenSummary: String {
+        guard AXIsProcessTrusted(), !(model.loading && model.entries.isEmpty) else { return summary }
+        return SearchWords.windows(count: results.count, first: results.first?.label)
+    }
 
     private var summary: String {
         if !AXIsProcessTrusted() {
@@ -187,7 +195,15 @@ struct WindowSwitcherView: View {
         VStack(alignment: .leading, spacing: 8) {
             TextField(String(localized: "Type part of an app or window name"), text: $query)
                 .focused($searchFocused)
-                .onSubmit { switchTo(results.first { $0.id == selection } ?? results.first) }
+                .onSubmit {
+                    // (Return on nothing did nothing, and said nothing.)
+                    if let entry = results.first(where: { $0.id == selection }) ?? results.first {
+                        switchTo(entry)
+                    } else {
+                        speaker.cancel()
+                        Announcer.say(summary)
+                    }
+                }
             Text(summary).font(.caption)
             List(results, selection: $selection) { entry in
                 Text(entry.label).tag(entry.id)
@@ -212,10 +228,16 @@ struct WindowSwitcherView: View {
             searchFocused = true
             model.reload()
         }
+        .onChange(of: query) {
+            guard !query.isEmpty else { return speaker.cancel() }
+            speaker.say(spokenSummary)
+        }
+        .onDisappear { speaker.cancel() }
     }
 
     private func switchTo(_ entry: WindowEntry?) {
         guard let entry else { return }
+        speaker.cancel()
         model.switchTo(entry, close: close)
     }
 }

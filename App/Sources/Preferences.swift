@@ -265,7 +265,17 @@ enum FrameColor: String, Codable, CaseIterable, Identifiable {
     case yellow, red, magenta, cyan, green, orange
 
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    /// In the app's language. (It was the English word in every language.)
+    var title: String {
+        switch self {
+        case .yellow: String(localized: "Yellow")
+        case .red: String(localized: "Red")
+        case .magenta: String(localized: "Magenta")
+        case .cyan: String(localized: "Cyan")
+        case .green: String(localized: "Green")
+        case .orange: String(localized: "Orange")
+        }
+    }
 }
 
 final class Preferences: ObservableObject {
@@ -321,6 +331,11 @@ final class Preferences: ObservableObject {
     /// Words per minute for the Doc Reader, as a fraction of the system range (0 to 1).
     @Published var readerRate: Double { didSet { save(readerRate, "readerRate") } }
     @Published var captionsOn: Bool { didSet { save(captionsOn, "captionsOn") } }
+    /// The large-print captions sit at the top of the screen, not the bottom, for when
+    /// the strip covers what is being worked on.
+    @Published var captionsAtTop: Bool { didSet { save(captionsAtTop, "captionsAtTop") } }
+    /// Show on screen what the Mac's own voice says (`SpokenWords`).
+    @Published var showSpokenWords: Bool { didSet { save(showSpokenWords, "showSpokenWords") } }
     @Published var captionSize: Int { didSet { save(captionSize, "captionSize") } }
     @Published var focusFrameOn: Bool { didSet { save(focusFrameOn, "focusFrameOn") } }
     @Published var focusFrameColor: FrameColor { didSet { save(focusFrameColor.rawValue, "focusFrameColor") } }
@@ -456,6 +471,8 @@ final class Preferences: ObservableObject {
         readerLineSpacing = store.integer(forKey: "readerLineSpacing")
         readerRate = store.double(forKey: "readerRate")
         captionsOn = store.bool(forKey: "captionsOn")
+        captionsAtTop = store.bool(forKey: "captionsAtTop")
+        showSpokenWords = store.object(forKey: "showSpokenWords") as? Bool ?? true
         captionSize = store.integer(forKey: "captionSize")
         focusFrameOn = store.bool(forKey: "focusFrameOn")
         focusFrameColor = FrameColor(rawValue: store.string(forKey: "focusFrameColor") ?? "") ?? .yellow

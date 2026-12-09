@@ -61,8 +61,11 @@ enum ReusableWindow {
         let window = existing ?? {
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = title
-            window.styleMask = [.titled, .closable]
+            // Resizable: the tall windows (Settings, Lessons, the setup guide) did not fit
+            // a display set to larger text, and could not be made smaller.
+            window.styleMask = [.titled, .closable, .resizable]
             window.isReleasedWhenClosed = false
+            fit(window)
             window.center()
             NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak window] _ in
                 window?.contentViewController = nil
@@ -71,11 +74,41 @@ enum ReusableWindow {
         }()
         if existing != nil, window.contentViewController == nil {
             window.contentViewController = NSHostingController(rootView: view)
+            fit(window)
         }
         // (Not under tests: coming to the front would take the keyboard from the app in use.)
         if !UnderTests.isOn { NSApp.activate() }
         window.putOnScreen(takingKeyboard: true)
         return window
+    }
+
+    /// A size no larger than the screen has room for.
+    static func fitted(_ size: NSSize, into visible: NSSize) -> NSSize {
+        NSSize(width: min(size.width, visible.width), height: min(size.height, visible.height))
+    }
+
+    private static func fit(_ window: NSWindow) {
+        guard let visible = (window.screen ?? NSScreen.main)?.visibleFrame.size else { return }
+        let size = fitted(window.frame.size, into: visible)
+        guard size != window.frame.size else { return }
+        window.setContentSize(window.contentRect(forFrameRect: NSRect(origin: .zero, size: size)).size)
+    }
+}
+
+extension View {
+    /// The size a window opens at, for a window whose content scrolls: the user can make
+    /// it shorter, down to 400 points, or larger.
+    func windowSize(width: CGFloat, height: CGFloat) -> some View {
+        frame(minWidth: width, idealWidth: width, maxWidth: .infinity,
+              minHeight: min(height, 400), idealHeight: height, maxHeight: .infinity)
+    }
+
+    /// The look of the notes that explain a control: the ordinary text colour, a little
+    /// smaller than the text around them. (They were 10-point grey, about 3.9 to 1 on a
+    /// light window where 4.5 to 1 is needed at that size, and they are the only
+    /// explanation most settings have.)
+    func helpText() -> some View {
+        font(.callout)
     }
 }
 import CoreAudio
@@ -148,8 +181,46 @@ enum VoiceOverCommands {
     }
 }
 
+// MARK: - What a search box found, said aloud
+
+/// Says what a search box found, a moment after the typing stops. The line under the
+/// field ("3 windows. Press Return…") changed on screen and nothing was said: VoiceOver
+/// does not read a text because it changed, so the user did not know what Return would do.
+final class SearchResultSpeaker {
+    static let pause: TimeInterval = 0.9
+    private var work: DispatchWorkItem?
+
+    func say(_ text: String) {
+        work?.cancel()
+        let item = DispatchWorkItem { Announcer.say(text) }
+        work = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pause, execute: item)
+    }
+
+    func cancel() {
+        work?.cancel()
+        work = nil
+    }
+}
+
+enum SearchWords {
+    /// "3 commands. The first is Scan and read."
+    static func commands(count: Int, first: String?) -> String {
+        guard let first, count > 0 else { return String(localized: "No matching commands") }
+        return count == 1 ? String(localized: "1 command: \(first)")
+                          : String(localized: "\(count) commands. The first is \(first)")
+    }
+
+    static func windows(count: Int, first: String?) -> String {
+        guard let first, count > 0 else { return String(localized: "No matching windows") }
+        return count == 1 ? String(localized: "1 window: \(first)")
+                          : String(localized: "\(count) windows. The first is \(first)")
+    }
+}
+
 struct VoiceOverCommandsView: View {
     @State private var query = ""
+    @State private var speaker = SearchResultSpeaker()
     @FocusState private var searchFocused: Bool
 
     private var results: [VoiceOverCommand] { VoiceOverCommands.search(query) }
@@ -159,7 +230,9 @@ struct VoiceOverCommandsView: View {
             TextField(String(localized: "Search, for example heading, rotor or menu"), text: $query)
                 .focused($searchFocused)
                 .onSubmit {
+                    speaker.cancel()
                     if let first = results.first { Announcer.say(String(localized: "\(first.task): \(first.keys)")) }
+                    else { Announcer.say(String(localized: "No matching commands")) }
                 }
             Text(results.isEmpty ? String(localized: "No matching commands") : String(localized: "\(results.count) commands"))
                 .font(.caption)
@@ -169,11 +242,16 @@ struct VoiceOverCommandsView: View {
                     .accessibilityLabel("\(command.task). \(command.keys). \(command.group).")
             }
             Text(String(localized: "VO means Control and Option held together. These are VoiceOver's default keys. VoiceOver's own Commands menu (VO H, then H) lists every command, including any you have changed."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
         .padding()
         .frame(width: 600, height: 560)
         .onAppear { searchFocused = true }
+        .onChange(of: query) {
+            guard !query.isEmpty else { return speaker.cancel() }
+            speaker.say(SearchWords.commands(count: results.count, first: results.first.map { "\($0.task): \($0.keys)" }))
+        }
+        .onDisappear { speaker.cancel() }
     }
 }
 
@@ -220,19 +298,30 @@ struct BugReportView: View {
 
     var body: some View {
         Form {
+            // Each field is named by its question, with the example as the grey text
+            // inside it: VoiceOver gave the second field's name as "1. Open Safari. 2. …".
             Section(String(localized: "What happened?")) {
-                TextField(String(localized: "For example: VoiceOver stops reading Safari search results"), text: $summary, axis: .vertical)
+                TextField(String(localized: "What happened?"), text: $summary,
+                          prompt: Text(String(localized: "For example: VoiceOver stops reading Safari search results")), axis: .vertical)
+                    .labelsHidden()
             }
             Section(String(localized: "Steps to make it happen again")) {
-                TextField("1. Open Safari. 2. Search for something. 3. ...", text: $steps, axis: .vertical)
+                TextField(String(localized: "Steps to make it happen again"), text: $steps,
+                          prompt: Text(String(localized: "1. Open Safari. 2. Search for something. 3. …")), axis: .vertical)
+                    .labelsHidden()
             }
             Section(String(localized: "What should have happened?")) {
-                TextField(String(localized: "Expected result"), text: $expected, axis: .vertical)
+                TextField(String(localized: "What should have happened?"), text: $expected,
+                          prompt: Text(String(localized: "Expected result")), axis: .vertical)
+                    .labelsHidden()
             }
             Section(String(localized: "Details added automatically")) {
                 Text(BugReport.details).textSelection(.enabled)
             }
             Section {
+                if summary.isEmpty {
+                    Text(String(localized: "Fill in What happened first. The three buttons below work once it has text."))
+                }
                 Button(String(localized: "Copy Report and Open Feedback Assistant")) {
                     copy()
                     NSWorkspace.shared.open(URL(string: "applefeedback://")!)
@@ -252,11 +341,11 @@ struct BugReportView: View {
                 }
                 .disabled(summary.isEmpty)
                 Text(String(localized: "Feedback Assistant reports reach Apple's engineers directly. Apple's accessibility team also reads email to accessibility@apple.com. You can also share the bug with the community on AppleVis."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
         }
         .formStyle(.grouped)
-        .frame(width: 600, height: 640)
+        .windowSize(width: 600, height: 640)
     }
 
     private func copy() {

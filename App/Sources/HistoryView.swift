@@ -34,11 +34,14 @@ struct HistoryView: View {
                 Button(String(localized: "Copy all")) { copy(history.phrases.reversed()) }
                     .disabled(history.phrases.isEmpty)
                 Spacer()
-                Button(String(localized: "Clear")) { history.clear() }
+                Button(String(localized: "Clear")) {
+                    history.clear()
+                    Announcer.say(String(localized: "Cleared"))
+                }
                     .disabled(history.phrases.isEmpty)
             }
             Text(String(localized: "Kept in memory only, never saved to disk. Includes this app's own announcements."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
         .padding()
         .frame(width: 520, height: 520)

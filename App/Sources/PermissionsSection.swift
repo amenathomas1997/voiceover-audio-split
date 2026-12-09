@@ -178,8 +178,22 @@ final class PermissionsModel: ObservableObject {
             let found = Dictionary(uniqueKeysWithValues: Permission.allCases.map { ($0, $0.status()) })
             DispatchQueue.main.async {
                 self.checking = false
-                if found != self.statuses { self.statuses = found }
+                guard found != self.statuses else { return }
+                let changed = Self.changes(from: self.statuses, to: found)
+                self.statuses = found
+                // Said when it happens: "Microphone: allowed" appeared without a word.
+                if !changed.isEmpty { Announcer.say(changed.joined(separator: ". ")) }
             }
+        }
+    }
+
+    /// What changed between two looks, in words. Nothing for the first look, when every
+    /// row goes from "checking" to its answer.
+    static func changes(from old: [Permission: Permission.Status], to new: [Permission: Permission.Status]) -> [String] {
+        guard !old.isEmpty else { return [] }
+        return Permission.allCases.compactMap { permission in
+            guard let now = new[permission], let was = old[permission], now != was else { return nil }
+            return String(localized: "\(permission.title): \(PermissionsSection.describe(now))")
         }
     }
 
@@ -192,30 +206,29 @@ struct PermissionsSection: View {
     var body: some View {
         Section(String(localized: "Permissions")) {
             Text(String(localized: "What the app is allowed to do. If it hasn't asked yet, the button asks: your Mac shows a prompt, and you choose Allow. After that, the button opens the right page of System Settings, where VoiceOver Audio Split is in the list and you can turn it on or off."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
                 // On one row, not the whole section: a Form applies section modifiers to every row.
                 .onAppear { model.start() }
                 .onDisappear { model.stop() }
             ForEach(Permission.allCases) { permission in
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "\(permission.title): \(describe(model.statuses[permission]))"))
-                        Text(permission.purpose).font(.caption).foregroundStyle(.secondary)
+                        Text(String(localized: "\(permission.title): \(Self.describe(model.statuses[permission]))"))
+                        Text(permission.purpose).helpText()
                     }
                     .accessibilityElement(children: .combine)
                     Spacer()
-                    if model.statuses[permission] == .notAsked && permission.canAsk {
-                        Button(String(localized: "Ask for \(permission.title)")) {
+                    // One button whose name and action change. (Two buttons, one replacing
+                    // the other, took the keyboard's place away when the answer came.)
+                    let asks = model.statuses[permission] == .notAsked && permission.canAsk
+                    Button(asks ? String(localized: "Ask for \(permission.title)") : String(localized: "Open \(permission.title) Settings")) {
+                        if asks {
                             permission.ask { model.refresh() }
-                        }
-                    } else {
-                        Button(String(localized: "Open \(permission.title) Settings")) {
+                        } else if [.screen, .accessibility].contains(permission) && model.statuses[permission] != .allowed {
                             // Asking first puts the app in these lists; macOS can't say whether it was asked.
-                            if [.screen, .accessibility].contains(permission) && model.statuses[permission] != .allowed {
-                                permission.ask { NSWorkspace.shared.open(permission.settingsURL) }
-                            } else {
-                                NSWorkspace.shared.open(permission.settingsURL)
-                            }
+                            permission.ask { NSWorkspace.shared.open(permission.settingsURL) }
+                        } else {
+                            NSWorkspace.shared.open(permission.settingsURL)
                         }
                     }
                 }
@@ -229,7 +242,7 @@ struct PermissionsSection: View {
         }
     }
 
-    private func describe(_ status: Permission.Status?) -> String {
+    static func describe(_ status: Permission.Status?) -> String {
         switch status {
         case .allowed: String(localized: "allowed")
         case .notAllowed: String(localized: "not allowed")
@@ -247,15 +260,16 @@ struct VoiceOverAppleScriptSteps: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(String(localized: "Turning on the AppleScript setting in VoiceOver Utility")).font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Text(String(localized: "1. Press Open VoiceOver Utility below, or press VO F8."))
             Text(String(localized: "2. VoiceOver Utility opens with General chosen in the list of categories."))
             Text(String(localized: "3. Press VO F to find text, type AppleScript, and press Return. VoiceOver goes to the checkbox \u{201C}Allow VoiceOver to be controlled with AppleScript\u{201D}. Or press Tab until you hear it."))
             Text(String(localized: "4. If it says unchecked, press VO Space to check it."))
             Text(String(localized: "5. Close VoiceOver Utility with Command Q, and press Test Announcement below."))
             Text(String(localized: "The first time, your Mac asks whether VoiceOver Audio Split may control VoiceOver. Choose OK. If you chose Don't Allow before, turn it on in System Settings, Privacy and Security, Automation, under VoiceOver Audio Split."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             Text(String(localized: "If announcements come in the Mac's own voice although the setting is checked: a VoiceOver that was started at the login window, or while the screen was locked, doesn't take them. Press Command F5 twice to turn VoiceOver off and on again."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             HStack {
                 Button(String(localized: "Open VoiceOver Utility")) { Self.openVoiceOverUtility() }
                 Button(String(localized: "Test Announcement")) {

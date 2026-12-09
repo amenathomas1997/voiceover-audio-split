@@ -528,11 +528,12 @@ struct AssistantView: View {
                         .keyboardShortcut(.defaultAction)
                         .disabled(question.isEmpty || model.busy)
                     Button(String(localized: "New Conversation")) { model.newConversation() }
+                    Button(String(localized: "Stop Speaking")) { Announcer.stop() }
                 }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 560, height: 620)
+        .windowSize(width: 560, height: 620)
         .onAppear { questionFocused = true }
     }
 

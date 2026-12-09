@@ -334,7 +334,7 @@ struct DocumentCheckView: View {
             Section {
                 Button(String(localized: "Choose a Document…")) { model.choose() }
                 Text(String(localized: "Checks a Word document (.docx) or PDF for problems that make it hard to read with a screen reader. The document is checked on your Mac and isn't sent anywhere."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
             if model.checked {
                 Section(model.findings.isEmpty ? String(localized: "\(model.name): no problems found")

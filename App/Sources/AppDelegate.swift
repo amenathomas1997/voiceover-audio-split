@@ -127,7 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     }
                     window.appearance = NSAppearance(named: .aqua)
                     // Wide enough for the Doc Reader's buttons to show their names in full.
-                    if window.styleMask.contains(.resizable) { window.setContentSize(NSSize(width: 1100, height: 640)) }
+                    if window === self.docReaderWindow { window.setContentSize(NSSize(width: 1100, height: 640)) }
                     try? await Task.sleep(for: .seconds(2))
                     guard let frame = window.contentView?.superview ?? window.contentView,
                           let image = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { continue }
@@ -1261,6 +1261,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.messageText = question
             alert.addButton(withTitle: String(localized: "Leave"))
             alert.addButton(withTitle: String(localized: "Stay"))
+            // Escape is "Stay": without it, with macOS's keyboard navigation off (as it
+            // comes), the only key that answered this question was Return, which leaves.
+            alert.buttons[1].keyEquivalent = "\u{1b}"
             if alert.runModal() == .alertFirstButtonReturn { MeetingHelpers.leave(confirmed: true) }
         }
         guard VoiceCommand.shared.isListening else { return askInADialog() }
@@ -1400,7 +1403,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(to: sound, String(localized: "Next Output Device"), command: .device) { $0.nextOutputDevice() }
         add(to: sound, String(localized: "Mute Microphone"), command: .microphone, checked: AudioSystem.isMicMuted) { $0.toggleMicrophone() }
         add(to: sound, String(localized: "Microphone Check"), command: .micCheck) { $0.run(.micCheck) }
-        add(to: sound, String(localized: "Camera and Microphone in Use"), command: .sensorStatus) { $0.run(.sensorStatus) }
+        add(to: sound, String(localized: "What's Using the Camera and Microphone"), command: .sensorStatus) { $0.run(.sensorStatus) }
         sound.addItem(.separator())
         let hearingMenu = submenu(in: sound, String(localized: "Hearing and Clarity"))
         toggle(in: hearingMenu, String(localized: "Speech Clarity Boost"), \.clarity, on: String(localized: "Speech clarity on"), off: String(localized: "Speech clarity off"))
@@ -1436,6 +1439,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(to: speech, String(localized: "Beeps While VoiceOver Is Silenced"), command: .beepMode, checked: preferences.beepsWhenSilenced) {
             $0.run(.beepMode)
         }
+        add(to: speech, String(localized: "Stop the Mac's Own Voice"), command: .stopSpeaking) { $0.run(.stopSpeaking) }
         add(to: speech, String(localized: "Read Item Under VoiceOver Cursor"), command: .readItem) { $0.readItem() }
         add(to: speech, String(localized: "Speech History…"), command: .history) { [weak self] _ in self?.showHistory() }
         add(to: speech, String(localized: "Say Clipboard"), command: .clipboard) { $0.sayClipboard() }
@@ -1533,7 +1537,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(to: tools, String(localized: "Audio Mouse"), command: .audioMouse, checked: AudioMouse.isOn) { $0.run(.audioMouse) }
         add(to: tools, String(localized: "Timers and Reminders…"), command: .reminders) { $0.run(.reminders) }
         add(to: tools, String(localized: "List Timers and Reminders"), command: .listReminders) { $0.run(.listReminders) }
-        add(to: tools, String(localized: "Cancel the Last Reminder"), command: .cancelLastReminder) { $0.run(.cancelLastReminder) }
+        add(to: tools, String(localized: "Cancel the Last Timer or Reminder"), command: .cancelLastReminder) { $0.run(.cancelLastReminder) }
         add(to: tools, String(localized: "Clipboard History…"), command: .clipboardHistory) { $0.run(.clipboardHistory) }
         add(to: tools, String(localized: "Switch to a Window…"), command: .windowSwitcher) { $0.run(.windowSwitcher) }
         let recording = MainActor.assumeIsolated { ScreenRecorder.shared.isRecording }

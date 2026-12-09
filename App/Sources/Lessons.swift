@@ -1930,7 +1930,7 @@ struct LessonsView: View {
             if runner.isBetweenLessons {
                 Section(String(localized: "VoiceOver Lessons")) {
                     Text(String(localized: "A course for learning VoiceOver from the beginning, in five levels. Each lesson explains a skill, then you try the keys, answer questions and do tasks for real. Start with lesson 1, or pick any lesson."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .helpText()
                     Text(String(localized: "\(progress.done.filter { id in Lesson.course.contains { $0.id == id } }.count) of \(Lesson.course.count) lessons done"))
                     Picker(String(localized: "How are you learning?"), selection: $preferences.lessonMode) {
                         ForEach(LessonMode.allCases) { Text($0.title).tag($0.rawValue) }
@@ -1944,7 +1944,7 @@ struct LessonsView: View {
                     Section(String(localized: "Session report: \(runner.lesson?.title ?? "")")) {
                         Text(runner.score)
                         ForEach(runner.report) { Text($0.summary) }
-                        Button(String(localized: "Copy Report")) {
+                        Button(String(localized: "Copy Session Report")) {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(runner.reportText, forType: .string)
                             Announcer.say(String(localized: "Report copied"))
@@ -1998,7 +1998,7 @@ struct LessonsView: View {
                     Text(preferences.lessonLetterKeys
                          ? String(localized: "Return goes on, R repeats, B goes back, H gives a hint, S skips, Escape twice stops.")
                          : String(localized: "Return goes on and Escape twice stops. The letter and number keys are off: use the buttons."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .helpText()
                 }
                 if LessonMode.current == .withTrainer, let lesson = runner.lesson, !LessonGuide.trainer(lesson.id).isEmpty {
                     Section(String(localized: "Notes for the trainer")) {
@@ -2040,11 +2040,11 @@ struct LessonsView: View {
                 Link(String(localized: "AppleVis: guides and a community of blind Apple users"), destination: URL(string: "https://www.applevis.com")!)
                 Link(String(localized: "Apple Accessibility support"), destination: URL(string: "https://support.apple.com/accessibility")!)
                 Text(String(localized: "VoiceOver has its own interactive tutorial too, VoiceOver Quick Start: VO Command F8 (add Fn on a laptop). The VoiceOver help menu, VO H, has the Getting Started guide."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
         }
         .formStyle(.grouped)
-        .frame(width: 600, height: 760)
+        .windowSize(width: 600, height: 760)
     }
 }
 

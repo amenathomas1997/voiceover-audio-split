@@ -265,7 +265,7 @@ struct HearingProfileView: View {
             Section {
                 Toggle(String(localized: "Use my hearing profile"), isOn: $preferences.hearingProfileOn)
                 Text(String(localized: "Boosts the frequencies you hear less well, separately for each ear, for VoiceOver and all other sound. It isn't a medical hearing test or a hearing aid."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
             Section(String(localized: "Listening test")) {
                 if test.running {
@@ -277,7 +277,7 @@ struct HearingProfileView: View {
                 } else {
                     Button(String(localized: "Start the Listening Test")) { test.start() }
                     Text(String(localized: "Takes about two minutes with headphones on. It replaces the numbers below."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .helpText()
                 }
             }
             Section(String(localized: "Hearing loss in dB, from an audiogram")) {

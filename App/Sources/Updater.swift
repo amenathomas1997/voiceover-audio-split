@@ -260,12 +260,13 @@ final class Updater {
             + (notes.isEmpty ? "" : "\n\n" + notes)
         alert.addButton(withTitle: String(localized: "Download and Install"))
         alert.addButton(withTitle: String(localized: "Later"))
+        // Escape is "Later", asked for or not: without it the only key that answered was Return.
+        alert.buttons[1].keyEquivalent = "\u{1b}"
         if !userInitiated {
             alert.addButton(withTitle: String(localized: "Skip This Version"))
             // Offered unasked, it can open in the middle of typing, and Return would start
-            // the download: no button answers Return, and Escape is "Later".
+            // the download: no button answers Return.
             alert.buttons[0].keyEquivalent = ""
-            alert.buttons[1].keyEquivalent = "\u{1b}"
         }
         switch alert.runModal() {
         case .alertFirstButtonReturn: install(release)

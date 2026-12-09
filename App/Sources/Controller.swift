@@ -120,6 +120,7 @@ final class Controller {
         Hotkeys.modifier = preferences.modifier
         KeyMap.update(custom: preferences.customKeys, userCommands: preferences.userCommands)
         Announcer.useSystemVoice = speechSilenced
+        Announcer.sendsSilentCopy = speechSilenced
         AudioHub.shared.applyMix(othersGain: activeSide == nil ? 1 : gains.others, quiet: quietAll,
                                  limit: preferences.volumeLimit ? Mixer.limiterCeiling : nil)
         // (Captions show what speech history hears, so it runs while they are on.)
@@ -362,6 +363,7 @@ final class Controller {
         case .importSettings: MainActor.assumeIsolated { SettingsTransfer.importFromFile() }
         case .diagnostics: MainActor.assumeIsolated { Diagnostics.save() }
         case .performance: Performance.announce()
+        case .stopSpeaking: Announcer.stop()
         case .checkForUpdates: MainActor.assumeIsolated { Updater.shared.check(userInitiated: true) }
         case .sensorStatus: SensorWatch.queueSummary()
         case .customLabel: app?.showLabelEditor()

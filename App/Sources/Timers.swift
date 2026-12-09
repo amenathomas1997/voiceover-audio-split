@@ -852,10 +852,12 @@ final class Reminders: ObservableObject {
         let content = UNMutableNotificationContent()
         content.title = timer ? String(localized: "Timer done") : String(localized: "Reminder")
         content.body = text
-        // With VoiceOver on, filed in Notification Center without a banner or a sound: the
-        // app has already chimed and is about to say the words, and a banner would have
-        // VoiceOver say them a second time. With VoiceOver off, it shows on screen as before.
-        if NSWorkspace.shared.isVoiceOverEnabled { content.interruptionLevel = .passive }
+        // When VoiceOver takes the app's words, filed in Notification Center without a
+        // banner or a sound: the app has already chimed and is about to say the words, and
+        // a banner would have VoiceOver say them a second time. When it does not (it is
+        // off, or it refuses announcements), the banner is shown: for someone who reads by
+        // braille with a VoiceOver that refuses, it is the only place the reminder appears.
+        if Announcer.reachesVoiceOver { content.interruptionLevel = .passive }
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { error in
             if let error { log("Could not post reminder notification: \(error.localizedDescription)") }
@@ -894,6 +896,7 @@ struct RemindersView: View {
     @State private var selection: Reminder.ID?
     @State private var request = ""
     @State private var problem = ""
+    @State private var askingToCancelAll = false
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
@@ -918,14 +921,22 @@ struct RemindersView: View {
                 Button(String(localized: "Add"), action: add).disabled(request.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button(String(localized: "Cancel selected"), action: cancelSelected).disabled(selection == nil)
                 Spacer()
-                Button(String(localized: "Cancel all")) { reminders.cancelAll() }.disabled(reminders.pending.isEmpty)
+                // One is cancelled at once, as Cancel selected does; several are asked about first.
+                Button(String(localized: "Cancel all…")) {
+                    if reminders.pending.count > 1 { askingToCancelAll = true } else { reminders.cancelAll() }
+                }
+                .disabled(reminders.pending.isEmpty)
             }
             Text(String(localized: "Saved on this Mac only, so they still go off after a restart."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
         .padding()
         .frame(width: 520, height: 420)
         .onAppear { fieldFocused = true }
+        .alert(String(localized: "Cancel all \(reminders.pending.count) timers and reminders?"), isPresented: $askingToCancelAll) {
+            Button(String(localized: "Cancel Them All"), role: .destructive) { reminders.cancelAll() }
+            Button(String(localized: "Keep Them"), role: .cancel) {}
+        }
     }
 
     private func add() {

@@ -28,6 +28,7 @@ enum Command: String, CaseIterable, Identifiable, Codable {
     case importLesson, exportStudentReport
     case autoDescribeImages, screenRecording
     case resourceMonitor, screenOCR
+    case stopSpeaking
     case progressTones, indentTones, sayIndentation, watchWindow, whatsNext
 
     var id: String { rawValue }
@@ -84,6 +85,7 @@ enum Command: String, CaseIterable, Identifiable, Codable {
         case .importSettings: String(localized: "Import settings")
         case .diagnostics: String(localized: "Save a diagnostics report")
         case .performance: String(localized: "App performance")
+        case .stopSpeaking: String(localized: "Stop the Mac's own voice")
         case .checkForUpdates: String(localized: "Check for updates")
         case .hearingProfile: String(localized: "Hearing profile")
         case .callCaptions: String(localized: "Call captions: see what people in a call say")
@@ -189,7 +191,7 @@ enum Command: String, CaseIterable, Identifiable, Codable {
              .meetingReadChat, .meetingWhoIsTalking, .meetingLeave, .meetingChatAnnounce,
              .reminders, .listReminders, .cancelLastReminder, .clipboardHistory, .windowSwitcher,
              .objectFinder, .scanToPDF, .fileToPDF, .importLesson, .exportStudentReport,
-             .autoDescribeImages, .screenRecording, .resourceMonitor, .screenOCR,
+             .autoDescribeImages, .screenRecording, .resourceMonitor, .screenOCR, .stopSpeaking,
              .progressTones, .indentTones, .sayIndentation, .watchWindow, .whatsNext: nil
         }
     }

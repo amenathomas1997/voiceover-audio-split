@@ -190,7 +190,7 @@ struct PracticeView: View {
                     Button(String(localized: "Start Practice")) { model.start() }
                 }
                 Text(String(localized: "\(model.rounds) tasks. While practicing, VoiceOver keys are caught here, so nothing moves. Press Escape to stop."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
             Section(String(localized: "Progress")) {
                 if let drill = model.current {

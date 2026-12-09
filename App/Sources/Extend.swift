@@ -67,7 +67,7 @@ struct UserCommandsSection: View {
     var body: some View {
         Section(String(localized: "Your commands")) {
             Text(String(localized: "Run your own AppleScripts or Shortcuts from a key, the menu or the command palette. A script that returns text has it spoken."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
             ForEach(preferences.userCommands) { command in
                 HStack {
                     Picker(command.kind == .appleScript ? String(localized: "\(command.name) (script)") : String(localized: "\(command.name) (shortcut)"),
@@ -76,6 +76,7 @@ struct UserCommandsSection: View {
                         ForEach(freeKeys(for: command)) { Text($0.name).tag($0.code) }
                     }
                     Button(String(localized: "Remove \(command.name)")) {
+                        defer { Announcer.say(String(localized: "Removed")) }
                         preferences.userCommands.removeAll { $0.id == command.id }
                         refreshKeys()
                     }
@@ -146,7 +147,7 @@ enum SettingsTransfer {
         "announceBattery", "announceLock", "clockInterval", "userCommands", "beepsWhenSilenced",
         "announceClipboard", "translateTarget", "preferIPhoneCamera", "balance", "lastSide",
         "announceCamera", "announceMicrophone", "customLabels", "placeMarkers", "typingBest", "typingSound", "lessonsDone", "lessonsMissed", "lessonSchedule", "lessonChallengeBest", "lessonMode",
-        "practiceLearnMode", "typingSayEachKey", "lessonLetterKeys", "checkForUpdates",
+        "practiceLearnMode", "typingSayEachKey", "lessonLetterKeys", "checkForUpdates", "showSpokenWords", "captionsAtTop",
         "hearingProfileOn", "hearingLeft", "hearingRight", "confirmSoundChanges", "aiProvider", "autoDescribeImages", "recordMicrophone",
         "meetingChatAnnounce", "clipboardHistory", "reminderNotifications", "brailleGrade", "objectFinderCameraFacesYou",
         "voiceCommandGuard", "progressTones", "indentTones",

@@ -36,13 +36,33 @@ enum Captions {
         // "Keep speech history" is left as they set it: trying captions once used to
         // switch it on for good, without a word.
         SpeechHistory.shared.update(enabled: true)
-        let width = screen.visibleFrame.width * 0.9
-        let frame = NSRect(x: screen.visibleFrame.midX - width / 2, y: screen.visibleFrame.minY + 20,
-                           width: width, height: 240)
-        let panel = overlayWindow(frame)
+        let panel = overlayWindow(frame(in: screen.visibleFrame, atTop: Preferences.shared.captionsAtTop))
         panel.contentView = NSHostingView(rootView: CaptionView())
         panel.putOnScreen(takingKeyboard: false)
         self.panel = panel
+    }
+
+    /// Where the strip's window goes: nine tenths of the screen's width and up to half
+    /// its height, at the bottom or the top. The window is clear and lets clicks through;
+    /// only the words have a background, and they take as much of it as they need.
+    static func frame(in visible: NSRect, atTop: Bool) -> NSRect {
+        let width = visible.width * 0.9
+        let height = visible.height / 2
+        return NSRect(x: visible.midX - width / 2, y: atTop ? visible.maxY - height - 20 : visible.minY + 20,
+                      width: width, height: height)
+    }
+
+    /// How many lines of `textSize` fit in a strip `height` tall. The text keeps the size
+    /// the user chose. (It used to be drawn at as little as half that size to fit three
+    /// lines into a fixed strip: at size 96, anything longer than one line was shrunk.)
+    static func lines(textSize: CGFloat, height: CGFloat) -> Int {
+        max(1, Int((height - 24) / (textSize * 1.25)))
+    }
+
+    /// Moves the strip after the position setting changes.
+    static func place() {
+        guard let panel, let screen = panel.screen ?? NSScreen.main else { return }
+        panel.setFrame(frame(in: screen.visibleFrame, atTop: Preferences.shared.captionsAtTop), display: true)
     }
 
     static func hide() {
@@ -57,18 +77,95 @@ private struct CaptionView: View {
     @ObservedObject var preferences = Preferences.shared
 
     var body: some View {
+        GeometryReader { space in
+            VStack {
+                if !preferences.captionsAtTop { Spacer(minLength: 0) }
+                Text(history.phrases.first?.text ?? String(localized: "Captions are on"))
+                    .font(.system(size: CGFloat(preferences.captionSize), weight: .semibold))
+                    .foregroundStyle(preferences.readingTheme.foreground)
+                    .lineLimit(Captions.lines(textSize: CGFloat(preferences.captionSize), height: space.size.height))
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(preferences.readingTheme.background.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
+                    .accessibilityHidden(true) // VoiceOver already said it.
+                if preferences.captionsAtTop { Spacer(minLength: 0) }
+            }
+        }
+        .onChange(of: preferences.captionsAtTop) { Captions.place() }
+    }
+}
+
+// MARK: - What the Mac's own voice says, on screen
+
+/// Shows the words the Mac's own voice speaks, for about as long as they take to say.
+/// They are the app's status messages when VoiceOver did not take them (it is off, or
+/// refuses), and were spoken and nowhere to be seen: nothing for someone who is deaf or
+/// hard of hearing and uses the app without VoiceOver. Main thread.
+@MainActor
+enum SpokenWords {
+    private static var panel: NSPanel?
+    private static var hiding: DispatchWorkItem?
+    private static let model = SpokenWordsModel()
+
+    /// How long the words stay: the time they take to say and a little more to read them.
+    nonisolated static func seconds(for text: String) -> TimeInterval {
+        max(5, Announcer.speakingSeconds(text) + 3)
+    }
+
+    static func show(_ text: String) {
+        guard !UnderTests.isOn, let screen = NSScreen.main else { return }
+        model.text = text
+        if panel == nil {
+            let width = min(screen.visibleFrame.width * 0.8, 1100)
+            // Above the large-print captions when those show, so neither covers the other.
+            let bottom = screen.visibleFrame.minY + (Captions.isShowing ? 280 : 20)
+            let panel = overlayWindow(NSRect(x: screen.visibleFrame.midX - width / 2, y: bottom, width: width, height: 220))
+            panel.contentView = NSHostingView(rootView: SpokenWordsView(model: model))
+            self.panel = panel
+        }
+        panel?.putOnScreen(takingKeyboard: false)
+        hiding?.cancel()
+        let work = DispatchWorkItem {
+            MainActor.assumeIsolated {
+                panel?.orderOut(nil)
+                panel = nil
+            }
+        }
+        hiding = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds(for: text), execute: work)
+    }
+
+    static func hide() {
+        hiding?.cancel()
+        hiding = nil
+        panel?.orderOut(nil)
+        panel = nil
+    }
+}
+
+final class SpokenWordsModel: ObservableObject {
+    @Published var text = ""
+}
+
+private struct SpokenWordsView: View {
+    @ObservedObject var model: SpokenWordsModel
+    @ObservedObject var preferences = Preferences.shared
+
+    var body: some View {
         VStack {
             Spacer(minLength: 0)
-            Text(history.phrases.first?.text ?? String(localized: "Captions are on"))
-                .font(.system(size: CGFloat(preferences.captionSize), weight: .semibold))
+            Text(model.text)
+                // Half the caption size, and never small: these are sentences, not single phrases.
+                .font(.system(size: max(20, CGFloat(preferences.captionSize) / 2), weight: .semibold))
                 .foregroundStyle(preferences.readingTheme.foreground)
-                .lineLimit(3)
-                .minimumScaleFactor(0.5)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
+                .lineLimit(6)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
-                .background(preferences.readingTheme.background.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
-                .accessibilityHidden(true) // VoiceOver already said it.
+                .background(preferences.readingTheme.background.opacity(0.95), in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityHidden(true) // The words were just spoken; this is their copy for the eye.
         }
     }
 }

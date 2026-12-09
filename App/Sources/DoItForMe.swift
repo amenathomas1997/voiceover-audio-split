@@ -26,10 +26,21 @@ final class DoItModel: ObservableObject {
     private var pendingElement: AXUIElement?
     /// The app the waiting control belongs to.
     private var pendingApp: NSRunningApplication?
-    /// When the press was offered: an offer is good for a minute, not for ever.
+    /// When the offer had been read out: an offer is good for a while, not for ever.
     private var pendingSince = Date.distantPast
-    /// How long an offered press can still be confirmed.
-    static let offerSeconds: TimeInterval = 60
+    /// How long an offered press can still be confirmed, counted from the end of the
+    /// spoken offer. (It was one minute from before the offer was read out: someone
+    /// reading it by braille, or listening slowly, pressed Return and heard "Cancelled".
+    /// The press itself still checks that the control is the one that was offered.)
+    static let offerSeconds: TimeInterval = 300
+
+    static func offerIsGood(since: Date, now: Date = Date()) -> Bool {
+        now.timeIntervalSince(since) < offerSeconds
+    }
+
+    static var expiredMessage: String {
+        String(localized: "That offer is more than \(Int(offerSeconds / 60)) minutes old, so nothing was pressed. Ask again.")
+    }
 
     static let system = """
     You help a blind Mac user who uses the VoiceOver screen reader to find and use controls in an app. You get the \
@@ -89,12 +100,12 @@ final class DoItModel: ObservableObject {
             pendingElement = element
             pendingApp = target
             pendingPress = name
-            pendingSince = Date()
             busy = false
             log.append(choice.say)
             // The control is named from the app itself, not from the AI's answer, and first,
             // so what's about to be pressed is always heard, whatever the AI said.
             let named = String(localized: "The control is \(name ?? "").")
+            pendingSince = Date().addingTimeInterval(Announcer.speakingSeconds(named + " " + choice.say))
             if fromVoice {
                 fromVoice = false
                 return VoiceCommand.shared.askYesNo(named + " " + choice.say + " " + String(localized: "Press it?"),
@@ -122,8 +133,11 @@ final class DoItModel: ObservableObject {
     }
 
     func confirmPress() {
-        guard let element = pendingElement, let app = pendingApp, let offered = pendingPress, !app.isTerminated,
-              Date().timeIntervalSince(pendingSince) < Self.offerSeconds else { return cancelPress() }
+        guard let element = pendingElement, let app = pendingApp, let offered = pendingPress, !app.isTerminated else { return cancelPress() }
+        guard Self.offerIsGood(since: pendingSince) else {
+            forgetPress()
+            return note(Self.expiredMessage)
+        }
         forgetPress()
         NSApp.hide(nil)
         app.activate()
@@ -131,7 +145,7 @@ final class DoItModel: ObservableObject {
             // What was offered is what gets pressed: a page can rename or replace a control
             // after its name has been read out.
             guard Self.line(for: element) == offered else {
-                return DispatchQueue.main.async { Announcer.say(String(localized: "That control has changed, so nothing was pressed. Ask again.")) }
+                return DispatchQueue.main.async { self.note(String(localized: "That control has changed, so nothing was pressed. Ask again.")) }
             }
             // A slow app can report "couldn't complete" after the press already happened;
             // only press through VoiceOver when the control has no press action at all.
@@ -139,15 +153,16 @@ final class DoItModel: ObservableObject {
             let pressed = result == .success || result == .cannotComplete
                 || ([.actionUnsupported, .attributeUnsupported].contains(result)
                     && AX.moveVoiceOverCursor(to: element) && VoiceOverText.run("tell vo cursor to perform action") != nil)
+            // (In the window's "What happened" as well: these were only spoken.)
             DispatchQueue.main.async {
-                Announcer.say(pressed ? String(localized: "Pressed") : String(localized: "It couldn't be pressed"))
+                self.note(pressed ? String(localized: "Pressed") : String(localized: "It couldn't be pressed"))
             }
         }
     }
 
     func cancelPress() {
         forgetPress()
-        Announcer.say(String(localized: "Cancelled"))
+        note(String(localized: "Cancelled"))
     }
 
     /// Drops an offered press without a word: the request changed, the window opened again,
@@ -251,7 +266,7 @@ struct DoItForMeView: View {
                 Text(AI.usesOnDevice
                      ? String(localized: "The AI on this Mac reads the names of the controls in that app's front window; nothing is sent anywhere. Nothing is pressed without your confirmation.")
                      : String(localized: "The names of the controls and the text shown in that app's front window are sent to Anthropic. Nothing is pressed without your confirmation."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
             }
             if let name = model.pendingPress {
                 Section(String(localized: "Press \(name)?")) {
@@ -261,6 +276,7 @@ struct DoItForMeView: View {
                         Button(String(localized: "Cancel")) { model.cancelPress() }
                             .keyboardShortcut(.cancelAction)
                     }
+                    Text(String(localized: "The offer stays good for \(Int(DoItModel.offerSeconds / 60)) minutes."))
                 }
             }
             Section(String(localized: "What happened")) {

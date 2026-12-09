@@ -25,7 +25,9 @@ enum BeepMode {
             timer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { _ in
                 let speaking = Mixer.speechActivity
                 Mixer.speechActivity = false
-                if speaking && !wasSpeaking { Tones.play(.beep) }
+                // Not for the silent copy of the app's own announcement: the Mac's voice
+                // is saying those words aloud.
+                if speaking && !wasSpeaking && Date() >= Announcer.silentCopyUntil { Tones.play(.beep) }
                 wasSpeaking = speaking
             }
         } else if !active {
@@ -229,15 +231,31 @@ final class TranslateModel: ObservableObject {
 
     @Published var source = ""
     @Published var result = ""
+    /// What went wrong, shown in the window. (It was spoken once and nowhere to be read.)
+    @Published var status = ""
     /// Bumped to ask the view to run a translation.
     @Published var request = 0
+
+    /// A problem: said, and left in the window.
+    func report(_ problem: String) {
+        status = problem
+        Announcer.say(problem)
+    }
+
+    /// The translation with its language marked, so that VoiceOver can read it with a
+    /// voice for that language and braille can use that language's table.
+    static func marked(_ text: String, language: String) -> AttributedString {
+        var marked = AttributedString(text)
+        marked.languageIdentifier = language
+        return marked
+    }
 
     func loadClipboard(then: (() -> Void)? = nil) {
         Clipboard.take { [self] taken in
             switch taken {
-            case .text(let text): source = text
-            case .secret: source = ""; Announcer.say(Clipboard.secretNotice)
-            case .nothing: source = ""; Announcer.say(String(localized: "The clipboard has no text"))
+            case .text(let text): source = text; status = ""
+            case .secret: source = ""; report(Clipboard.secretNotice)
+            case .nothing: source = ""; report(String(localized: "The clipboard has no text"))
             }
             then?()
         }
@@ -248,7 +266,7 @@ final class TranslateModel: ObservableObject {
             let text = VoiceOverText.itemUnderCursor() ?? ""
             DispatchQueue.main.async {
                 self.source = text
-                if text.isEmpty { Announcer.say(String(localized: "Nothing under the VoiceOver cursor to translate")) } else { self.translate() }
+                if text.isEmpty { self.report(String(localized: "Nothing under the VoiceOver cursor to translate")) } else { self.translate() }
             }
         }
     }
@@ -292,9 +310,10 @@ private struct TranslateContent: View {
                         .disabled(model.source.isEmpty)
                 }
             }
+            if !model.status.isEmpty { Text(model.status) }
             if !model.result.isEmpty {
                 Section(String(localized: "Translation")) {
-                    Text(model.result).textSelection(.enabled)
+                    Text(TranslateModel.marked(model.result, language: preferences.translateTarget)).textSelection(.enabled)
                     Button(String(localized: "Copy Translation")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(model.result, forType: .string)
@@ -303,7 +322,7 @@ private struct TranslateContent: View {
                 }
             }
             Text(String(localized: "Translation runs on your Mac. The first time you use a language, your Mac may ask to download it."))
-                .font(.caption).foregroundStyle(.secondary)
+                .helpText()
         }
         .formStyle(.grouped)
         .frame(width: 560, height: 480)
@@ -319,10 +338,11 @@ private struct TranslateContent: View {
                 let response = try await session.translate(text)
                 await MainActor.run {
                     model.result = response.targetText
+                    model.status = ""
                     Announcer.say(response.targetText)
                 }
             } catch {
-                await MainActor.run { Announcer.say(String(localized: "Couldn't translate that. The language may need to be downloaded first.")) }
+                await MainActor.run { model.report(String(localized: "Couldn't translate that. The language may need to be downloaded first.")) }
             }
         }
     }

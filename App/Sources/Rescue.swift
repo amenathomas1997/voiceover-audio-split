@@ -189,6 +189,7 @@ enum VoiceOverRescue {
         defer { DispatchQueue.main.asyncAfter(deadline: .now() + 15) { restarting = false } }
         let wasRunning = NSWorkspace.shared.isVoiceOverEnabled
         Announcer.useSystemVoice = true
+        Announcer.sendsSilentCopy = false // VoiceOver is about to quit: nothing is sent to it.
         Announcer.say(wasRunning ? String(localized: "Restarting VoiceOver") : String(localized: "Starting VoiceOver"))
         log("VoiceOver rescue.")
         Task {
@@ -202,6 +203,7 @@ enum VoiceOverRescue {
                     // VoiceOver didn't quit, usually because AppleScript control is off.
                     await MainActor.run {
                         Announcer.useSystemVoice = Controller.shared.speechSilenced
+                        Announcer.sendsSilentCopy = Controller.shared.speechSilenced
                         Announcer.say(String(localized: "VoiceOver couldn't be restarted. In VoiceOver Utility, turn on Allow VoiceOver to be controlled with AppleScript, or press Command F5 twice."))
                     }
                     return
@@ -219,6 +221,7 @@ enum VoiceOverRescue {
             }
             await MainActor.run {
                 Announcer.useSystemVoice = Controller.shared.speechSilenced
+                Announcer.sendsSilentCopy = Controller.shared.speechSilenced
                 if !NSWorkspace.shared.isVoiceOverEnabled {
                     Announcer.say(String(localized: "VoiceOver didn't start. Press Command F5 to turn it on."))
                 }

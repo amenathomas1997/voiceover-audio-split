@@ -503,11 +503,12 @@ struct ResourceMonitorView: View {
                     Announcer.say(String(localized: "Copied"))
                 }
                 Button(String(localized: "Speak All")) { Announcer.say(model.asText) }
+                Button(String(localized: "Stop Speaking")) { Announcer.stop() }
             }
             .padding([.horizontal, .bottom])
             if let date = model.updatedAt {
                 Text(String(localized: "Updated at \(date.formatted(date: .omitted, time: .standard)). Press Return to refresh."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .helpText()
                     .padding([.horizontal, .bottom])
             }
         }

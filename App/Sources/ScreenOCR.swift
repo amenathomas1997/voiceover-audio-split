@@ -540,10 +540,10 @@ struct ScreenOCRView: View {
                     .disabled(model.lines.isEmpty)
                 Button(String(localized: "Speak All")) { Announcer.say(model.text) }
                     .disabled(model.lines.isEmpty)
+                Button(String(localized: "Stop Speaking")) { Announcer.stop() }
             }
             Text(String(localized: "The text is recognized on this Mac. Clicking a line presses the mouse where that text is in the app."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .helpText()
         }
         .padding()
         .frame(minWidth: 520)

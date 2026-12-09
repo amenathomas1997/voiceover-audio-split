@@ -343,7 +343,11 @@ struct TextCheckerView: View {
             if !model.issues.isEmpty {
                 Section(String(localized: "Problems")) {
                     ForEach(Array(model.issues.prefix(TextCheckerModel.listed).enumerated()), id: \.element.id) { index, issue in
+                        // The problem the Previous and Next buttons are on is marked for
+                        // the eye and for VoiceOver: it was only spoken.
                         Text("\(index + 1). \(issue.spoken)").textSelection(.enabled)
+                            .fontWeight(index == model.current ? .bold : .regular)
+                            .accessibilityAddTraits(index == model.current ? .isSelected : [])
                     }
                     if model.issues.count > TextCheckerModel.listed {
                         Text(String(localized: "And \(model.issues.count - TextCheckerModel.listed) more. Next Problem steps through all of them."))

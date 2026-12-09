@@ -100,6 +100,8 @@ FORBIDDEN = [
      "a sound-system listener on the main thread. Give it AudioSystem.queue or a queue of its own."),
     (re.compile(r"AVAudioEngineConfigurationChange[^{]*queue:\s*\.main[^{]*\{[^}]*\.(?:start|prepare)\(\)"),
      "an audio engine started on the main thread from a configuration change."),
+    (re.compile(r"\.font\(\.caption\)\s*\.foregroundStyle\(\.secondary\)"),
+     "small grey help text, which is under the contrast WCAG asks for. Use .helpText()."),
 ]
 
 

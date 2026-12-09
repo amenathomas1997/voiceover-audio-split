@@ -2,7 +2,7 @@
 
 ## 1.4.8, build 202612091602, 9 December 2026
 
-Out on 9 December 2026 at 4:19 in the afternoon as the GitHub release v1.4.8, which is what the website's download and Check for Updates offer, and, as build 202612091626, uploaded to App Store Connect ten minutes later: submitted for App Review at 4:34, where it took the place of 1.4.7 (two days in the queue, no reviewer yet), and given at once to the internal Team group on TestFlight. It is not in the Public beta group yet: the note that goes to testers with it is the developer's to choose. Until it is added there and passes beta review, the public TestFlight link gives 1.4.7.
+Out on 9 December 2026 at 4:19 in the afternoon as the GitHub release v1.4.8, which is what the website's download and Check for Updates offer, and, as build 202612091626, uploaded to App Store Connect ten minutes later: submitted for App Review at 4:34, where it took the place of 1.4.7 (two days in the queue, no reviewer yet), and given at once to the internal Team group on TestFlight. At 4:39 it was added to the Public beta group, with a note for testers about answers from the menu, the Audio Hub's hearing settings and the fixes from the audit. It waits there for Apple's beta review, and until that passes the public TestFlight link gives 1.4.7.
 
 Version 1.4.8 holds three changes made in the night of 8 to 9 December 2026, after the developer reported them from their own Mac. After them comes what an audit of the whole app on 9 December changed.
 

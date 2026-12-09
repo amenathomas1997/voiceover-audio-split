@@ -79,9 +79,10 @@ enum WindowSwitcher {
     private static func windows(of app: NSRunningApplication) -> [WindowEntry] {
         let pid = app.processIdentifier
         let element = AX.application(pid)
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return [] }
+        // With the main and focused windows: the plain list holds only the windows on the
+        // Space in front, so from a full-screen app the switcher listed no other app's.
+        let windows = AX.windows(of: element)
+        guard !windows.isEmpty else { return [] }
         let name = app.localizedName ?? app.bundleIdentifier ?? String(localized: "App")
         return windows.enumerated().compactMap { index, window in
             AXUIElementSetMessagingTimeout(window, AX.timeout)

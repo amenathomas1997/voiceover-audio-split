@@ -122,11 +122,13 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     }
 
     func loadClipboard() {
-        guard let string = Clipboard.textForTool() else {
-            return Announcer.say(Clipboard.holdsSecret ? Clipboard.secretNotice : String(localized: "The clipboard has no text"))
-        }
-        load(string) { [self] in
-            Announcer.say(String(localized: "Clipboard loaded. \(layout.paragraphs.count) paragraphs."))
+        Clipboard.take { [self] taken in
+            guard case .text(let string) = taken else {
+                return Announcer.say(taken == .secret ? Clipboard.secretNotice : String(localized: "The clipboard has no text"))
+            }
+            load(string) { [self] in
+                Announcer.say(String(localized: "Clipboard loaded. \(layout.paragraphs.count) paragraphs."))
+            }
         }
     }
 
@@ -291,6 +293,10 @@ struct DocReaderView: View {
                       allowedContentTypes: [.plainText, .rtf, .pdf, .html, UTType(filenameExtension: "docx") ?? .data]) {
             if case .success(let url) = $0 { model.open(url) }
         }
+        // Closing the window stops the reading, as in every other window with something
+        // running. It used to go on to the end of the document over VoiceOver, with no
+        // key or menu item to stop it short of opening Doc Reader again.
+        .onDisappear { model.stop() }
     }
 
     private var controls: some View {

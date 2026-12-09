@@ -176,3 +176,276 @@ final class DecemberAuditSoundTests: XCTestCase {
         XCTAssertFalse(Splitter.isUsableRule("."))
     }
 }
+
+/// The second batch: what could end the app or hold it up, and answers that were wrong.
+final class DecemberAuditSteadinessTests: XCTestCase {
+    /// Processor ticks are unsigned and arrive as signed: after some 248 days awake the
+    /// idle count reads as negative, and the app ended when the Resource Monitor opened.
+    func testProcessorTicksPastTwoThousandMillionAreRead() {
+        XCTAssertEqual(ResourceMonitor.unsigned(12), 12)
+        XCTAssertEqual(ResourceMonitor.unsigned(Int32(bitPattern: 3_000_000_000)), 3_000_000_000)
+        XCTAssertEqual(ResourceMonitor.unsigned(-1), 4_294_967_295)
+        XCTAssertEqual(ResourceMonitor.unsigned(Int32.min), 2_147_483_648)
+    }
+
+    /// A settings file can put anything in a lesson's schedule.
+    func testALessonScheduleWithNonsenseInItDoesNotEndTheApp() {
+        let last = LessonSchedule.days.count
+        XCTAssertEqual(LessonSchedule.box(nil), 0)
+        XCTAssertEqual(LessonSchedule.box(.nan), 0)
+        XCTAssertEqual(LessonSchedule.box(-.infinity), 0)
+        XCTAssertEqual(LessonSchedule.box(-5), 0)
+        XCTAssertEqual(LessonSchedule.box(2), 2)
+        XCTAssertEqual(LessonSchedule.box(1e300), last)
+        XCTAssertEqual(LessonSchedule.box(.infinity), 0)
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        for nonsense in [Double.nan, -3, 1e300, .infinity] {
+            let after = LessonSchedule.update(["key": [nonsense, 0]], id: "key", right: true, now: now)
+            let box = Int(after["key"]?.first ?? -1)
+            XCTAssertTrue((1...last).contains(box), "\(nonsense) became box \(box)")
+        }
+        // And what it did before, it still does.
+        XCTAssertEqual(LessonSchedule.update([:], id: "key", right: true, now: now)["key"]?.first, 1)
+        XCTAssertEqual(LessonSchedule.update(["key": [2, 0]], id: "key", right: true, now: now)["key"]?.first, 3)
+        XCTAssertEqual(LessonSchedule.update(["key": [4, 0]], id: "key", right: false, now: now)["key"]?.first, 1)
+    }
+
+    /// A tool gets the clipboard's text, or learns there is none, or that it's a password.
+    func testWhatAToolFindsOnTheClipboard() {
+        XCTAssertEqual(Clipboard.Taken(types: ["public.utf8-plain-text"], text: "hello"), .text("hello"))
+        XCTAssertEqual(Clipboard.Taken(types: ["public.utf8-plain-text"], text: ""), .nothing)
+        XCTAssertEqual(Clipboard.Taken(types: ["public.tiff"], text: nil), .nothing)
+        XCTAssertEqual(Clipboard.Taken(types: [], text: nil), .nothing)
+        // Marked secret: never handed over, whatever text came with it.
+        XCTAssertEqual(Clipboard.Taken(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"], text: "hunter2"), .secret)
+        XCTAssertEqual(Clipboard.Taken(types: ["com.agilebits.onepassword"], text: nil), .secret)
+    }
+
+    /// A repeat goes where the key's first press went, so a held key the app saw go down
+    /// is never kept from seeing it come up.
+    func testAHeldKeyStaysWhereItsFirstPressWent() {
+        XCTAssertTrue(Hotkeys.takesRepeat(firstPressTaken: true))
+        XCTAssertFalse(Hotkeys.takesRepeat(firstPressTaken: false))
+    }
+
+    /// Another app holding secure keyboard entry is said once it has lasted, and not over and over.
+    func testSecureTypingIsSaidOnceItHasLasted() {
+        var typing = Hotkeys.SecureTyping()
+        // A password typed in twenty seconds: nothing.
+        XCTAssertEqual(typing.look(secure: true, now: 0), .none)
+        XCTAssertEqual(typing.look(secure: true, now: 10), .none)
+        XCTAssertEqual(typing.look(secure: false, now: 20), .none)
+        // Terminal's Secure Keyboard Entry, left on.
+        XCTAssertEqual(typing.look(secure: true, now: 30), .none)
+        XCTAssertEqual(typing.look(secure: true, now: 40), .none)
+        XCTAssertEqual(typing.look(secure: true, now: 50), .paused(say: true))
+        XCTAssertTrue(typing.paused)
+        XCTAssertEqual(typing.look(secure: true, now: 60), .none, "said once")
+        XCTAssertEqual(typing.look(secure: false, now: 70), .back)
+        XCTAssertEqual(typing.look(secure: false, now: 80), .none)
+        // Back in Terminal a minute later: noted, not said again within the hour.
+        for time in [130.0, 140] { XCTAssertEqual(typing.look(secure: true, now: time), .none) }
+        XCTAssertEqual(typing.look(secure: true, now: 150), .paused(say: false))
+        XCTAssertEqual(typing.look(secure: false, now: 160), .back)
+        // The next day it is said again.
+        let later = 150 + Hotkeys.SecureTyping.quietFor
+        for time in [later - 20, later - 10] { XCTAssertEqual(typing.look(secure: true, now: time), .none) }
+        XCTAssertEqual(typing.look(secure: true, now: later + 1), .paused(say: true))
+        XCTAssertTrue(Hotkeys.secureTypingMessage(holder: "Terminal").contains("Terminal"))
+        XCTAssertFalse(Hotkeys.secureTypingMessage(holder: nil).isEmpty)
+        XCTAssertEqual(Hotkeys.secureTypingMessage(holder: ""), Hotkeys.secureTypingMessage(holder: nil))
+    }
+
+    /// The watchdog's question is asked at every look now; its counting is as it was.
+    func testAnOpenMenuIsStillNotAStuckApp() {
+        var answers = Watchdog.AnswerTracker()
+        for _ in 0..<100 { XCTAssertFalse(answers.look(answered: true, interval: 5, patience: 45)) }
+        var stuck = false
+        for _ in 0..<9 { stuck = answers.look(answered: false, interval: 5, patience: 45) }
+        XCTAssertTrue(stuck)
+    }
+
+    /// A re-published version is tagged "v1.4.7-build202612071632": the offer says "1.4.7".
+    func testAVersionPublishedAgainIsReadWithoutItsTagsTail() throws {
+        XCTAssertTrue(UpdateCheck.version(fromTag: "v1.4.7") == ("1.4.7", nil))
+        XCTAssertTrue(UpdateCheck.version(fromTag: "v1.4.7-build202612071632") == ("1.4.7", "202612071632"))
+        XCTAssertTrue(UpdateCheck.version(fromTag: "1.5-beta") == ("1.5", nil))
+        XCTAssertTrue(UpdateCheck.version(fromTag: "V2.0-rc2") == ("2.0", nil), "a short number is no build")
+        let installer: [String: Any] = [
+            "name": "VoiceOver-Audio-Split.pkg", "size": 10,
+            "browser_download_url": "https://github.com/amenathomas1997/voiceover-audio-split/releases/download/v1.4.7-build202612071632/VoiceOver-Audio-Split.pkg",
+        ]
+        func release(notes: String) throws -> UpdateCheck.Release {
+            let data = try JSONSerialization.data(withJSONObject: ["tag_name": "v1.4.7-build202612071632", "body": notes, "assets": [installer]])
+            return try XCTUnwrap(UpdateCheck.parse(data))
+        }
+        let tagged = try release(notes: "Fixes.")
+        XCTAssertEqual(tagged.version, "1.4.7")
+        XCTAssertEqual(tagged.build, "202612071632", "from the tag when the notes don't say")
+        XCTAssertEqual(try release(notes: "Fixes.\n\nBuild 202612080000").build, "202612080000", "the notes come first")
+        // Newer than the same version's earlier build, and not than itself.
+        XCTAssertTrue(UpdateCheck.isNewer(tagged, thanVersion: "1.4.7", build: "202612061200"))
+        XCTAssertFalse(UpdateCheck.isNewer(tagged, thanVersion: "1.4.7", build: "202612071632"))
+    }
+
+    /// With every preset removed, the defaults don't come back by themselves.
+    func testAnEmptyPresetListStaysEmpty() throws {
+        XCTAssertEqual(Preferences.presets(saved: nil).map(\.name), Preset.defaults.map(\.name))
+        XCTAssertEqual(Preferences.presets(saved: Data("nonsense".utf8)).map(\.name), Preset.defaults.map(\.name))
+        XCTAssertTrue(Preferences.presets(saved: try JSONEncoder().encode([Preset]())).isEmpty)
+        let one = Array(Preset.defaults.prefix(1))
+        XCTAssertEqual(Preferences.presets(saved: try JSONEncoder().encode(one)).map(\.name), one.map(\.name))
+    }
+}
+
+final class DecemberAuditMeetingTests: XCTestCase {
+    /// An app's main and focused windows are added to its list, each once.
+    func testWindowsOnAnotherSpaceAreAddedOnce() {
+        let first = AXUIElementCreateApplication(1), second = AXUIElementCreateApplication(2), third = AXUIElementCreateApplication(3)
+        XCTAssertEqual(AX.joined([], [nil, nil]).count, 0)
+        XCTAssertEqual(AX.joined([], [first, first]).count, 1, "main and focused are usually the same window")
+        XCTAssertEqual(AX.joined([first, second], [second, nil]).count, 2)
+        let all = AX.joined([first], [second, third])
+        XCTAssertEqual(all.count, 3)
+        XCTAssertTrue(CFEqual(all[0], first), "the listed ones stay first")
+        // The same window asked for twice is equal though it is another object.
+        XCTAssertEqual(AX.joined([first], [AXUIElementCreateApplication(1)]).count, 1)
+    }
+
+    /// "Done" is for when the state can't be read, not for a press that changed nothing.
+    func testAPressThatChangedNothingIsNotCalledDone() {
+        XCTAssertEqual(MeetingHelpers.outcome(before: false, after: true), .changed(true))
+        XCTAssertEqual(MeetingHelpers.outcome(before: true, after: false), .changed(false))
+        XCTAssertEqual(MeetingHelpers.outcome(before: nil, after: true), .changed(true), "pressed by its shortcut, read afterwards")
+        XCTAssertEqual(MeetingHelpers.outcome(before: false, after: false), .unchanged(false))
+        XCTAssertEqual(MeetingHelpers.outcome(before: true, after: true), .unchanged(true))
+        XCTAssertEqual(MeetingHelpers.outcome(before: true, after: nil), .unknown)
+        XCTAssertEqual(MeetingHelpers.outcome(before: nil, after: nil), .unknown)
+        XCTAssertEqual(MeetingHelpers.unchanged(.mute, state: false, app: .zoom), "Zoom still shows you as unmuted. Nothing changed.")
+        XCTAssertEqual(MeetingHelpers.unchanged(.mute, state: true, app: .teams)?.contains("muted"), true)
+        for control in [MeetingControl.mute, .video, .hand] {
+            XCTAssertNotEqual(MeetingHelpers.unchanged(control, state: true, app: .zoom), MeetingHelpers.unchanged(control, state: false, app: .zoom))
+        }
+        XCTAssertNil(MeetingHelpers.unchanged(.chat, state: true, app: .zoom))
+        XCTAssertNil(MeetingHelpers.unchanged(.leave, state: true, app: .zoom))
+    }
+
+    /// A meeting app with no window in reach is not "no meeting is open".
+    func testAnAppWithNoWindowInReachIsNotNoMeeting() {
+        let said = MeetingHelpers.noWindow(in: .zoom)
+        XCTAssertNotEqual(said, MeetingHelpers.noMeeting)
+        XCTAssertTrue(said.contains("Zoom"))
+        XCTAssertTrue(said.contains("If you're in a meeting"))
+    }
+}
+
+final class DecemberAuditDocumentTests: XCTestCase {
+    /// A zip of files stored without compression, as the app's reader takes them.
+    static func zip(_ files: [(name: String, text: String)]) -> Data {
+        func u16(_ value: Int) -> [UInt8] { [UInt8(value & 0xff), UInt8(value >> 8 & 0xff)] }
+        func u32(_ value: Int) -> [UInt8] { u16(value & 0xffff) + u16(value >> 16 & 0xffff) }
+        var body: [UInt8] = [], directory: [UInt8] = []
+        for file in files {
+            let name = Array(file.name.utf8), data = Array(file.text.utf8)
+            let offset = body.count
+            body += [0x50, 0x4b, 0x03, 0x04] + u16(10) + u16(0) + u16(0) + u16(0) + u16(0) + u32(0) + u32(data.count) + u32(data.count)
+                + u16(name.count) + u16(0) + name + data
+            directory += [0x50, 0x4b, 0x01, 0x02] + u16(20) + u16(10) + u16(0) + u16(0) + u16(0) + u16(0) + u32(0) + u32(data.count) + u32(data.count)
+                + u16(name.count) + u16(0) + u16(0) + u16(0) + u16(0) + u32(0) + u32(offset) + name
+        }
+        let end: [UInt8] = [0x50, 0x4b, 0x05, 0x06] + u16(0) + u16(0) + u16(files.count) + u16(files.count)
+            + u32(directory.count) + u32(body.count) + u16(0)
+        return Data(body + directory + end)
+    }
+
+    private let picture = #"<w:document xmlns:w="w"><w:body><w:p><w:r><w:drawing><wp:docPr id="1" name="Picture 1"/></w:drawing></w:r></w:p></w:body></w:document>"#
+    private func relationships(_ target: String) -> String {
+        #"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#
+            + #"<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>"#
+            + #"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target=""# + target + #""/>"#
+            + "</Relationships>"
+    }
+
+    func testTheZipMadeHereIsReadByTheApp() throws {
+        let files = try XCTUnwrap(Zip.entries(Self.zip([("a.txt", "hi"), ("b/c.txt", "there")])))
+        XCTAssertEqual(files["a.txt"].map { String(decoding: $0, as: UTF8.self) }, "hi")
+        XCTAssertEqual(files["b/c.txt"].map { String(decoding: $0, as: UTF8.self) }, "there")
+    }
+
+    func testTheMainPartIsFoundWhereThePackageSaysItIs() {
+        XCTAssertEqual(DocumentCheck.mainPart(relationships: Data(relationships("word/document2.xml").utf8)), "word/document2.xml")
+        XCTAssertEqual(DocumentCheck.mainPart(relationships: Data(relationships("/word/document.xml").utf8)), "word/document.xml")
+        XCTAssertNil(DocumentCheck.mainPart(relationships: nil))
+        XCTAssertNil(DocumentCheck.mainPart(relationships: Data("<Relationships/>".utf8)))
+    }
+
+    /// Word for the web and SharePoint call the main part document2.xml. It used to be
+    /// checked as an empty document: "no accessibility problems found".
+    func testAWordFileWithItsMainPartUnderAnotherNameIsChecked() throws {
+        let web = Self.zip([("_rels/.rels", relationships("word/document2.xml")), ("word/document2.xml", picture)])
+        let files = try XCTUnwrap(DocumentCheck.wordFiles(in: web))
+        XCTAssertEqual(files["word/document.xml"].map { String(decoding: $0, as: UTF8.self) }, picture)
+        XCTAssertFalse(DocumentCheck.checkWord(files).isEmpty, "the picture without a description is found")
+        // The usual name, with and without the package saying so.
+        XCTAssertNotNil(DocumentCheck.wordFiles(in: Self.zip([("_rels/.rels", relationships("word/document.xml")), ("word/document.xml", picture)])))
+        XCTAssertNotNil(DocumentCheck.wordFiles(in: Self.zip([("word/document.xml", picture)])))
+    }
+
+    /// With no main part read, the answer is "couldn't be read", never "no problems".
+    func testAWordFileWhoseTextWasNotReadIsNotCalledClean() {
+        XCTAssertNil(DocumentCheck.wordFiles(in: Self.zip([("docProps/core.xml", "<dc:title>Report</dc:title>")])))
+        XCTAssertNil(DocumentCheck.wordFiles(in: Self.zip([("_rels/.rels", relationships("word/document2.xml")), ("word/document.xml", picture)])),
+                     "the part the package names isn't there")
+        XCTAssertNil(DocumentCheck.wordFiles(in: Self.zip([("word/document.xml", "not a document")])))
+        XCTAssertNil(DocumentCheck.wordFiles(in: Self.zip([("word/document.xml", "")])))
+        XCTAssertNil(DocumentCheck.wordFiles(in: Data("not a zip at all".utf8)))
+    }
+}
+
+final class DecemberAuditEngineTests: XCTestCase {
+    override func tearDown() {
+        Mixer.sources = []
+        Mixer.state = Mixer.State()
+    }
+
+    /// A setup that couldn't be built: two quick tries, ten slow ones, then it waits to be asked.
+    func testAFailedSplitIsTriedAgainForTenMinutes() {
+        XCTAssertEqual(Splitter.Retries.wait(after: 0), 3)
+        XCTAssertEqual(Splitter.Retries.wait(after: 1), 15)
+        XCTAssertFalse(Splitter.Retries.isQuiet(after: 0))
+        XCTAssertFalse(Splitter.Retries.isQuiet(after: 1))
+        for tries in 2..<12 {
+            XCTAssertEqual(Splitter.Retries.wait(after: tries), 60, "try \(tries)")
+            XCTAssertTrue(Splitter.Retries.isQuiet(after: tries), "said once, at the first failure")
+        }
+        XCTAssertNil(Splitter.Retries.wait(after: 12))
+        XCTAssertNil(Splitter.Retries.wait(after: 500))
+    }
+
+    /// With no VoiceOver speech process, the other sounds are captured all the same.
+    func testOtherSoundsAreCapturedWithoutVoiceOver() {
+        XCTAssertEqual(Splitter.sources(speech: true, calls: false, callsWithSpeech: false, apps: []), [.speech, .others])
+        XCTAssertEqual(Splitter.sources(speech: false, calls: false, callsWithSpeech: false, apps: []), [.others])
+        XCTAssertEqual(Splitter.sources(speech: true, calls: true, callsWithSpeech: false, apps: ["com.apple.Music", "org.videolan.vlc"]),
+                       [.speech, .others, .calls, .app("com.apple.Music"), .app("org.videolan.vlc")])
+        XCTAssertEqual(Splitter.sources(speech: false, calls: true, callsWithSpeech: true, apps: ["com.apple.Music"]),
+                       [.others, .callsWithSpeech, .app("com.apple.Music")])
+    }
+
+    /// Quiet Everything leaves VoiceOver to be heard. While VoiceOver has no source of its
+    /// own its first words arrive among the other sounds: they are not silenced with them.
+    func testQuietEverythingWaitsForVoiceOverToHaveItsOwnSource() {
+        func loudness(source: Int) -> Float { (0..<2).map { Mixer.route(source: source, channel: $0) }.reduce(0) { $0 + $1.fromLeft + $1.fromRight } }
+        Mixer.sources = [.speech, .others]
+        Mixer.state = Mixer.State(quietAll: true)
+        XCTAssertGreaterThan(loudness(source: 0), 0, "speech is heard")
+        XCTAssertEqual(loudness(source: 1), 0, "everything else is quiet")
+        Mixer.sources = [.others]
+        Mixer.state = Mixer.State(quietAll: true)
+        XCTAssertGreaterThan(loudness(source: 0), 0, "nothing is quieted while VoiceOver has no source")
+        // The volume limit and the rest don't depend on it: other sounds still go where the split puts them.
+        Mixer.state = Mixer.State(split: .left)
+        XCTAssertEqual(Mixer.route(source: 0, channel: 0).fromLeft, 0)
+        XCTAssertGreaterThan(Mixer.route(source: 0, channel: 1).fromLeft + Mixer.route(source: 0, channel: 1).fromRight, 0)
+    }
+}

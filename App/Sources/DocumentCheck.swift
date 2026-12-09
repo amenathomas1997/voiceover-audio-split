@@ -20,7 +20,7 @@ enum DocumentCheck {
 
     static func check(_ url: URL) -> [Finding]? {
         switch url.pathExtension.lowercased() {
-        case "docx": Zip.entries(of: url, only: ["word/document.xml", "word/styles.xml", "docProps/core.xml"]).map(checkWord)
+        case "docx": (try? Data(contentsOf: url, options: .mappedIfSafe)).flatMap(wordFiles(in:)).map(checkWord)
         case "pdf": PDFDocument(url: url).map { pdf in
             // A locked PDF opens, but its text and tags can't be read.
             pdf.isLocked ? [Finding(problem: String(localized: "This PDF needs a password to open, so it couldn't be checked."),
@@ -32,6 +32,32 @@ enum DocumentCheck {
     }
 
     // MARK: Word
+
+    /// The parts of a Word file the check reads, the main part under its usual name
+    /// whatever the file calls it, or nil when the main part couldn't be read.
+    ///
+    /// Any zip used to pass, and a missing `word/document.xml` was checked as an empty
+    /// document: a file whose main part has another name (Word for the web and SharePoint
+    /// write `word/document2.xml`), or whose main part didn't unpack, came out as "no
+    /// accessibility problems found", pictures without descriptions and all. Nil is
+    /// already said as "couldn't be read". (Audit of 9 December 2026.)
+    static func wordFiles(in data: Data) -> [String: Data]? {
+        let main = mainPart(relationships: Zip.entries(data, only: ["_rels/.rels"])?["_rels/.rels"]) ?? "word/document.xml"
+        guard var files = Zip.entries(data, only: [main, "word/styles.xml", "docProps/core.xml"]),
+              let document = files[main], String(data: document, encoding: .utf8)?.contains("<w:document") == true else { return nil }
+        files["word/document.xml"] = document
+        return files
+    }
+
+    /// Where the package says its main document is, from `_rels/.rels`.
+    static func mainPart(relationships: Data?) -> String? {
+        guard let text = relationships.flatMap({ String(data: $0, encoding: .utf8) }) else { return nil }
+        for relationship in matches(#"<Relationship\b[^>]*>"#, in: text) where relationship.contains("relationships/officeDocument\"") {
+            guard let target = first(#"Target="([^"]+)""#, in: relationship), !target.isEmpty else { continue }
+            return target.hasPrefix("/") ? String(target.dropFirst()) : target
+        }
+        return nil
+    }
 
     static func checkWord(_ files: [String: Data]) -> [Finding] {
         let document = files["word/document.xml"].flatMap { String(data: $0, encoding: .utf8) } ?? ""

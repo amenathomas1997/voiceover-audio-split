@@ -129,8 +129,6 @@ enum Watchdog {
     private static func look() {
         guard !restarting else { return }
         looks += 1
-        // The question is asked again only once the last one was answered: a main thread
-        // that comes back after a long wait answers once, not twenty times.
         let wasAnswered = answered.withLock { state -> Bool in
             let was = state
             state = false
@@ -139,7 +137,17 @@ enum Watchdog {
         // Asked through the main run loop, not the main queue: a menu or a dialog that is
         // open runs a loop of its own, which answers this but would not serve the main
         // queue, and an app with its menu open is not stuck (see MainRunLoop).
-        if wasAnswered { MainRunLoop.perform { answered.withLock { $0 = true } } }
+        //
+        // Asked at every look, answered or not. It used to be asked again only once the
+        // last question was answered. The run loop takes its waiting blocks off as one
+        // batch: a question that landed in the same batch behind the block that opens the
+        // menu or a dialog is held by the outer loop until that closes, the menu's own loop
+        // never sees it, and no fresh question followed. So about one menu opening in
+        // thousands ended, 45 seconds on, with a healthy app started again under the
+        // user's hands. A question asked after the menu opened is served by the menu's
+        // loop. (Found by reading in the audit of 9 December 2026; the answers that pile up
+        // behind a main thread that really is stuck each set one flag when it comes back.)
+        MainRunLoop.perform { answered.withLock { $0 = true } }
         if answers.look(answered: wasAnswered, working: mainIsWorking(), interval: interval, patience: mainPatience) {
             return restart(.mainThread)
         }

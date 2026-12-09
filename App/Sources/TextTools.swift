@@ -126,15 +126,21 @@ final class CompareModel: ObservableObject {
     }
 
     func saveOriginal() {
-        guard let text = clipboardText() else { return }
-        original = text
-        changes = []
-        report(String(localized: "Original saved. Copy the new version, then press the compare key again."))
+        clipboardText { [self] text in
+            original = text
+            changes = []
+            report(String(localized: "Original saved. Copy the new version, then press the compare key again."))
+        }
     }
 
     func compare() {
-        guard let original else { return report(String(localized: "Save the original first.")) }
-        guard let text = clipboardText() else { return }
+        guard original != nil else { return report(String(localized: "Save the original first.")) }
+        clipboardText { [self] text in compare(with: text) }
+    }
+
+    private func compare(with text: String) {
+        // (Started over while the clipboard was being read: nothing to compare with.)
+        guard let original else { return }
         // Comparing two long, very different texts takes a long time; this keeps it to seconds.
         let words = original.split(whereSeparator: \.isWhitespace).count + text.split(whereSeparator: \.isWhitespace).count
         guard words <= 30_000 else {
@@ -157,12 +163,14 @@ final class CompareModel: ObservableObject {
         report(String(localized: "Starting over. Copy the original text, then choose Save Original."))
     }
 
-    private func clipboardText() -> String? {
-        guard let text = Clipboard.textForTool() else {
-            report(Clipboard.holdsSecret ? Clipboard.secretNotice : String(localized: "Copy some text first."))
-            return nil
+    /// The clipboard's text, read off the main thread; with none, that is said and `then` isn't called.
+    private func clipboardText(_ then: @escaping (String) -> Void) {
+        Clipboard.take { [self] taken in
+            guard case .text(let text) = taken else {
+                return report(taken == .secret ? Clipboard.secretNotice : String(localized: "Copy some text first."))
+            }
+            then(text)
         }
-        return text
     }
 
     private func report(_ message: String) {
@@ -256,11 +264,13 @@ final class TextCheckerModel: ObservableObject {
     static let listed = 200
 
     func checkClipboard() {
-        guard let text = Clipboard.textForTool() else {
-            summary = Clipboard.holdsSecret ? Clipboard.secretNotice : String(localized: "Copy some text first, then check it.")
-            return Announcer.say(summary)
+        Clipboard.take { [self] taken in
+            guard case .text(let text) = taken else {
+                summary = taken == .secret ? Clipboard.secretNotice : String(localized: "Copy some text first, then check it.")
+                return Announcer.say(summary)
+            }
+            check(text) { [self] in Announcer.say(spoken) }
         }
-        check(text) { [self] in Announcer.say(spoken) }
     }
 
     /// What is said when a check is done: the summary, or the count and the first problem.

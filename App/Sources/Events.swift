@@ -121,9 +121,16 @@ enum SystemEvents {
     }
 
     static func openLatestDownload() {
-        guard let file = latestDownload() else { return Announcer.say(String(localized: "No downloads found")) }
-        Announcer.say(String(localized: "Opening \(file.lastPathComponent)"))
-        NSWorkspace.shared.open(file)
+        // Listing a folder is file work, and Downloads can be large or on a slow disk:
+        // not on the main thread (CONTRIBUTING, rule 8).
+        DispatchQueue.global(qos: .userInitiated).async {
+            let file = latestDownload()
+            DispatchQueue.main.async {
+                guard let file else { return Announcer.say(String(localized: "No downloads found")) }
+                Announcer.say(String(localized: "Opening \(file.lastPathComponent)"))
+                NSWorkspace.shared.open(file)
+            }
+        }
     }
 
     // MARK: Devices

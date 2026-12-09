@@ -278,12 +278,46 @@ enum Clipboard {
         String(localized: "The clipboard holds a password or other hidden text, so it wasn't used.")
     }
 
-    /// The clipboard's text for a tool you started (the reader, translation, the text
-    /// checks), or nil when there is none or it's marked as secret: a password is never
-    /// read out, shown or translated by them.
-    static func textForTool() -> String? {
-        guard !holdsSecret, let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return nil }
-        return text
+    /// What a tool you started (the reader, translation, the text checks, braille) finds
+    /// when it asks for the clipboard: its text, or that there is none, or that it's
+    /// marked as secret. A password is never read out, shown or translated by them.
+    enum Taken: Equatable {
+        case text(String), secret, nothing
+
+        /// From what the clipboard says it holds. A password is never handed to a tool.
+        init(types: [String], text: String?) {
+            if Clipboard.isSecret(types: types) { self = .secret }
+            else if let text, !text.isEmpty { self = .text(text) }
+            else { self = .nothing }
+        }
+    }
+
+    private static let reader = DispatchQueue(label: "VoiceOverAudioSplit.clipboard.tools", qos: .userInitiated)
+
+    /// The clipboard for a tool you started, read off the main thread and answered on it.
+    /// What was copied is fetched from the app that copied it, and that can take a long
+    /// time: a big range of a spreadsheet, or an app that has stopped answering. On the
+    /// main thread the menu and every shortcut waited meanwhile, and past 45 seconds the
+    /// watchdog restarted the app. (`ClipboardWatcher` learned this first; since the audit
+    /// of 9 December 2026 every tool reads it this way.)
+    static func take(_ then: @escaping (Taken) -> Void) {
+        reader.async {
+            let board = NSPasteboard.general
+            let types = (board.types ?? []).map(\.rawValue)
+            let taken = Taken(types: types, text: isSecret(types: types) ? nil : board.string(forType: .string))
+            DispatchQueue.main.async { then(taken) }
+        }
+    }
+
+    /// What Speak Clipboard says, worked out off the main thread and answered on it. A
+    /// clipboard marked secret is described only when `evenIfSecret` (it was asked for
+    /// twice); otherwise it isn't fetched at all and the description is nil.
+    static func takeDescription(evenIfSecret: Bool, _ then: @escaping (_ secret: Bool, _ description: String?) -> Void) {
+        reader.async {
+            let secret = holdsSecret
+            let described = secret && !evenIfSecret ? nil : describe()
+            DispatchQueue.main.async { then(secret, described) }
+        }
     }
 
     /// A spoken description of the clipboard: its text (shortened if long), or what kind of thing it holds.

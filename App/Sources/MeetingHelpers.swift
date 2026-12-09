@@ -490,6 +490,35 @@ enum MeetingHelpers {
     }
 
     static var noMeeting: String { String(localized: "No Zoom, Teams or FaceTime meeting is open.") }
+
+    /// A meeting app is running and none of its windows could be reached: not the same as
+    /// no meeting, and said differently, because you may be in one and able to be heard.
+    static func noWindow(in app: MeetingApp) -> String {
+        String(localized: "I can't find a meeting window in \(app.name). If you're in a meeting, switch to \(app.name) and try again.")
+    }
+
+    /// What is said when a press left a control as it was.
+    static func unchanged(_ control: MeetingControl, state: Bool, app: MeetingApp) -> String? {
+        switch (control, state) {
+        case (.mute, true): String(localized: "\(app.name) still shows you as muted. Nothing changed.")
+        case (.mute, false): String(localized: "\(app.name) still shows you as unmuted. Nothing changed.")
+        case (.video, true): String(localized: "\(app.name) still shows your video on. Nothing changed.")
+        case (.video, false): String(localized: "\(app.name) still shows your video off. Nothing changed.")
+        case (.hand, true): String(localized: "\(app.name) still shows your hand raised. Nothing changed.")
+        case (.hand, false): String(localized: "\(app.name) still shows your hand lowered. Nothing changed.")
+        default: nil
+        }
+    }
+
+    /// What a toggle says once the control was read again after the press: the new state,
+    /// that nothing changed, or (nil state) that it couldn't be told.
+    enum Outcome: Equatable { case changed(Bool), unchanged(Bool), unknown }
+
+    static func outcome(before: Bool?, after: Bool?) -> Outcome {
+        guard let after else { return .unknown }
+        if let before, before == after { return .unchanged(after) }
+        return .changed(after)
+    }
 }
 
 // MARK: - Live commands
@@ -578,8 +607,12 @@ extension MeetingHelpers {
     static func sayWhoIsTalking() {
         run { meeting in
             var texts: [String] = []
-            for window in meeting.windows {
-                for element in AX.descendants(of: window, limit: 5000, seconds: 3) {
+            // With a time limit of its own, like `controls(in:)`: four questions of up to
+            // 5000 elements in every window, and an app that stalls makes each wait a
+            // second, with "mute me" queued behind. The meeting window comes first.
+            let deadline = Date().addingTimeInterval(8)
+            for window in meeting.windows where Date() < deadline {
+                for element in AX.descendants(of: window, limit: 5000, seconds: 3) where Date() < deadline {
                     for attribute in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXHelpAttribute] {
                         let text = AX.string(element, attribute)
                         if !text.isEmpty && text.count < 200 { texts.append(text) }
@@ -608,23 +641,32 @@ extension MeetingHelpers {
             // Zoom then asks: press "Leave meeting", never "End meeting for all", and
             // not the button just pressed, which would close the question.
             Thread.sleep(forTimeInterval: 0.8)
+            var zoomUnanswered = false
             if meeting.app == .zoom, let app = meeting.running, !app.isTerminated {
                 let windows = axWindows(AX.application(app.processIdentifier))
                 let confirm = windows.lazy.flatMap { controls(in: $0) }.first { item in
                     isLeaveConfirmation(item.names) && !(button.map { CFEqual($0.element, item.element) } ?? false)
                 }
-                if confirm.map({ press($0.element) }) != true {
-                    // Zoom's question wasn't answered. If the meeting is still there, say
-                    // so, rather than "Left the meeting" while everyone can still hear you.
-                    Thread.sleep(forTimeInterval: 0.7)
-                    meeting.refresh()
-                    if meeting.find(.leave) != nil {
-                        return say(String(localized: "Zoom is asking whether to leave, and I couldn't press its answer. You're still in the meeting: press Return to leave."))
-                    }
-                }
+                zoomUnanswered = confirm.map { press($0.element) } != true
             }
-            say(String(localized: "Left the meeting"))
+            // Look before saying so. "Left the meeting" used to follow the press unseen
+            // for Teams and FaceTime, and for Zoom as soon as its question was answered: a
+            // host asked to choose a new host, or an app that didn't take the press, left
+            // you in the meeting, told you had left, with everyone still hearing you.
+            Thread.sleep(forTimeInterval: 0.7)
+            meeting.refresh()
+            guard stillOpen(meeting) else { return say(String(localized: "Left the meeting")) }
+            if zoomUnanswered {
+                return say(String(localized: "Zoom is asking whether to leave, and I couldn't press its answer. You're still in the meeting: press Return to leave."))
+            }
+            say(String(localized: "You may still be in the meeting: \(meeting.app.name) still shows it. It may be asking you something. Switch to \(meeting.app.name) to check."))
         }
+    }
+
+    /// Whether the meeting's window still shows a mute or leave control. Runs on the meetings queue.
+    private static func stillOpen(_ meeting: Meeting) -> Bool {
+        if let app = meeting.running, app.isTerminated { return false }
+        return meeting.find(.leave) != nil || meeting.find(.mute) != nil
     }
 
     /// Whether new chat messages are read aloud.
@@ -729,11 +771,7 @@ extension MeetingHelpers {
         return number.intValue
     }
 
-    private static func axWindows(_ app: AXUIElement) -> [AXUIElement] {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success else { return [] }
-        return value as? [AXUIElement] ?? []
-    }
+    private static func axWindows(_ app: AXUIElement) -> [AXUIElement] { AX.windows(of: app) }
 
     /// Running meeting apps, for ranking. Reads only NSWorkspace, so it's cheap.
     fileprivate static func runningCandidates(front: NSRunningApplication?, lastUsed: NSRunningApplication?) -> [MeetingCandidate] {
@@ -745,8 +783,13 @@ extension MeetingHelpers {
     }
 
     /// The meeting to act on: the first app, in ranked order, with a window holding
-    /// a mute or leave button. Runs on the meetings queue.
-    private static func locate(_ ranked: [MeetingCandidate]) -> Meeting? {
+    /// a mute or leave button. Runs on the meetings queue (the chat watch, on its own).
+    private static func locate(_ ranked: [MeetingCandidate]) -> Meeting? { search(ranked).meeting }
+
+    /// The same, and with no meeting found, the first running meeting app none of whose
+    /// windows could be reached at all.
+    private static func search(_ ranked: [MeetingCandidate]) -> (meeting: Meeting?, windowless: MeetingApp?) {
+        var windowless: MeetingApp?
         for candidate in ranked {
             guard let app = MeetingApp(bundleID: candidate.bundleID),
                   let running = NSRunningApplication.runningApplications(withBundleIdentifier: candidate.bundleID).first
@@ -754,6 +797,7 @@ extension MeetingHelpers {
             let pid = running.processIdentifier
             let root = AX.application(pid)
             let windows = axWindows(root)
+            if windows.isEmpty, windowless == nil { windowless = app }
             let ordered = windows.sorted { a, b in
                 windowTitleLooksLikeMeeting(AX.string(a, kAXTitleAttribute), app: app)
                     && !windowTitleLooksLikeMeeting(AX.string(b, kAXTitleAttribute), app: app)
@@ -764,12 +808,12 @@ extension MeetingHelpers {
                     [MeetingControl.mute, .leave].contains { matchIndex($0, names: item.names, app: app) != nil }
                 }
                 if isMeeting {
-                    return Meeting(app: app, pid: pid, window: window,
-                                   windows: [window] + windows.filter { !CFEqual($0, window) }, controls: found)
+                    return (Meeting(app: app, pid: pid, window: window,
+                                    windows: [window] + windows.filter { !CFEqual($0, window) }, controls: found), nil)
                 }
             }
         }
-        return nil
+        return (nil, windowless)
     }
 
     /// Checks the permission, finds the meeting off the main thread, and runs `body` there.
@@ -783,7 +827,8 @@ extension MeetingHelpers {
                                             lastUsed: Controller.shared.lastUsedApp))
         guard !ranked.isEmpty else { return Announcer.say(noMeeting) }
         queue.async {
-            guard let meeting = locate(ranked) else { return say(noMeeting) }
+            let found = search(ranked)
+            guard let meeting = found.meeting else { return say(found.windowless.map(noWindow(in:)) ?? noMeeting) }
             body(meeting)
         }
     }
@@ -828,8 +873,21 @@ extension MeetingHelpers {
                 meeting.refresh()
                 state = meeting.find(control)?.state
             }
-            if let previous = button?.state, state == previous { state = nil }
-            announce(control, state: state, app: meeting.app)
+            // Still as it was: some apps take a moment, so look once more before saying
+            // that nothing changed. (It used to be "Done, but I couldn't tell what
+            // changed" with the button plainly showing the old state: "mute me", Zoom
+            // doesn't take the press, and you hear "Done".)
+            if case .unchanged = outcome(before: button?.state, after: state) {
+                Thread.sleep(forTimeInterval: 0.8)
+                meeting.refresh()
+                state = meeting.find(control)?.state
+            }
+            switch outcome(before: button?.state, after: state) {
+            case .unchanged(let now):
+                say(unchanged(control, state: now, app: meeting.app) ?? String(localized: "Done in \(meeting.app.name), but I couldn't tell what changed."), tone: .status)
+            case .changed(let now): announce(control, state: now, app: meeting.app)
+            case .unknown: announce(control, state: nil, app: meeting.app)
+            }
         }
     }
 
@@ -941,7 +999,12 @@ extension MeetingHelpers {
         return parts
     }
 
-    // Chat watching state, on the meetings queue.
+    /// The chat watch has a queue of its own. On the meetings queue, a search for the chat
+    /// (every window of every meeting app, thousands of questions) held up a "mute me"
+    /// pressed meanwhile until it was done.
+    private static let chatQueue = DispatchQueue(label: "VoiceOverAudioSplit.meetings.chat", qos: .utility)
+
+    // Chat watching state, on the chat queue.
     nonisolated(unsafe) private static var chatTimer: DispatchSourceTimer?
     nonisolated(unsafe) private static var watched: (pid: pid_t, list: AXUIElement)?
     nonisolated(unsafe) private static var seen: [String] = []
@@ -959,17 +1022,23 @@ extension MeetingHelpers {
     static func updateChatWatch() {
         let ranked = rank(runningCandidates(front: NSWorkspace.shared.frontmostApplication, lastUsed: nil))
         let wanted = chatAnnounceEnabled && !ranked.isEmpty && Hotkeys.isTrusted
-        queue.async {
+        chatQueue.async {
             // Another meeting app has opened or come forward: look soon again.
             if ranked.map(\.bundleID) != watchRanking.map(\.bundleID) { searchGap = firstSearchGap }
             watchRanking = ranked
             if wanted && chatTimer == nil {
-                let timer = DispatchSource.makeTimerSource(queue: queue)
+                let timer = DispatchSource.makeTimerSource(queue: chatQueue)
                 timer.schedule(deadline: .now() + 2, repeating: .seconds(2))
                 // Reading a chat asks the meeting app up to hundreds of questions, and
                 // looking for one asks thousands: a look that took long is followed by a
-                // rest in proportion (see Sparing), so the call itself isn't slowed.
-                timer.setEventHandler { Sparing.ask("meeting chat") { checkChat() } }
+                // rest in proportion (see Sparing), so the call itself isn't slowed. The
+                // rest is the meeting app's own, shared with everything else that asks it.
+                timer.setEventHandler {
+                    // Nobody there to hear a chat message: with chat reading on and Teams
+                    // left open, a locked Mac was searched all night.
+                    guard !Away.isAway else { return }
+                    Sparing.ask(chatBudget) { checkChat() }
+                }
                 timer.resume()
                 chatTimer = timer
             } else if !wanted, let timer = chatTimer {
@@ -979,6 +1048,14 @@ extension MeetingHelpers {
                 seen = []
             }
         }
+    }
+
+    /// Whose budget a look at the chat is counted against: the app being watched, or the
+    /// first running meeting app while one is looked for. On the chat queue.
+    private static var chatBudget: String {
+        if let watched { return Sparing.key(watched.pid) }
+        let first = watchRanking.lazy.compactMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).first }.first
+        return first.map { Sparing.key($0.processIdentifier) } ?? "meeting chat"
     }
 
     private static func checkChat() {

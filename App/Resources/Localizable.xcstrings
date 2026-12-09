@@ -807,6 +807,138 @@
         }
       }
     },
+    "%@ still shows you as muted. Nothing changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ zeigt dich weiterhin als stummgeschaltet an. Nichts hat sich geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ todavía te muestra silenciado. No cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indique toujours que votre micro est coupé. Rien n'a changé."
+          }
+        }
+      }
+    },
+    "%@ still shows you as unmuted. Nothing changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ zeigt weiterhin, dass deine Stummschaltung aufgehoben ist. Nichts hat sich geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ todavía muestra tu micrófono activado. No cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indique toujours que votre micro est activé. Rien n'a changé."
+          }
+        }
+      }
+    },
+    "%@ still shows your hand lowered. Nothing changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ zeigt deine Hand weiterhin als gesenkt an. Nichts hat sich geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ todavía muestra tu mano bajada. No cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indique toujours que votre main est baissée. Rien n'a changé."
+          }
+        }
+      }
+    },
+    "%@ still shows your hand raised. Nothing changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ zeigt deine Hand weiterhin als gehoben an. Nichts hat sich geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ todavía muestra tu mano levantada. No cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indique toujours que votre main est levée. Rien n'a changé."
+          }
+        }
+      }
+    },
+    "%@ still shows your video off. Nothing changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ zeigt dein Video weiterhin als aus an. Nichts hat sich geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ todavía muestra tu video desactivado. No cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indique toujours que votre vidéo est désactivée. Rien n'a changé."
+          }
+        }
+      }
+    },
+    "%@ still shows your video on. Nothing changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ zeigt dein Video weiterhin als ein an. Nichts hat sich geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ todavía muestra tu video activado. No cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indique toujours que votre vidéo est activée. Rien n'a changé."
+          }
+        }
+      }
+    },
     "%@ stopped using the microphone" : {
       "localizations" : {
         "de" : {
@@ -22440,6 +22572,28 @@
         }
       }
     },
+    "I can't find a meeting window in %1$@. If you're in a meeting, switch to %2$@ and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich finde kein Meeting-Fenster in %1$@. Wenn du in einem Meeting bist, wechsle zu %2$@ und versuche es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No encuentro ninguna ventana de reunión en %1$@. Si estás en una reunión, cambia a %2$@ e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je ne trouve aucune fenêtre de réunion dans %1$@. Si vous êtes en réunion, passez à %2$@ et réessayez."
+          }
+        }
+      }
+    },
     "I can't recognize %@ as an object, so I'll look for the words. Turn the camera slowly. The tone gets higher and faster as they come into view." : {
       "localizations" : {
         "de" : {
@@ -25454,6 +25608,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Focus clavier"
+          }
+        }
+      }
+    },
+    "Keyboard shortcuts are paused: %@ is holding secure keyboard entry, which keeps every key from other apps. They come back when it lets go." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tastaturkurzbefehle sind pausiert: %@ hält die sichere Tastatureingabe aktiv, die alle Tasten von anderen Apps fernhält. Sie kommen zurück, sobald sie freigegeben wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los atajos de teclado están en pausa: %@ mantiene activa la entrada segura de teclado, que impide que otras apps reciban las teclas. Volverán cuando la suelte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les raccourcis clavier sont en pause : %@ maintient la saisie clavier sécurisée, qui empêche les autres apps de recevoir les touches. Ils reviendront quand elle sera relâchée."
+          }
+        }
+      }
+    },
+    "Keyboard shortcuts are paused: another app is holding secure keyboard entry, which keeps every key from other apps. They come back when it lets go." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tastaturkurzbefehle sind pausiert: Eine andere App hält die sichere Tastatureingabe aktiv, die alle Tasten von anderen Apps fernhält. Sie kommen zurück, sobald sie freigegeben wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los atajos de teclado están en pausa: otra app mantiene activa la entrada segura de teclado, que impide que otras apps reciban las teclas. Volverán cuando la suelte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les raccourcis clavier sont en pause : une autre app maintient la saisie clavier sécurisée, qui empêche les autres apps de recevoir les touches. Ils reviendront quand elle sera relâchée."
           }
         }
       }
@@ -50465,6 +50663,28 @@
         }
       }
     },
+    "The sound split is on but couldn't start" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tonaufteilung ist ein, konnte aber nicht starten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La división de sonido está activada, pero no pudo iniciarse"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La séparation du son est activée, mais n'a pas pu démarrer"
+          }
+        }
+      }
+    },
     "The split is off. You've finished the tutorial. Open it again any time from the menu." : {
       "localizations" : {
         "de" : {
@@ -59375,6 +59595,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous avez la version %@. Installer la mise à jour maintenant ? L'app se ferme pendant l'installation et se rouvre ensuite."
+          }
+        }
+      }
+    },
+    "You may still be in the meeting: %1$@ still shows it. It may be asking you something. Switch to %2$@ to check." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist vielleicht noch im Meeting: %1$@ zeigt es weiterhin an. Vielleicht wirst du etwas gefragt. Wechsle zu %2$@, um nachzusehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que sigas en la reunión: %1$@ todavía la muestra. Puede que te esté preguntando algo. Cambia a %2$@ para comprobarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous êtes peut-être toujours dans la réunion : %1$@ l'affiche encore. L'app vous pose peut-être une question. Passez à %2$@ pour vérifier."
           }
         }
       }

@@ -852,10 +852,18 @@ enum LessonSchedule {
         if missed != progress.missed { progress.missed = missed }
     }
 
+    /// The box a saved number stands for: from none (0) to the last. A settings file can
+    /// hold anything here; a number that isn't one, or is below zero, ended the app the
+    /// next time that key was answered right.
+    static func box(_ saved: Double?) -> Int {
+        guard let saved, saved.isFinite else { return 0 }
+        return Int(max(0, min(Double(days.count), saved.rounded())))
+    }
+
     /// The schedule after an answer.
     static func update(_ schedule: [String: [Double]], id: String, right: Bool, now: Date = Date()) -> [String: [Double]] {
         var schedule = schedule
-        let box = right ? min(Int(schedule[id]?.first ?? 0) + 1, days.count) : 1
+        let box = right ? min(Self.box(schedule[id]?.first) + 1, days.count) : 1
         let wait = right ? days[box - 1] * 86_400 : 0
         schedule[id] = [Double(box), now.timeIntervalSince1970 + wait]
         return schedule

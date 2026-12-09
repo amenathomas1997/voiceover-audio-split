@@ -14,6 +14,7 @@
 
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 import os
 
 enum Hotkeys {
@@ -185,6 +186,69 @@ enum Hotkeys {
         thread.start()
     }
 
+    /// A repeat goes where the key's first press went.
+    static func takesRepeat(firstPressTaken: Bool) -> Bool { firstPressTaken }
+
+    // MARK: Secure keyboard entry
+
+    /// Follows whether another app holds secure keyboard entry. While one does (a password
+    /// being typed, Terminal's Secure Keyboard Entry, an app that forgot to let go), macOS
+    /// gives no key to any listener: every shortcut is dead, Right Option keys type symbols,
+    /// and the listener still says it is on. Apart from the clock, for the tests.
+    struct SecureTyping {
+        /// Looks, ten seconds apart, before anything is said: a password takes a moment to type.
+        static let patience = 3
+        /// Said again no sooner than this, however often it comes and goes.
+        static let quietFor: TimeInterval = 3600
+        private var looks = 0
+        private var saidAt: TimeInterval?
+        private(set) var paused = false
+
+        enum Change: Equatable { case none, paused(say: Bool), back }
+
+        mutating func look(secure: Bool, now: TimeInterval) -> Change {
+            guard secure else {
+                looks = 0
+                guard paused else { return .none }
+                paused = false
+                return .back
+            }
+            looks += 1
+            guard looks >= Self.patience, !paused else { return .none }
+            paused = true
+            let say = saidAt.map { now - $0 >= Self.quietFor } ?? true
+            if say { saidAt = now }
+            return .paused(say: say)
+        }
+    }
+
+    /// The app holding secure keyboard entry, or nil when none does or it is this app (its
+    /// own key field in Settings) or the lock screen.
+    static func secureTypingHolder() -> (pid: pid_t, name: String?)? {
+        guard IsSecureEventInputEnabled() else { return nil }
+        // macOS says who in the session's description. The key isn't documented, so its
+        // absence is only "some app".
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        let pid = (session?["kCGSSessionSecureInputPID"] as? NSNumber)?.int32Value ?? 0
+        if pid == getpid() { return nil }
+        if (session?["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue == true { return nil }
+        let app = pid > 0 ? NSRunningApplication(processIdentifier: pid) : nil
+        if app?.bundleIdentifier == "com.apple.loginwindow" { return nil }
+        return (pid, app?.localizedName)
+    }
+
+    static func secureTypingMessage(holder name: String?) -> String {
+        if let name, !name.isEmpty {
+            return String(localized: "Keyboard shortcuts are paused: \(name) is holding secure keyboard entry, which keeps every key from other apps. They come back when it lets go.")
+        }
+        return String(localized: "Keyboard shortcuts are paused: another app is holding secure keyboard entry, which keeps every key from other apps. They come back when it lets go.")
+    }
+
+    /// For the diagnostics report. No app is named there.
+    static var secureTypingSummary: String {
+        secureTypingHolder() == nil ? "no" : "yes: shortcuts are paused for as long as it lasts"
+    }
+
     /// The key thread: makes the listener, waiting for permission if it has to, then serves it.
     private static func run() {
         var waiting = false
@@ -198,7 +262,18 @@ enum Hotkeys {
         // stayed off is found and switched back on. (On this thread, so it still happens
         // while the main thread is busy.)
         var stillOff = false
+        var secureTyping = SecureTyping()
         let check = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + 10, 10, 0, 0) { _ in
+            // Another app holding secure keyboard entry leaves the listener on and deaf.
+            // Said once it has lasted half a minute, with the user there to hear it.
+            let holder = Away.isAway ? nil : secureTypingHolder()
+            switch secureTyping.look(secure: holder != nil, now: ProcessInfo.processInfo.systemUptime) {
+            case .paused(let say):
+                log("Shortcuts are paused: another app holds secure keyboard entry.")
+                if say { MainRunLoop.perform { Announcer.say(secureTypingMessage(holder: holder?.name)) } }
+            case .back: log("Shortcuts are back: secure keyboard entry was let go.")
+            case .none: break
+            }
             guard let tap, !CGEvent.tapIsEnabled(tap: tap) else {
                 stillOff = false
                 return
@@ -301,10 +376,16 @@ enum Hotkeys {
         }
         guard type == .keyDown else { return Unmanaged.passUnretained(event) }
 
-        // A held key whose first press was taken: take its repeats too, so they don't
-        // reach VoiceOver or type into the app (and so a held layer key doesn't cancel the layer).
+        // A repeat goes where the key's first press went. One whose first press was taken
+        // is taken too, so it doesn't reach VoiceOver or type into the app (and so a held
+        // layer key doesn't cancel the layer). One whose first press went to the app stays
+        // the app's until the key is let go, whatever is pressed beside it: hold Left Arrow
+        // in a virtual machine or a remote desktop and then press Right Option, and the
+        // repeats used to match a shortcut, the key was taken from then on, its release
+        // with it, and the other machine had a key stuck down. (Nothing was ever done on a
+        // repeat. Found in the audit of 9 December 2026.)
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-        if isRepeat && swallowedKeys.contains(keyCode) { return nil }
+        if isRepeat { return Self.takesRepeat(firstPressTaken: swallowedKeys.contains(keyCode)) ? nil : Unmanaged.passUnretained(event) }
 
         let state = shared.withLockUnchecked { $0 }
         if state.asksObserver, let observer = state.observer, !isRepeat, ask(observer, keyCode, event) {

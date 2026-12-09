@@ -400,6 +400,12 @@ final class Preferences: ObservableObject {
     /// When updates were last checked, in seconds since 1970.
     var lastUpdateCheck: Double { didSet { save(lastUpdateCheck, "lastUpdateCheck") } }
 
+    /// The presets to start with: the saved list, even an empty one, or the defaults when
+    /// none was saved or it can't be read.
+    static func presets(saved: Data?) -> [Preset] {
+        saved.flatMap { JSONDecoder().decodeList(Preset.self, from: $0) } ?? Preset.defaults
+    }
+
     private init() {
         store.register(defaults: [
             "layout": Layout.opposite.rawValue, "stereoOthers": false, "ducking": false, "duckingAmount": 10,
@@ -494,8 +500,11 @@ final class Preferences: ObservableObject {
         lastUpdateCheck = store.double(forKey: "lastUpdateCheck")
         placeMarkers = store.data(forKey: "placeMarkers").flatMap { JSONDecoder().decodeList(PlaceMarker.self, from: $0) } ?? []
         sitePresets = store.dictionary(forKey: "sitePresets") as? [String: String] ?? [:]
-        presets = store.data(forKey: "presets").flatMap { JSONDecoder().decodeList(Preset.self, from: $0) }.flatMap { $0.isEmpty ? nil : $0 }
-            ?? Preset.defaults
+        // The defaults when nothing was saved. A saved list with nothing in it is the
+        // user's own: with every preset removed, the three defaults used to come back at
+        // the next start, "Meeting" on Right Option 1 again. (Settings has a button to
+        // restore them.)
+        presets = Preferences.presets(saved: store.data(forKey: "presets"))
         clampLoadedValues()
         loading = false
     }

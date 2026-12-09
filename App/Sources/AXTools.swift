@@ -42,6 +42,25 @@ enum AX {
         return (value as! AXUIElement)
     }
 
+    /// An app's windows: those it lists, then its main and focused windows when the list
+    /// lacks them. The list holds only the windows on the Space in front (measured on
+    /// 7 December 2026: none at all for an app on another Space, or with the user in a
+    /// full-screen app), and the main and focused windows still answer from there. Asking
+    /// the list alone, "mute me" answered "no meeting is open" from inside a meeting.
+    static func windows(of app: AXUIElement) -> [AXUIElement] {
+        var value: CFTypeRef?
+        let listed = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success
+            ? (value as? [AXUIElement] ?? []) : []
+        return joined(listed, [element(app, kAXMainWindowAttribute), element(app, kAXFocusedWindowAttribute)])
+    }
+
+    /// `listed`, then each of `others` that isn't in it yet.
+    static func joined(_ listed: [AXUIElement], _ others: [AXUIElement?]) -> [AXUIElement] {
+        var all = listed
+        for case let other? in others where !all.contains(where: { CFEqual($0, other) }) { all.append(other) }
+        return all
+    }
+
     static func children(_ element: AXUIElement) -> [AXUIElement] {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) == .success else { return [] }

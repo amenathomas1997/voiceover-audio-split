@@ -137,6 +137,9 @@ enum ResourceMonitor {
 
     // MARK: Processor
 
+    /// A tick count as the system means it: unsigned, whatever its sign bit says.
+    static func unsigned(_ count: integer_t) -> UInt64 { UInt64(UInt32(bitPattern: count)) }
+
     /// Busy and total ticks for each core since boot.
     private static func cpuTicks() -> [(busy: UInt64, total: UInt64)]? {
         var count: natural_t = 0
@@ -148,8 +151,11 @@ enum ResourceMonitor {
         let states = Int(CPU_STATE_MAX)
         return (0..<Int(count)).map { core in
             let base = core * states
-            let user = UInt64(info[base + Int(CPU_STATE_USER)]), system = UInt64(info[base + Int(CPU_STATE_SYSTEM)])
-            let nice = UInt64(info[base + Int(CPU_STATE_NICE)]), idle = UInt64(info[base + Int(CPU_STATE_IDLE)])
+            // The counts are unsigned and come through a signed pointer: past two thousand
+            // million ticks (some 248 days awake, for the idle count) they read as negative,
+            // and turning a negative number into an unsigned one ends the app.
+            func ticks(_ state: Int32) -> UInt64 { Self.unsigned(info[base + Int(state)]) }
+            let user = ticks(CPU_STATE_USER), system = ticks(CPU_STATE_SYSTEM), nice = ticks(CPU_STATE_NICE), idle = ticks(CPU_STATE_IDLE)
             return (user + system + nice, user + system + nice + idle)
         }
     }

@@ -57,11 +57,8 @@ final class Controller {
         preferences.onChange = { [weak self] in self?.update() }
         // Capture can fail (permission turned off, an unusual output device); say so,
         // at most every half minute, instead of announcing a split that does nothing.
-        var lastFailure = Date.distantPast
-        NotificationCenter.default.addObserver(forName: Splitter.failed, object: nil, queue: .main) { _ in
-            guard Date().timeIntervalSince(lastFailure) > 30 else { return }
-            lastFailure = Date()
-            Announcer.say(String(localized: "The sound split couldn't start. Check System audio recording in Settings, under Permissions, and try another output device."))
+        NotificationCenter.default.addObserver(forName: Splitter.failed, object: nil, queue: .main) { [weak self] _ in
+            self?.sayCouldNotStart(evenIfJustSaid: false)
         }
         watchFrontApp()
         AudioSystem.start()
@@ -149,8 +146,25 @@ final class Controller {
             splitter.start()
             self.splitter = splitter
             runningConfiguration = configuration
+        } else if splitter?.couldNotStart == true {
+            // Something was just asked of the sound, and the audio couldn't start earlier:
+            // worth another try (quietly, and not at every change: see `Splitter.retry`).
+            splitter?.retry()
         }
         onChange?()
+    }
+
+    private var lastFailureSaid = Date.distantPast
+    static var couldNotStartMessage: String {
+        String(localized: "The sound split couldn't start. Check System audio recording in Settings, under Permissions, and try another output device.")
+    }
+
+    /// Says that capture couldn't start: by itself at most every half minute, and always
+    /// when the user has just asked for the split.
+    private func sayCouldNotStart(evenIfJustSaid: Bool) {
+        guard evenIfJustSaid || Date().timeIntervalSince(lastFailureSaid) > 30 else { return }
+        lastFailureSaid = Date()
+        Announcer.say(Controller.couldNotStartMessage)
     }
 
     func stopForQuit() {
@@ -163,8 +177,18 @@ final class Controller {
         activeSide = side
         if let side { lastSide = side } else { log("Split off.") }
         update()
-        Tones.play(tone(for: side))
-        Announcer.say(describeSplit())
+        // A split that couldn't start is tried again before anything is said of it. It
+        // used to be announced as on, with its tone, at every press, and never tried again.
+        guard side != nil, let splitter, splitter.couldNotStart else {
+            Tones.play(tone(for: side))
+            return Announcer.say(describeSplit())
+        }
+        splitter.retry { [weak self] runs in
+            guard let self else { return }
+            guard runs else { return self.sayCouldNotStart(evenIfJustSaid: true) }
+            Tones.play(self.tone(for: self.activeSide))
+            Announcer.say(self.describeSplit())
+        }
     }
 
     /// Pressing the side that is already active turns the split off.
@@ -185,6 +209,8 @@ final class Controller {
     /// "Speech left, other sounds right", "Audio split off", and so on.
     func describeSplit() -> String {
         guard let side = activeSide else { return String(localized: "Audio split off") }
+        // Not "Speech left, other sounds right" while nothing is being split.
+        if splitter?.couldNotStart == true { return String(localized: "The sound split is on but couldn't start") }
         if let device = speechDeviceName { return String(localized: "Speech on \(device), other sounds on the other device") }
         // Whole sentences for each case, so each language can word them naturally.
         switch (preferences.layout, side) {
@@ -323,10 +349,10 @@ final class Controller {
         case .inputHelp: InputHelp.toggle()
         case .tutorial: app?.showTutorial()
         case .translate:
-            TranslateModel.shared.loadClipboard()
             app?.showTranslate()
-            // After the window has appeared: it only reacts to requests made while it's showing.
-            DispatchQueue.main.async { TranslateModel.shared.translate() }
+            // After the window has appeared: it only reacts to requests made while it's
+            // showing. (The clipboard is read off the main thread and answers a moment later.)
+            TranslateModel.shared.loadClipboard { TranslateModel.shared.translate() }
         case .audioMouse: AudioMouse.toggle()
         case .beepMode:
             preferences.beepsWhenSilenced.toggle()
@@ -410,12 +436,16 @@ final class Controller {
         Tones.play(.status)
         // A password manager's copy is said only when asked for twice, so a slip of the
         // finger doesn't speak a password aloud.
-        if Clipboard.holdsSecret, Date().timeIntervalSince(secretAsked) > 10 {
-            secretAsked = Date()
-            return Announcer.say(String(localized: "The clipboard holds a password or other hidden text. Ask again within 10 seconds to hear it."))
+        // (Read off the main thread: fetching a big copy from a slow app held up every key.)
+        let askedAgain = Date().timeIntervalSince(secretAsked) <= 10
+        Clipboard.takeDescription(evenIfSecret: askedAgain) { [self] secret, description in
+            guard let description else {
+                secretAsked = Date()
+                return Announcer.say(String(localized: "The clipboard holds a password or other hidden text. Ask again within 10 seconds to hear it."))
+            }
+            secretAsked = .distantPast
+            Announcer.say(description)
         }
-        secretAsked = .distantPast
-        Announcer.say(Clipboard.describe())
     }
 
     func toggleAutoDescribe() {

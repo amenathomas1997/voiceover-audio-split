@@ -38,9 +38,19 @@ enum UpdateCheck {
               link.path().hasPrefix("/amenathomas1997/voiceover-audio-split/releases/download/") else { return nil }
         let notes = json["body"] as? String ?? ""
         let digest = (asset["digest"] as? String).flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)).lowercased() : nil }
-        let version = tag.hasPrefix("v") || tag.hasPrefix("V") ? String(tag.dropFirst()) : tag
-        return Release(version: version, build: build(in: notes), notes: notes, installer: link,
+        let tagged = version(fromTag: tag)
+        return Release(version: tagged.version, build: build(in: notes) ?? tagged.build, notes: notes, installer: link,
                        size: asset["size"] as? Int ?? 0, sha256: digest)
+    }
+
+    /// A release's tag as its version. A version published a second time is tagged
+    /// "v1.4.7-build202612071632": the version is what comes before the dash (the whole tag
+    /// used to be read out in the offer), and the number after it is the build.
+    static func version(fromTag tag: String) -> (version: String, build: String?) {
+        let bare = tag.hasPrefix("v") || tag.hasPrefix("V") ? String(tag.dropFirst()) : tag
+        guard let dash = bare.firstIndex(of: "-") else { return (bare, nil) }
+        let digits = bare[bare.index(after: dash)...].drop { !$0.isNumber }.prefix { $0.isNumber }
+        return (String(bare[..<dash]), digits.count >= 6 ? String(digits) : nil)
     }
 
     static func build(in notes: String) -> String? {

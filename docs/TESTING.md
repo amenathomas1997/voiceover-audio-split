@@ -107,6 +107,27 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] Scan Pages to an Accessible PDF, and Make a Picture or PDF Accessible: the saved PDF opens in Preview with selectable text, and Check a Document's Accessibility finds no problems.
 - [ ] VoiceOver Lessons: the six new lessons (Messages, Calendar, Finder, Zoom and Teams, braille displays, VoiceOver Utility) teach keys that work on your Mac. Import a Lesson accepts the sample lesson file; add a second student, finish a lesson, and export the report.
 
+### After the audit of 9 December 2026
+
+These need a person, a headset and a real meeting: the unit tests cannot hear.
+
+- [ ] Volume limit while VoiceOver restarts: play music with the volume limit on at a low level, then press Command F5 twice. The music must stay at the limited level the whole time, never jump to full. VoiceOver's first words after it comes back are heard, also with Quiet Everything on.
+- [ ] With VoiceOver off: the volume limit, one-ear mode and an app's own volume still work.
+- [ ] A split that couldn't start: if you ever hear "The sound split couldn't start" (it can happen at login), press Speech Left a little later. Either the split starts and is announced, or you hear again that it couldn't start. It must never say "Speech left, other sounds right" while nothing is split.
+- [ ] Leave Meeting, in Zoom as the host with someone else present, and in Teams: "Left the meeting" is said only when you have left. When the app asks you something first, you hear that you may still be in the meeting.
+- [ ] Mute Me when the meeting app doesn't take it (in Zoom, ask the host to stop people unmuting, then say "unmute me"): you hear that Zoom still shows you as muted and nothing changed, not "Done".
+- [ ] Meeting commands from another Space: put Zoom full screen in a meeting, switch to another full-screen app, and use Am I Muted and Mute Me. They answer for the meeting, not "No meeting is open". Switch to a Window, opened from a full-screen app, lists the other apps' windows.
+- [ ] Mute Microphone on a USB microphone or headset with no mute of its own: you hear that this microphone can't be muted from here, and the built-in microphone isn't left muted.
+- [ ] Mute Microphone, quit the app, open it again: a few seconds after it starts you hear that the microphone is still muted from last time.
+- [ ] Describe Image Under VoiceOver Cursor with the AI in the cloud, with speech history on: the description is of the item under the cursor, never of the whole screen. With VoiceOver's AppleScript setting off, you hear that the cursor couldn't be found and nothing was sent.
+- [ ] Secure keyboard entry: in Terminal, turn on Secure Keyboard Entry (Terminal menu) and stay in Terminal for half a minute. The app says once that shortcuts are paused and names Terminal. Turn it off: the shortcuts work again.
+- [ ] A held key: in a virtual machine or remote desktop, hold Left Arrow, then press and release Right Option while still holding it. After you let go of Left Arrow, the other machine has no key stuck down.
+- [ ] Speak Clipboard, Translate, Doc Reader's Paste Clipboard, Check Clipboard and Compare, after copying a very large range of a spreadsheet: the app's menu and keys answer while the copy is fetched.
+- [ ] Doc Reader: start reading a long document and close the window with Command W. The reading stops.
+- [ ] Check a Document's Accessibility on a Word file saved from Word for the web or SharePoint: it finds what is there (a picture without a description), and does not say "no accessibility problems found" for a file it couldn't read.
+- [ ] Remove every preset in Settings, quit and open the app: the list is still empty. Restore default presets brings them back.
+- [ ] Hearing profile with every band at its highest: speech is clearly louder and nothing distorts. (The six bands used to add up to far more than the limit.)
+
 ## Staying alive
 
 These are the faults that once left the app stuck, slow, or starting itself again. Each takes a minute or two.

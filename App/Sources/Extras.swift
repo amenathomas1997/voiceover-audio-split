@@ -232,10 +232,14 @@ final class TranslateModel: ObservableObject {
     /// Bumped to ask the view to run a translation.
     @Published var request = 0
 
-    func loadClipboard() {
-        source = Clipboard.textForTool() ?? ""
-        if source.isEmpty {
-            Announcer.say(Clipboard.holdsSecret ? Clipboard.secretNotice : String(localized: "The clipboard has no text"))
+    func loadClipboard(then: (() -> Void)? = nil) {
+        Clipboard.take { [self] taken in
+            switch taken {
+            case .text(let text): source = text
+            case .secret: source = ""; Announcer.say(Clipboard.secretNotice)
+            case .nothing: source = ""; Announcer.say(String(localized: "The clipboard has no text"))
+            }
+            then?()
         }
     }
 

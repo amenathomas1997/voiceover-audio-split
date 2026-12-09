@@ -515,8 +515,12 @@ final class Splitter: @unchecked Sendable {
     /// Failures until then aren't announced (tries made on waking, for a setup that had
     /// already failed and been announced).
     private var quietFailuresUntil = Date.distantPast
-    /// Tries left for the setup that just failed.
+    /// Tries made for the setup that just failed.
     private var retries = 0
+    /// Counts the tries set going, so only the latest one runs.
+    private var retryRound = 0
+    private var lastAskedRetry = Date.distantPast
+    private let failed = OSAllocatedUnfairLock(initialState: false)
     /// The last setup that couldn't be built.
     private var failedPlan: Plan?
 
@@ -663,14 +667,20 @@ final class Splitter: @unchecked Sendable {
 
         teardown()
         built = plan
-        guard !plan.speech.isEmpty else {
-            log("No VoiceOver speech process found yet; waiting for VoiceOver to speak.")
-            return
+        // With no VoiceOver speech process (VoiceOver is off, or starting again) the other
+        // sounds are captured all the same. Nothing at all used to be: restart VoiceOver
+        // with music held down by the volume limit and the music jumped to full level
+        // until VoiceOver was back, muted apps were heard, one-ear mode lost an ear, and
+        // with VoiceOver off none of it worked while Settings showed it on. Speech gets
+        // its own source when VoiceOver speaks: its process appears and this runs again.
+        if plan.speech.isEmpty {
+            log("No VoiceOver speech process yet: other sounds are captured meanwhile; speech joins when VoiceOver speaks.")
         }
         do {
             let began = Date()
             try build(plan)
             failedPlan = nil
+            failed.withLock { $0 = false }
             retries = 0
             let took = Date().timeIntervalSince(began)
             log("Audio active: \(plan.apps.count) app(s) with their own settings\(plan.speechDevice != nil ? ", two devices" : "")\(took > 2 ? String(format: ", after %.0f seconds", took) : "").")
@@ -680,21 +690,80 @@ final class Splitter: @unchecked Sendable {
             // A different setup from the one that failed last gets its own tries.
             if failedPlan != nil, failedPlan != plan { retries = 0 }
             failedPlan = plan
+            failed.withLock { $0 = true }
             if Date() >= quietFailuresUntil {
                 DispatchQueue.main.async { NotificationCenter.default.post(name: Splitter.failed, object: nil) }
             }
-            // The same setup often works a moment later (a device still reconnecting after
-            // waking). Left alone, it wasn't tried again until something else changed, which
-            // could be never: two more tries, 3 and 15 seconds on.
-            guard retries < 2 else { return }
-            retries += 1
-            Splitter.control.asyncAfter(deadline: .now() + (retries == 1 ? 3 : 15)) { [weak self] in
-                guard let self, self.running, self.failedPlan == plan else { return }
-                self.failedPlan = nil
-                self.rebuildIfNeeded()
-            }
+            scheduleRetry(of: plan)
         }
     }
+
+    /// When a setup that couldn't be built is tried again by itself. The same setup often
+    /// works a moment later (a device still reconnecting after waking, the output not
+    /// ready at login): two quick tries, then one a minute for ten minutes. After that it
+    /// waits for a change, for the Mac to wake, or for the user to ask (`retry`).
+    enum Retries {
+        static let quick: [TimeInterval] = [3, 15]
+        static let slow: TimeInterval = 60
+        static let slowTries = 10
+
+        /// The wait before the next try, after `tries` tries, or nil when there are no more.
+        static func wait(after tries: Int) -> TimeInterval? {
+            if tries < quick.count { return quick[tries] }
+            return tries < quick.count + slowTries ? slow : nil
+        }
+
+        /// The slow tries say nothing: the user was told when it first failed.
+        static func isQuiet(after tries: Int) -> Bool { tries >= quick.count }
+    }
+
+    private func scheduleRetry(of plan: Plan) {
+        guard let wait = Retries.wait(after: retries) else { return }
+        // One try waiting at a time, whoever set it going.
+        retryRound += 1
+        let round = retryRound
+        Splitter.control.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self, self.running, self.failedPlan == plan, self.retryRound == round else { return }
+            let quiet = Retries.isQuiet(after: self.retries)
+            // Nobody there to hear a split: wait, without using a try up. (Waking has its own.)
+            if quiet, Away.isAway || self.asleep { return self.scheduleRetry(of: plan) }
+            self.retries += 1
+            if quiet { self.quietFailuresUntil = max(self.quietFailuresUntil, Date().addingTimeInterval(5)) }
+            self.failedPlan = nil
+            self.rebuildIfNeeded()
+        }
+    }
+
+    /// The least time between two tries made because a setting changed.
+    static let askedRetryGap: TimeInterval = 30
+
+    /// Tries again, now, a setup that couldn't be built, because something was asked of
+    /// the sound. Until the audit of 9 December 2026 nothing did: after three failures in
+    /// eighteen seconds at login the split, the volume limit and one-ear mode stayed off
+    /// until the output changed, VoiceOver restarted or the app was quit, and each press
+    /// of the split key still said "Speech left, other sounds right".
+    ///
+    /// With `then`, the caller says how it went (on the main thread: whether the audio
+    /// runs). Without, nothing is said, and it is tried at most every `askedRetryGap`.
+    func retry(then: ((Bool) -> Void)? = nil) {
+        Splitter.control.async { [self] in
+            guard running else { return }
+            if failedPlan != nil, then != nil || Date().timeIntervalSince(lastAskedRetry) >= Splitter.askedRetryGap {
+                lastAskedRetry = Date()
+                log("Asked again; trying the audio that couldn't start.")
+                retries = 0
+                // Said by the caller, or not at all: not by the notification as well.
+                quietFailuresUntil = max(quietFailuresUntil, Date().addingTimeInterval(then == nil ? 20 : 1))
+                failedPlan = nil
+                rebuildIfNeeded()
+            }
+            let runs = failedPlan == nil
+            if let then { DispatchQueue.main.async { then(runs) } }
+        }
+    }
+
+    /// Whether the audio couldn't be built the last time it was tried. For any thread.
+    var couldNotStart: Bool { failed.withLock { $0 } }
 
     private func makeTap(_ description: CATapDescription, name: String) throws -> String {
         description.name = "VOAudioSplit \(name)"
@@ -713,24 +782,32 @@ final class Splitter: @unchecked Sendable {
         wait ? DispatchQueue.main.sync(execute: work) : DispatchQueue.main.async(execute: work)
     }
 
+    /// What is captured, in the order it is tapped: speech (when VoiceOver has a speech
+    /// process), every other sound, the call apps, then each app with settings of its own.
+    static func sources(speech: Bool, calls: Bool, callsWithSpeech: Bool, apps: [String]) -> [Mixer.Source] {
+        var sources: [Mixer.Source] = speech ? [.speech, .others] : [.others]
+        if calls { sources.append(callsWithSpeech ? .callsWithSpeech : .calls) }
+        return sources + apps.map { .app($0) }
+    }
+
     private func build(_ plan: Plan) throws {
         guard let outputUID = readString(plan.output, kAudioDevicePropertyDeviceUID) else {
             throw SplitError("no default output device")
         }
 
         // Tap order is source order: the IOProc reads the taps' buffers in this order.
-        var sources: [Mixer.Source] = [.speech, .others]
-        var tapUIDs = [
-            try makeTap(CATapDescription(monoMixdownOfProcesses: Array(plan.speech)), name: "speech"),
-            try makeTap(CATapDescription(stereoGlobalTapButExcludeProcesses: Array(plan.excluded)), name: "other sounds"),
-        ]
-        if !plan.calls.isEmpty {
-            tapUIDs.append(try makeTap(CATapDescription(stereoMixdownOfProcesses: Array(plan.calls)), name: "calls"))
-            sources.append(configuration.callMode == .withSpeech ? .callsWithSpeech : .calls)
-        }
-        for (bundleID, objects) in plan.apps.sorted(by: { $0.key < $1.key }) {
-            tapUIDs.append(try makeTap(CATapDescription(stereoMixdownOfProcesses: Array(objects)), name: bundleID))
-            sources.append(.app(bundleID))
+        let apps = plan.apps.sorted(by: { $0.key < $1.key })
+        let sources = Splitter.sources(speech: !plan.speech.isEmpty, calls: !plan.calls.isEmpty,
+                                       callsWithSpeech: configuration.callMode == .withSpeech, apps: apps.map(\.key))
+        var tapUIDs: [String] = []
+        for source in sources {
+            switch source {
+            case .speech: tapUIDs.append(try makeTap(CATapDescription(monoMixdownOfProcesses: Array(plan.speech)), name: "speech"))
+            case .others: tapUIDs.append(try makeTap(CATapDescription(stereoGlobalTapButExcludeProcesses: Array(plan.excluded)), name: "other sounds"))
+            case .calls, .callsWithSpeech: tapUIDs.append(try makeTap(CATapDescription(stereoMixdownOfProcesses: Array(plan.calls)), name: "calls"))
+            case .app(let bundleID):
+                tapUIDs.append(try makeTap(CATapDescription(stereoMixdownOfProcesses: Array(plan.apps[bundleID] ?? [])), name: bundleID))
+            }
         }
 
         // Main device first, so its channels come first in the output buffers.

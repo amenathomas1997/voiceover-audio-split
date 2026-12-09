@@ -212,7 +212,10 @@ enum Mixer {
         var table = [Route](repeating: Route(), count: maxSources * maxChannels)
         var speechFlags = [Bool](repeating: false, count: maxSources)
         var toneFlags = [Bool](repeating: false, count: maxSources)
-        let othersGain = s.quietAll ? 0 : s.othersGain
+        // Quiet Everything leaves VoiceOver to be heard. With no speech source (VoiceOver
+        // off, or starting again: see `Splitter.build`) VoiceOver's first words arrive
+        // among the other sounds, so nothing is quieted until it has its own source.
+        let othersGain = s.quietAll && sources.contains(.speech) ? 0 : s.othersGain
 
         for (index, source) in sources.prefix(maxSources).enumerated() {
             var placement: [Int: Route]

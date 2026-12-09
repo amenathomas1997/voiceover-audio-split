@@ -230,17 +230,12 @@ private enum Louis {
 }
 
 struct BrailleView: View {
-    @State private var text = BrailleView.clipboardText()
+    @State private var text = ""
     @State private var width = 40
     @State private var height = 25
     @State private var preview = ""
     @State private var saving = false
     @AppStorage("brailleGrade") private var grade: BrailleGrade = .contracted
-
-    /// What's on the clipboard, unless it was marked as not to be shown (a password manager's copy).
-    static func clipboardText() -> String {
-        Clipboard.textForTool() ?? ""
-    }
 
     var body: some View {
         Form {
@@ -265,6 +260,13 @@ struct BrailleView: View {
         }
         .formStyle(.grouped)
         .frame(width: 520, height: 520)
+        // The text starts as what's on the clipboard, unless that was marked as not to be
+        // shown (a password manager's copy). Read off the main thread, like every tool's.
+        .onAppear {
+            Clipboard.take { taken in
+                if case .text(let copied) = taken, text.isEmpty { text = copied }
+            }
+        }
         // Translating (and loading the tables the first time) happens off the main thread,
         // which also carries the keyboard shortcuts: typing stays smooth.
         .task(id: "\(grade.rawValue)|\(text.prefix(400))") {

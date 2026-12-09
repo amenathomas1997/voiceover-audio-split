@@ -414,17 +414,28 @@ enum IndentTones {
     }
 
     /// Says how far the line the text cursor is on is indented, whichever app it's in.
+    /// Call on the main thread.
     static func sayCurrent() {
-        DispatchQueue.global(qos: .userInitiated).async {
-            _ = AX.application(getpid()) // Sets the time limit for every question.
-            let focused = AX.element(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute)
-            let line = focused.flatMap { currentLine(in: $0) }
-            DispatchQueue.main.async {
-                guard let line else {
-                    return Announcer.say(String(localized: "Put the text cursor in some text first, such as a code editor."))
-                }
-                Announcer.say(Indentation.spoken(Indentation.measure(line.start)))
+        func say(_ line: (number: Int, start: String)?) {
+            guard let line else {
+                return Announcer.say(String(localized: "Put the text cursor in some text first, such as a code editor."))
             }
+            Announcer.say(Indentation.spoken(Indentation.measure(line.start)))
+        }
+        _ = AX.application(getpid()) // Sets the time limit for every question.
+        // With one of this app's own windows in front (Doc Reader, Settings, the lessons)
+        // the control that has the keyboard is the app's own, and a question about it is
+        // answered inside the app on the thread that asked: so on this one, the main
+        // thread, never on another (CONTRIBUTING, rule 4; found in the audit of 9 December 2026).
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() {
+            let focused = AX.element(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute)
+            return say(focused.flatMap { currentLine(in: $0) })
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let focused = AX.element(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute)
+            // (The app in front can change between the look above and the question.)
+            let line = focused.flatMap { AX.pid($0) == getpid() ? nil : currentLine(in: $0) }
+            DispatchQueue.main.async { say(line) }
         }
     }
 }

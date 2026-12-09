@@ -933,3 +933,168 @@ final class DecemberAuditOwnSoundTests: XCTestCase {
         XCTAssertFalse(stalled(passes: 900, before: 900, rebuilds: 3), "three tries, then no more")
     }
 }
+
+final class DecemberAuditDocumentAndCameraTests: XCTestCase {
+    private func line(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat) -> AccessiblePDF.Line {
+        AccessiblePDF.Line(text: text, box: CGRect(x: x, y: y, width: width, height: 0.02))
+    }
+
+    private func twoColumns() -> [AccessiblePDF.Line] {
+        var lines: [AccessiblePDF.Line] = []
+        for row in 0..<6 {
+            let y = 0.8 - CGFloat(row) * 0.03
+            lines.append(line("left column line \(row + 1)", x: 0.1, y: y, width: 0.36))
+            lines.append(line("right column line \(row + 1)", x: 0.54, y: y, width: 0.36))
+        }
+        return lines
+    }
+
+    /// A two-column letter came out as left line 1, right line 1, left line 2, right
+    /// line 2, tagged as one paragraph, and the check afterwards found no fault.
+    func testTwoColumnsAreReadOneAfterTheOther() {
+        let left = (1...6).map { "left column line \($0)" }, right = (1...6).map { "right column line \($0)" }
+        let columns = twoColumns()
+        XCTAssertEqual(AccessiblePDF.readingOrder(columns.reversed()).map(\.text), left + right)
+        XCTAssertTrue(AccessiblePDF.hasColumns(columns))
+
+        // A title over both columns, and a line across the page under them, keep their places.
+        let title = line("A title across both columns of the page", x: 0.1, y: 0.9, width: 0.8)
+        let foot = line("A closing line that runs across the whole page", x: 0.1, y: 0.5, width: 0.8)
+        XCTAssertEqual(AccessiblePDF.readingOrder(columns + [foot, title]).map(\.text), [title.text] + left + right + [foot.text])
+        XCTAssertEqual(AccessiblePDF.notes(columns: true, pictures: false).count, 1, "and the save says the order is a guess")
+        XCTAssertEqual(AccessiblePDF.notes(columns: true, pictures: true).count, 2)
+        XCTAssertTrue(AccessiblePDF.notes(columns: false, pictures: false).isEmpty)
+    }
+
+    /// A form or a table has two sides too, and is still read row by row.
+    func testAFormIsStillReadRowByRow() {
+        let labels = ["Name:", "Date of birth:", "Phone:", "City:", "Member since:", "Plan:"]
+        let values = ["Amena Thomas", "4 May", "555 0100", "Springfield", "2019", "Family"]
+        var lines: [AccessiblePDF.Line] = []
+        for row in 0..<6 {
+            let y = 0.8 - CGFloat(row) * 0.03
+            lines.append(line(labels[row], x: 0.1, y: y, width: 0.05 + 0.02 * CGFloat(row % 3)))
+            lines.append(line(values[row], x: 0.5, y: y, width: 0.08 + 0.03 * CGFloat(row % 2)))
+        }
+        XCTAssertFalse(AccessiblePDF.hasColumns(lines))
+        XCTAssertEqual(AccessiblePDF.readingOrder(lines.reversed()).map(\.text), zip(labels, values).flatMap { [$0, $1] })
+    }
+
+    /// One column, with short lines at the ends of paragraphs and an address set to the right.
+    func testAPageInOneColumnStaysAsItWas() {
+        var lines = [line("12 Hill Road", x: 0.6, y: 0.95, width: 0.2), line("Springfield", x: 0.6, y: 0.92, width: 0.2)]
+        for row in 0..<12 {
+            let ends = row % 4 == 3
+            lines.append(line("a line of the letter number \(row + 1)", x: 0.1, y: 0.85 - CGFloat(row) * 0.03, width: ends ? 0.3 : 0.8))
+        }
+        XCTAssertFalse(AccessiblePDF.hasColumns(lines))
+        XCTAssertEqual(AccessiblePDF.readingOrder(lines.reversed()).map(\.text), lines.map(\.text))
+        XCTAssertTrue(AccessiblePDF.isPicture(width: 640, height: 480))
+        XCTAssertFalse(AccessiblePDF.isPicture(width: 600, height: 2), "a rule is not a picture")
+    }
+
+    /// A 200-page scan was said in one announcement, after minutes of silence.
+    func testAVeryLongTextIsNotSaidAtOnce() {
+        XCTAssertEqual(ScanReader.spoken(found: "A short page.", name: "page.pdf"), "A short page.")
+        XCTAssertEqual(ScanReader.spoken(found: "", name: "page.pdf"), "No text found in page.pdf")
+        let long = String(repeating: "word ", count: 6000)
+        let said = ScanReader.spoken(found: long, name: "book.pdf")
+        XCTAssertTrue(said.hasPrefix("Text found: about 6,000 words."), said)
+        XCTAssertLessThan(said.count, 300)
+        XCTAssertEqual(ScanReader.shown("A short page."), "A short page.")
+        XCTAssertLessThan(ScanReader.shown(long).count, long.count)
+        XCTAssertTrue(ScanReader.shown(long).hasPrefix(String(long.prefix(1000))))
+    }
+
+    /// Work that takes minutes says so more than once, and stops saying so when done.
+    func testStillWorkingIsSaidAgainUntilTheWorkIsDone() {
+        let notice = StillWorking("Still reading…", after: 0.05, every: 0.05)
+        let said = expectation(description: "said")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { said.fulfill() }
+        wait(for: [said], timeout: 2)
+        XCTAssertEqual(Announcer.lastText, "Still reading…")
+        notice.done()
+        Announcer.say("Something else")
+        let quiet = expectation(description: "quiet")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { quiet.fulfill() }
+        wait(for: [quiet], timeout: 2)
+        XCTAssertEqual(Announcer.lastText, "Something else")
+    }
+
+    /// A camera that was unplugged, or an iPhone that locked, went unnoticed.
+    func testACameraThatStopsIsNoticed() {
+        XCTAssertFalse(CameraFeed.hasStalled(frames: 0, lastFrame: 0, now: 100), "no first picture yet: that has its own check")
+        XCTAssertFalse(CameraFeed.hasStalled(frames: 90, lastFrame: 98, now: 100))
+        XCTAssertTrue(CameraFeed.hasStalled(frames: 90, lastFrame: 90, now: 100))
+        XCTAssertEqual(CameraLimit.message(for: .stopped, timeUp: "time"), CameraLimit.stoppedMessage)
+        XCTAssertEqual(CameraLimit.message(for: .time, timeUp: "time"), "time")
+        XCTAssertEqual(CameraLimit.message(for: .away, timeUp: "time"), CameraLimit.awayMessage)
+        XCTAssertEqual(CameraLimit.message(for: .time, timeUp: nil), CameraLimit.awayMessage)
+        XCTAssertNotEqual(CameraChoice.Problem.noCamera.message, CameraChoice.Problem.busy.message)
+    }
+
+    /// An answer that ran into the length limit was read out as if it were whole.
+    func testACutOffAnswerSaysSo() {
+        XCTAssertEqual(Claude.answer("All of it.", stopReason: "end_turn"), "All of it.")
+        let cut = Claude.answer("First, open the", stopReason: "max_tokens")
+        XCTAssertTrue(cut.hasPrefix("First, open the\n\n"))
+        XCTAssertTrue(cut.contains("stops here"))
+        XCTAssertEqual(Claude.answer("", stopReason: "end_turn"), "No answer was returned.")
+        XCTAssertNotEqual(APIKey.savedMessage(true), APIKey.savedMessage(false))
+    }
+
+    /// With no network, the barcode reader said the product wasn't in the database.
+    func testAProductThatCouldNotBeLookedUpIsNotCalledUnknown() throws {
+        let known = try JSONSerialization.data(withJSONObject: ["status": 1, "product": ["product_name": "Tomato soup", "brands": "Hill"]])
+        let unknown = try JSONSerialization.data(withJSONObject: ["status": 0, "status_verbose": "product not found"])
+        guard case .found(let text) = CodeReader.lookedUp(status: 200, data: known) else { return XCTFail("a known product") }
+        XCTAssertTrue(text.contains("Tomato soup"))
+        XCTAssertEqual(CodeReader.lookedUp(status: 404, data: unknown), .unknown)
+        XCTAssertEqual(CodeReader.lookedUp(status: 200, data: unknown), .unknown)
+        XCTAssertEqual(CodeReader.lookedUp(status: nil, data: nil), .unreachable, "no connection, or a timeout")
+        XCTAssertEqual(CodeReader.lookedUp(status: 503, data: Data("<html>".utf8)), .unreachable)
+        XCTAssertEqual(CodeReader.lookedUp(status: 200, data: Data("<html>".utf8)), .unreachable, "a sign-in page of a hotel network")
+        XCTAssertNotEqual(CodeReader.spoken(.unreachable), CodeReader.spoken(.unknown))
+    }
+
+    /// A description that failed was only logged: it could not be told from no picture.
+    func testAFailedDescriptionIsSaidOncePerPicture() {
+        AutoDescribe.forgetFailures()
+        defer { AutoDescribe.forgetFailures() }
+        XCTAssertEqual(AutoDescribe.failureText(reason: "The model isn't ready.", for: "one"), "Couldn't describe this picture. The model isn't ready.")
+        XCTAssertNil(AutoDescribe.failureText(reason: "The model isn't ready.", for: "one"), "not again for the same picture")
+        XCTAssertEqual(AutoDescribe.failureText(reason: "The model isn't ready.", for: "two"), "Couldn't describe this picture.", "the reason is given once")
+        XCTAssertEqual(AutoDescribe.failureText(reason: nil, for: "three"), "Couldn't describe this picture.")
+    }
+
+    /// Accents were folded away before the text was put in braille: "año" was embossed as
+    /// "ano", and the save said nothing had been left out.
+    func testAccentsAreWrittenInUncontractedBraille() throws {
+        XCTAssertEqual(Braille.translate("año"), "a^]no")
+        XCTAssertEqual(Braille.translate("café"), "caf^/e")
+        XCTAssertEqual(Braille.translate("Él"), ",^/el", "capital sign, accent sign, letter")
+        XCTAssertEqual(Braille.translate("über"), "^3uber")
+        XCTAssertEqual(Braille.translate("garçon"), "gar^&con")
+        XCTAssertEqual(Braille.translate("Straße"), ",stra.!e")
+        XCTAssertEqual(Braille.unsupported(in: "año, café, über, garçon, Straße"), 0)
+        XCTAssertEqual(Braille.unsupported(in: "Ω and 中"), 2)
+        // A letter with an accent that has no sign here keeps its letter and is counted.
+        XCTAssertEqual(Braille.translate("ő"), "o")
+        XCTAssertEqual(Braille.unsupported(in: "ő"), 1)
+        // The bundled table for uncontracted braille writes the same.
+        for word in ["año", "café", "über", "garçon", "naïve", "crème", "brûlée", "Dvořák", "São", "Él", "Ångström", "smørrebrød", "Straße"] {
+            let table = try XCTUnwrap(Braille.byTable(uncontracted: word), "the bundled tables")
+            XCTAssertEqual(Braille.translate(word), table, word)
+        }
+    }
+
+    /// Contracted braille follows English rules, and was applied to any language in silence.
+    func testContractedBrailleSaysWhenTheTextIsNotEnglish() {
+        let spanish = "Mañana por la mañana vamos a la escuela con los niños y después compramos pan en la panadería de la esquina."
+        let english = "Tomorrow morning we are taking the children to school, and afterwards we will buy bread at the bakery on the corner."
+        XCTAssertNotNil(Braille.languageNote(for: spanish, grade: .contracted))
+        XCTAssertNil(Braille.languageNote(for: spanish, grade: .uncontracted))
+        XCTAssertNil(Braille.languageNote(for: english, grade: .contracted))
+        XCTAssertNil(Braille.languageNote(for: "Hola", grade: .contracted), "too short to tell")
+    }
+}

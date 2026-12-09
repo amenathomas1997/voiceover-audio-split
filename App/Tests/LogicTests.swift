@@ -1312,7 +1312,7 @@ final class DeepAuditFixTests: XCTestCase {
         XCTAssertEqual(Braille.translate("a\tb"), "a b")
         XCTAssertEqual(Braille.translate("x < y"), "x @< y")
         XCTAssertEqual(Braille.unsupported(in: "plain text, 3.5!"), 0)
-        XCTAssertEqual(Braille.unsupported(in: "ß and Ω"), 2)
+        XCTAssertEqual(Braille.unsupported(in: "ß and Ω"), 1, "ß has a sign of its own in UEB; a Greek letter has none here")
     }
 
     func testDefaultPresetsKeepTheirIDs() {

@@ -529,10 +529,10 @@ struct SettingsView: View {
             SecureField(hasAPIKey ? String(localized: "Replace API key") : String(localized: "API key"), text: $apiKey)
             HStack {
                 Button(String(localized: "Save key")) {
-                    APIKey.save(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
-                    apiKey = ""
+                    let saved = APIKey.save(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
+                    if saved { apiKey = "" }
                     hasAPIKey = APIKey.isSet
-                    Announcer.say(String(localized: "Key saved"))
+                    Announcer.say(APIKey.savedMessage(saved))
                 }
                 .disabled(apiKey.isEmpty)
                 Button(String(localized: "Remove key")) {

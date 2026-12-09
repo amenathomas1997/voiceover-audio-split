@@ -99,28 +99,29 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
     private func begin() {
         guard session == nil else { return }
-        guard let camera = CameraChoice.preferred(),
-              let input = try? AVCaptureDeviceInput(device: camera) else { return report(String(localized: "No camera found")) }
         let session = AVCaptureSession()
-        session.sessionPreset = .high
-        let output = AVCaptureVideoDataOutput()
-        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        output.alwaysDiscardsLateVideoFrames = true
-        output.setSampleBufferDelegate(self, queue: queue)
-        guard session.canAddInput(input), session.canAddOutput(output) else { return report(String(localized: "The camera is busy")) }
-        session.addInput(input)
-        session.addOutput(output)
         self.session = session
         scanning = true
-        report(String(localized: "Scanning. Hold the page up to the camera."))
-        limits.start(seconds: Self.limit) { [weak self] reason in
+        limits.start(seconds: Self.limit, session: session) { [weak self] reason in
             guard let self, self.session === session else { return }
             self.stop()
-            self.report(reason == .away ? CameraLimit.awayMessage
-                        : String(localized: "No text could be read in two minutes, so scanning stopped. Press Start Scanning to try again."))
+            self.report(CameraLimit.message(for: reason, timeUp: String(localized: "No text could be read in two minutes, so scanning stopped. Press Start Scanning to try again.")))
         }
-        // Counters are used on the camera queue, so reset them there, before it starts.
         queue.async {
+            // Found and opened here, not on the main thread (see `CameraChoice.open`).
+            let opened = CameraChoice.open(session, preset: .high, delegate: self, queue: self.queue)
+            DispatchQueue.main.async {
+                guard self.session === session else { return }
+                switch opened {
+                case .failure(let problem):
+                    self.stop()
+                    self.report(problem.message)
+                case .success:
+                    self.report(String(localized: "Scanning. Hold the page up to the camera."))
+                }
+            }
+            guard case .success = opened else { return }
+            // Counters are used on the camera queue, so reset them there, before it starts.
             self.frames = 0
             self.previousText = ""
             self.running = session
@@ -173,17 +174,47 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
     // MARK: Files
 
+    /// Counts the files read, so a long one that finishes late doesn't replace, and
+    /// speak over, the text of a shorter one chosen after it.
+    private var reading = 0
+
+    /// Text longer than this is not said in one announcement: a 200-page scan went to
+    /// VoiceOver whole. Its length is said, and where to hear it.
+    static let mostSaidAtOnce = 20_000
+
+    /// What the window shows: all of a text of ordinary length, the start of a very long
+    /// one (a book in one text element stalls the window; Copy, Save and the Doc Reader
+    /// still get all of it).
+    static func shown(_ text: String) -> String {
+        guard text.count > mostSaidAtOnce else { return text }
+        return String(text.prefix(mostSaidAtOnce)) + "\n\n" + String(localized: "The rest is not shown here. Copy it, save it, or open it in the Doc Reader to have all of it.")
+    }
+
+    /// What is said when a file has been read.
+    static func spoken(found: String, name: String) -> String {
+        guard !found.isEmpty else { return String(localized: "No text found in \(name)") }
+        guard found.count > mostSaidAtOnce else { return found }
+        let words = found.split(whereSeparator: \.isWhitespace).count
+        return String(localized: "Text found: about \(words) words. That is too long to say at once. Press Open in Doc Reader to listen to it, or Read Again to hear all of it.")
+    }
+
     /// Reads the text in an image file or PDF; scanned PDF pages are recognized like photos.
     func read(_ url: URL) {
         report(String(localized: "Reading \(url.lastPathComponent)"))
+        reading += 1
+        let thisRead = reading
+        // Every page of a scanned PDF is recognized, which takes minutes for a long one.
+        let notice = StillWorking(String(localized: "Still reading…"), after: 4, every: 20)
         DispatchQueue.global(qos: .userInitiated).async {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             let found = Self.text(in: url)
             DispatchQueue.main.async {
+                notice.done()
+                guard self.reading == thisRead else { return }
                 self.text = found
                 self.status = found.isEmpty ? String(localized: "No text found.") : String(localized: "Text found.")
-                Announcer.say(found.isEmpty ? String(localized: "No text found in \(url.lastPathComponent)") : found)
+                Announcer.say(Self.spoken(found: found, name: url.lastPathComponent))
             }
         }
     }
@@ -229,7 +260,7 @@ struct ScanView: View {
             }
             if !reader.text.isEmpty {
                 Section(String(localized: "Text")) {
-                    Text(reader.text).textSelection(.enabled)
+                    Text(ScanReader.shown(reader.text)).textSelection(.enabled)
                     HStack {
                         Button(String(localized: "Read Again")) { Announcer.say(reader.text) }
                         Button(String(localized: "Copy")) {

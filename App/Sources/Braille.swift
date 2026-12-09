@@ -6,6 +6,7 @@
 // bundled in Resources/BrailleTables.
 
 import AppKit
+import NaturalLanguage
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -35,13 +36,69 @@ enum Braille {
         "_": ".-", "<": "@<", ">": "@>", "~": "@9", "^": "@5", "\\": "_*", "|": "_\\", "{": "_<", "}": "_>", "`": "@*",
     ]
 
+    /// Braille ASCII for cells named by their dots, as braille books name them: 45, 34.
+    private static func cells(_ dots: Int...) -> String {
+        String(dots.map { number -> Character in
+            let pattern = String(number).compactMap(\.wholeNumberValue).reduce(0) { $0 | (1 << ($1 - 1)) }
+            return asciiByDots[pattern]
+        })
+    }
+
+    /// The sign written before a letter for each accent (Rules of Unified English Braille,
+    /// 4.2), by combining mark. The bundled liblouis tables write the same.
+    private static let accentSigns: [Unicode.Scalar: String] = [
+        "\u{0301}": cells(45, 34), // acute
+        "\u{0300}": cells(45, 16), // grave
+        "\u{0302}": cells(45, 146), // circumflex
+        "\u{0308}": cells(45, 25), // diaeresis, umlaut
+        "\u{0303}": cells(45, 12456), // tilde
+        "\u{0327}": cells(45, 12346), // cedilla
+        "\u{030A}": cells(45, 1246), // ring
+        "\u{030C}": cells(45, 346), // caron
+        "\u{0304}": cells(4, 36), // macron
+        "\u{0306}": cells(4, 346), // breve
+    ]
+    /// Letters that are not a plain letter with marks: their whole braille, small.
+    private static let otherLetters: [Character: String] = ["ø": cells(4, 16, 135), "ß": cells(46, 2346)]
+
+    /// A letter with accents as its signs and its plain small letter: "é" is the acute
+    /// sign and "e". `whole` is false when one of its accents has no sign here; that
+    /// accent is left off, and `unsupported` counts the letter. Nil for any other character.
+    /// (Accents used to be folded away before translating and before counting: "año" was
+    /// embossed as "ano", and the save said nothing was left out.)
+    static func accented(_ character: Character) -> (braille: String, whole: Bool)? {
+        if let other = otherLetters[Character(character.lowercased())] { return (other, true) }
+        let scalars = Array(String(character).decomposedStringWithCanonicalMapping.unicodeScalars)
+        guard scalars.count >= 2, let first = scalars.first, first.isASCII, first.properties.isAlphabetic else { return nil }
+        let marks = scalars.dropFirst()
+        let signs = marks.compactMap { accentSigns[$0] }
+        return (signs.joined() + String(first).lowercased(), signs.count == marks.count)
+    }
+
     /// Characters that have no braille here, such as letters from other alphabets.
     static func unsupported(in text: String, grade: BrailleGrade = .uncontracted) -> Int {
         if grade == .contracted, let count = Louis.unsupported(in: text) { return count }
-        return text.folding(options: [.diacriticInsensitive], locale: Locale(identifier: "en")).filter { character in
-            !(character.isASCII && (character.isLetter || character.isNumber)) && !character.isWhitespace
+        return text.filter { character in
+            if let letter = accented(character) { return !letter.whole }
+            return !(character.isASCII && (character.isLetter || character.isNumber)) && !character.isWhitespace
                 && punctuation[character] == nil && character != "\""
         }.count
+    }
+
+    /// For the tests: the same text by the bundled table for uncontracted braille, to
+    /// check the translation made here against.
+    static func byTable(uncontracted text: String) -> String? { Louis.translate(text, contracted: false) }
+
+    /// A sentence for text that is not English while contracted braille is chosen: the
+    /// contractions are English ones, and were applied to any language without a word.
+    /// Nil for English, for uncontracted braille, and for text too short to tell.
+    static func languageNote(for text: String, grade: BrailleGrade) -> String? {
+        guard grade == .contracted, text.filter(\.isLetter).count >= 40 else { return nil }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(String(text.prefix(2000)))
+        guard let language = recognizer.dominantLanguage, language != .english, language != .undetermined,
+              (recognizer.languageHypotheses(withMaximum: 1)[language] ?? 0) >= 0.8 else { return nil }
+        return String(localized: "This text doesn't look like English. Contracted braille here follows English rules: for another language, choose uncontracted.")
     }
 
     /// Whether contracted braille is available (the bundled tables were found).
@@ -53,8 +110,7 @@ enum Braille {
         if grade == .contracted, let braille = Louis.translate(text) { return braille }
         var output = ""
         // Tabs and other spaces separate words too.
-        let words = text.folding(options: [.diacriticInsensitive], locale: Locale(identifier: "en"))
-            .map { $0.isWhitespace ? " " : $0 }.split(separator: " ", omittingEmptySubsequences: false)
+        let words = text.map { $0.isWhitespace ? " " : $0 }.split(separator: " ", omittingEmptySubsequences: false)
         for (index, word) in words.enumerated() {
             if index > 0 { output += " " }
             output += translate(word: String(word))
@@ -102,6 +158,13 @@ enum Braille {
                 inNumber = false
                 if runStarts.contains(i) { output += ",," } else if character.isUppercase && !inRun.contains(i) { output += "," }
                 output += character.lowercased()
+                continue
+            }
+            if character.isLetter, let letter = accented(character) {
+                // The capital sign comes first, then the accent's sign, then the letter.
+                inNumber = false
+                if runStarts.contains(i) { output += ",," } else if character.isUppercase && !inRun.contains(i) { output += "," }
+                output += letter.braille
                 continue
             }
             inNumber = false
@@ -186,8 +249,8 @@ private enum Louis {
     /// Dot patterns as Unicode braille, leaving out characters the tables don't know.
     private static let mode = Int32(ucBrl.rawValue | dotsIO.rawValue | noUndefined.rawValue)
 
-    static func translate(_ text: String) -> String? {
-        guard let table = tables?.contracted else { return nil }
+    static func translate(_ text: String, contracted: Bool = true) -> String? {
+        guard let table = contracted ? tables?.contracted : tables?.uncontracted else { return nil }
         // Tabs and other spaces separate words, like in uncontracted braille.
         let input = Array(String(text.map { $0.isWhitespace ? " " : $0 }).utf16)
         if input.isEmpty { return "" }
@@ -235,6 +298,8 @@ struct BrailleView: View {
     @State private var height = 25
     @State private var preview = ""
     @State private var saving = false
+    /// Shown under the grade when the text is not English and contracted is chosen.
+    @State private var languageNote: String?
     @AppStorage("brailleGrade") private var grade: BrailleGrade = .contracted
 
     var body: some View {
@@ -246,6 +311,7 @@ struct BrailleView: View {
                 Picker(String(localized: "Braille grade"), selection: $grade) {
                     ForEach(BrailleGrade.allCases) { Text($0.title).tag($0) }
                 }
+                if let languageNote { Text(languageNote) }
                 Stepper(String(localized: "Cells per line: \(width)"), value: $width, in: 20...42)
                 Stepper(String(localized: "Lines per page: \(height)"), value: $height, in: 10...30)
                 Button(String(localized: "Save as Braille File…")) { save() }
@@ -274,6 +340,8 @@ struct BrailleView: View {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             preview = await Task.detached { Braille.unicode(Braille.translate(sample, grade: grade)) }.value
+            let whole = text
+            languageNote = await Task.detached { Braille.languageNote(for: whole, grade: grade) }.value
         }
     }
 
@@ -289,6 +357,7 @@ struct BrailleView: View {
             let result = Result { try Braille.brf(text, grade: grade, width: width, height: height).write(to: url, atomically: true, encoding: .ascii) }
             let missing = Braille.unsupported(in: text, grade: grade)
             let uncontracted = grade == .contracted && !Braille.canContract
+            let language = uncontracted ? nil : Braille.languageNote(for: text, grade: grade)
             await MainActor.run {
                 saving = false
                 switch result {
@@ -296,6 +365,7 @@ struct BrailleView: View {
                     var said = String(localized: "Saved \(url.lastPathComponent)")
                     if uncontracted { said += " " + String(localized: "Contracted braille isn't available on this Mac, so the file is uncontracted.") }
                     if missing > 0 { said += " " + String(localized: "\(missing) characters have no braille here and were left out.") }
+                    if let language { said += " " + language }
                     Announcer.say(said)
                 case .failure:
                     Announcer.say(String(localized: "Couldn't save the braille file"))

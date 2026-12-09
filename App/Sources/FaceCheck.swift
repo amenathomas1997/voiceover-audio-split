@@ -40,20 +40,17 @@ final class FaceCheck: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     private func start(_ completion: @escaping (String) -> Void) {
         guard session == nil else { return }
-        guard let camera = CameraChoice.preferred(),
-              let input = try? AVCaptureDeviceInput(device: camera) else {
-            return completion(String(localized: "No camera found"))
-        }
         let session = AVCaptureSession()
-        session.sessionPreset = .medium
-        let output = AVCaptureVideoDataOutput()
-        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        output.setSampleBufferDelegate(self, queue: queue)
-        guard session.canAddInput(input), session.canAddOutput(output) else { return completion(String(localized: "The camera is busy")) }
-        session.addInput(input)
-        session.addOutput(output)
         self.session = session
         queue.async {
+            // Found and opened here, not on the main thread (see `CameraChoice.open`).
+            if case .failure(let problem) = CameraChoice.open(session, preset: .medium, delegate: self, queue: self.queue) {
+                return DispatchQueue.main.async {
+                    guard self.session === session else { return }
+                    self.session = nil
+                    completion(problem.message)
+                }
+            }
             self.running = session
             self.completion = completion
             self.frames = 0

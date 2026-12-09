@@ -46,7 +46,7 @@ final class BrailleGrade2Tests: XCTestCase {
         XCTAssertEqual(Braille.translate("NASA 2026", grade: .uncontracted), ",,nasa #bjbf")
         XCTAssertEqual(Braille.translate("3D"), "#c,d")
         XCTAssertEqual(Braille.translate("knowledge"), "knowledge")
-        XCTAssertEqual(Braille.unsupported(in: "ß and Ω"), 2)
+        XCTAssertEqual(Braille.unsupported(in: "ß and Ω"), 1, "ß has a sign of its own in UEB")
     }
 
     func testContractedBrfPages() {

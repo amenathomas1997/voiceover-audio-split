@@ -43,16 +43,26 @@ enum APIKey {
         return found
     }
 
-    static func save(_ key: String) {
+    /// Saves the key, or removes it when empty. False when the Keychain refused it:
+    /// "Key saved" was said all the same, and the next request failed for no clear reason.
+    @discardableResult
+    static func save(_ key: String) -> Bool {
         // Nor is the keychain changed under tests (see `current`).
-        guard !UnderTests.isOn else { return }
+        guard !UnderTests.isOn else { return true }
         defer { remembered.withLock { $0 = nil } }
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
         SecItemDelete(base as CFDictionary)
-        guard !key.isEmpty else { return }
+        guard !key.isEmpty else { return true }
         var item = base
         item[kSecValueData as String] = Data(key.utf8)
-        SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status != errSecSuccess { log("The API key could not be saved: Keychain error \(status).") }
+        return status == errSecSuccess
+    }
+
+    /// What is said after Save Key.
+    static func savedMessage(_ saved: Bool) -> String {
+        saved ? String(localized: "Key saved") : String(localized: "The key could not be saved in your Keychain.")
     }
 }
 
@@ -140,7 +150,15 @@ enum Claude {
             guard let block = block as? [String: Any], block["type"] as? String == "text" else { return nil }
             return block["text"] as? String
         }.joined(separator: "\n\n")
-        return (content, text.isEmpty ? String(localized: "No answer was returned.") : text)
+        return (content, answer(text, stopReason: json["stop_reason"] as? String))
+    }
+
+    /// The answer as said and shown. One that ran into the length limit stops in the
+    /// middle of a sentence, and was read out as if it were whole.
+    static func answer(_ text: String, stopReason: String?) -> String {
+        guard !text.isEmpty else { return String(localized: "No answer was returned.") }
+        guard stopReason == "max_tokens" else { return text }
+        return text + "\n\n" + String(localized: "The answer stops here: it reached the longest an answer can be. Ask for the rest to go on.")
     }
 }
 
@@ -420,13 +438,21 @@ final class AssistantModel: ObservableObject {
         }
     }
 
-    func ask(_ question: String) {
+    /// False when the question was not taken, so the window keeps what was typed: sent
+    /// with Return while an answer was awaited, a follow-up vanished without a word.
+    @discardableResult
+    func ask(_ question: String) -> Bool {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !busy else { return }
+        guard !question.isEmpty else { return false }
+        guard !busy else {
+            Announcer.say(String(localized: "Still working on the last request"))
+            return false
+        }
         busy = true
         turns.append(AssistantTurn(fromUser: true, text: question))
         Announcer.say(String(localized: "Thinking"))
         Task { @MainActor in await send([["type": "text", "text": question]]) }
+        return true
     }
 
     @MainActor
@@ -465,9 +491,9 @@ struct AssistantView: View {
                     Text(String(localized: "The assistant and image descriptions use Claude. Paste an API key from console.anthropic.com. It is stored in your Mac's Keychain. Requests are billed to that account."))
                     SecureField(String(localized: "API key"), text: $key)
                     Button(String(localized: "Save key")) {
-                        APIKey.save(key.trimmingCharacters(in: .whitespacesAndNewlines))
-                        key = ""
-                        Announcer.say(String(localized: "Key saved"))
+                        let saved = APIKey.save(key.trimmingCharacters(in: .whitespacesAndNewlines))
+                        if saved { key = "" }
+                        Announcer.say(APIKey.savedMessage(saved))
                     }
                     .disabled(key.isEmpty)
                 }
@@ -511,7 +537,6 @@ struct AssistantView: View {
     }
 
     private func send() {
-        model.ask(question)
-        question = ""
+        if model.ask(question) { question = "" }
     }
 }

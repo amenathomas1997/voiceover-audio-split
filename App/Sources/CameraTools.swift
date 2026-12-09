@@ -11,7 +11,10 @@ import AVFoundation
 /// Which camera to use: an iPhone through Continuity Camera when one is nearby
 /// (much better for reading mail and labels), unless turned off in Settings.
 enum CameraChoice {
+    /// Not for the main thread: looking for cameras asks every one, an iPhone nearby
+    /// among them, and can wait on a slow one.
     static func preferred() -> AVCaptureDevice? {
+        MainThreadRule.check("looking for a camera")
         let devices = AVCaptureDevice.DiscoverySession(
             deviceTypes: [.continuityCamera, .builtInWideAngleCamera, .external],
             mediaType: .video, position: .unspecified).devices
@@ -21,27 +24,87 @@ enum CameraChoice {
         }
         return devices.first { $0.deviceType != .continuityCamera } ?? devices.first
     }
+
+    enum Problem: Error {
+        case noCamera, busy
+
+        var message: String {
+            switch self {
+            case .noCamera: String(localized: "No camera found")
+            case .busy: String(localized: "The camera is busy")
+            }
+        }
+    }
+
+    /// Finds the camera and readies `session` to hand its pictures to `delegate` on
+    /// `queue`. Returns the camera. For a camera queue, never the main thread: with an
+    /// iPhone slow to answer or a USB camera on a sleeping hub, finding and opening the
+    /// camera held up the keys and the menu until it answered.
+    static func open(_ session: AVCaptureSession, preset: AVCaptureSession.Preset,
+                     delegate: AVCaptureVideoDataOutputSampleBufferDelegate, queue: DispatchQueue) -> Result<AVCaptureDevice, Problem> {
+        MainThreadRule.check("opening a camera")
+        guard let camera = preferred(), let input = try? AVCaptureDeviceInput(device: camera) else { return .failure(.noCamera) }
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.sessionPreset = session.canSetSessionPreset(preset) ? preset : .medium
+        let output = AVCaptureVideoDataOutput()
+        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        output.alwaysDiscardsLateVideoFrames = true
+        output.setSampleBufferDelegate(delegate, queue: queue)
+        guard session.canAddInput(input), session.canAddOutput(output) else { return .failure(.busy) }
+        session.addInput(input)
+        session.addOutput(output)
+        return .success(camera)
+    }
 }
 
 /// Turns a camera off when nobody can be using it: the Mac goes to sleep, its screen is
 /// locked, another user takes over, or a time limit passes. A camera tool that was
 /// forgotten, or that waited for a page that never came, used to leave the camera (and its
-/// green light) on until the app was quit. Main thread.
+/// green light) on until the app was quit. It also tells when the camera itself has
+/// stopped: unplugged, an iPhone that locked, an error. Nothing listened for that, so
+/// the light detector held its last tone and Scan and Read waited out its two minutes.
+/// Main thread.
 final class CameraLimit {
     enum Reason {
-        case time, away
+        case time, away, stopped
     }
 
     static var awayMessage: String {
         String(localized: "The camera was turned off because the Mac went to sleep or its screen was locked.")
     }
 
+    static var stoppedMessage: String {
+        String(localized: "The camera stopped sending a picture. Check that it's still connected, then try again.")
+    }
+
+    /// What to say for a reason; `timeUp` is the tool's own sentence for its time limit.
+    static func message(for reason: Reason, timeUp: String?) -> String {
+        switch reason {
+        case .away: awayMessage
+        case .stopped: stoppedMessage
+        case .time: timeUp ?? awayMessage
+        }
+    }
+
     private var timer: DispatchWorkItem?
     private var observers: [(center: NotificationCenter, observer: NSObjectProtocol)] = []
 
-    /// `ended` is called on the main thread, once, with why. `seconds` nil means no time limit.
-    func start(seconds: TimeInterval?, ended: @escaping (Reason) -> Void) {
+    /// `ended` is called on the main thread, once, with why. `seconds` nil means no time
+    /// limit. With `session`, it also ends when that session's camera stops.
+    func start(seconds: TimeInterval?, session: AVCaptureSession? = nil, ended: @escaping (Reason) -> Void) {
         cancel()
+        if let session {
+            let center = NotificationCenter.default
+            observers.append((center, center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session,
+                                                         queue: .main) { _ in ended(.stopped) }))
+            observers.append((center, center.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification, object: nil,
+                                                         queue: .main) { note in
+                guard let gone = (note.object as? AVCaptureDevice)?.uniqueID,
+                      session.inputs.contains(where: { ($0 as? AVCaptureDeviceInput)?.device.uniqueID == gone }) else { return }
+                ended(.stopped)
+            }))
+        }
         if let seconds {
             let timer = DispatchWorkItem { ended(.time) }
             self.timer = timer
@@ -79,6 +142,17 @@ final class CameraFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var frames = 0
     private var handler: ((CVPixelBuffer) -> Void)?
     private var firstFrame: (() -> Void)?
+    /// When the last picture was dealt with, and what looks whether pictures still come.
+    private var lastFrame: TimeInterval = 0
+    private var stallCheck: DispatchSourceTimer?
+    private var stalled: (() -> Void)?
+
+    /// With no picture for this long, a camera that had been sending them has stopped.
+    static let stallAfter: TimeInterval = 6
+
+    static func hasStalled(frames: Int, lastFrame: TimeInterval, now: TimeInterval) -> Bool {
+        frames > 0 && now - lastFrame > stallAfter
+    }
 
     private let limits = CameraLimit()
 
@@ -111,18 +185,17 @@ final class CameraFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         default:
             return failed(String(localized: "Camera access is off. Turn on VoiceOver Audio Split in System Settings, Privacy and Security, Camera."))
         }
-        guard let camera = CameraChoice.preferred(),
-              let input = try? AVCaptureDeviceInput(device: camera) else { return failed(String(localized: "No camera found")) }
+        // The session is made here, so a second press finds the feed running. The camera
+        // is found and opened on the feed's queue (see `CameraChoice.open`).
         let session = AVCaptureSession()
-        session.sessionPreset = session.canSetSessionPreset(preset) ? preset : .medium
-        let output = AVCaptureVideoDataOutput()
-        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        output.alwaysDiscardsLateVideoFrames = true
-        output.setSampleBufferDelegate(self, queue: queue)
-        guard session.canAddInput(input), session.canAddOutput(output) else { return failed(String(localized: "The camera is busy")) }
-        session.addInput(input)
-        session.addOutput(output)
         self.session = session
+        let fail: (String) -> Void = { [weak self] message in
+            DispatchQueue.main.async {
+                guard let self, self.session === session else { return }
+                self.stop()
+                failed(message)
+            }
+        }
         let watchdog = DispatchWorkItem { [weak self] in
             guard let self, self.session === session else { return }
             self.stop()
@@ -130,21 +203,47 @@ final class CameraFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         noPicture = watchdog
         DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: watchdog)
-        limits.start(seconds: limit?.seconds) { [weak self] reason in
+        limits.start(seconds: limit?.seconds, session: session) { [weak self] reason in
             guard let self, self.session === session else { return }
             self.stop()
-            failed(reason == .away ? CameraLimit.awayMessage : (limit?.message ?? CameraLimit.awayMessage))
+            failed(CameraLimit.message(for: reason, timeUp: limit?.message))
         }
         queue.async {
+            let camera: AVCaptureDevice
+            switch CameraChoice.open(session, preset: preset, delegate: self, queue: self.queue) {
+            case .failure(let problem): return fail(problem.message)
+            case .success(let found): camera = found
+            }
             self.frames = 0
+            self.lastFrame = ProcessInfo.processInfo.systemUptime
             self.device = camera
             self.handler = handler
             self.firstFrame = {
                 watchdog.cancel()
                 started?()
             }
+            self.stalled = { fail(CameraLimit.stoppedMessage) }
+            self.watchForStall()
             session.startRunning()
         }
+    }
+
+    /// Looks every few seconds whether pictures still come. Some cameras stop without an
+    /// error or a goodbye (an iPhone that locks). Camera queue.
+    private func watchForStall() {
+        stallCheck?.cancel()
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 3, repeating: 3)
+        timer.setEventHandler { [weak self] in
+            guard let self, Self.hasStalled(frames: self.frames, lastFrame: self.lastFrame, now: ProcessInfo.processInfo.systemUptime) else { return }
+            self.stallCheck?.cancel()
+            self.stallCheck = nil
+            let stalled = self.stalled
+            self.stalled = nil
+            stalled?()
+        }
+        stallCheck = timer
+        timer.resume()
     }
 
     func stop() {
@@ -156,6 +255,9 @@ final class CameraFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         queue.async {
             self.handler = nil
             self.firstFrame = nil
+            self.stalled = nil
+            self.stallCheck?.cancel()
+            self.stallCheck = nil
             self.unlockAdjustments()
             session.stopRunning()
         }
@@ -170,6 +272,9 @@ final class CameraFeed: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         // Let the camera settle for about a second, then hold exposure and color steady.
         if frames == 30 { lockAdjustments() }
+        // Noted after the picture has been dealt with as well: a handler that takes long
+        // (reading a page) holds this queue, and is not a camera that stopped.
+        defer { lastFrame = ProcessInfo.processInfo.systemUptime }
         guard frames > 30, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         handler?(pixels)
     }
@@ -297,11 +402,12 @@ enum ColorIdentifier {
     private static let feed = CameraFeed()
 
     static func identify() {
-        guard !feed.isRunning else { return }
+        // A second press while it looks is answered, not swallowed.
+        guard !feed.isRunning else { return Announcer.say(String(localized: "Still looking. Hold the item close to the camera.")) }
         Tones.play(.status)
         Announcer.say(String(localized: "Hold the item close to the camera"))
         var samples = 0
-        feed.start({ pixels in
+        feed.start(limit: (30, String(localized: "The camera didn't give a picture to read a color from. Try again.")), { pixels in
             samples += 1
             // Use the fifth settled frame, so the item is held still.
             guard samples == 5 else { return }

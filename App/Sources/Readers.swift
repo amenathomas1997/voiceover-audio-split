@@ -119,14 +119,36 @@ enum CodeReader {
         request.timeoutInterval = 15
         request.setValue("VoiceOverAudioSplit/1.0 (https://github.com/amenathomas1997/voiceover-audio-split)", forHTTPHeaderField: "User-Agent")
         Task {
-            let data = try? await Net.data(for: request).0
-            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-            let product = json?["product"] as? [String: Any]
-            let text = productDescription(product)
+            let answer = try? await Net.data(for: request)
+            let text = spoken(lookedUp(status: (answer?.1 as? HTTPURLResponse)?.statusCode, data: answer?.0))
             DispatchQueue.main.async {
                 copy(code)
-                Announcer.say(text ?? String(localized: "The product isn't in the database. The barcode number is copied to the clipboard."))
+                Announcer.say(text)
             }
+        }
+    }
+
+    enum Lookup: Equatable {
+        case found(String), unknown, unreachable
+    }
+
+    /// What an answer from the product database means. No connection, a timeout and an
+    /// error on their side all ended as "the product isn't in the database", and the tin
+    /// was taken for unknown when trying again would have named it.
+    static func lookedUp(status: Int?, data: Data?) -> Lookup {
+        guard let status, let data else { return .unreachable }
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        if status == 200, let text = productDescription(json?["product"] as? [String: Any]) { return .found(text) }
+        // Their answer for a number they don't have: 404, or 200 with no product in it.
+        if status == 404 || (status == 200 && json != nil) { return .unknown }
+        return .unreachable
+    }
+
+    static func spoken(_ lookup: Lookup) -> String {
+        switch lookup {
+        case .found(let text): text
+        case .unknown: String(localized: "The product isn't in the database. The barcode number is copied to the clipboard.")
+        case .unreachable: String(localized: "Couldn't reach the product database, so try again later. The barcode number is copied to the clipboard.")
         }
     }
 

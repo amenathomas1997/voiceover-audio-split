@@ -347,9 +347,24 @@ struct RefusalNotice: Equatable {
 /// it ends, both on the main thread.
 final class StillWorking {
     private var notice: DispatchWorkItem?
+    private let text: String
+    private let every: TimeInterval?
 
-    init(_ text: String, after seconds: TimeInterval = 1.5) {
-        let notice = DispatchWorkItem { Announcer.say(text) }
+    /// With `every`, it is said again that often for as long as the work goes on: work
+    /// that can take minutes (every page of a long scan) is otherwise one notice and
+    /// then silence, and silence sounds like an app that has stopped.
+    init(_ text: String, after seconds: TimeInterval = 1.5, every: TimeInterval? = nil) {
+        self.text = text
+        self.every = every
+        say(after: seconds)
+    }
+
+    private func say(after seconds: TimeInterval) {
+        let notice = DispatchWorkItem { [weak self] in
+            guard let self, self.notice != nil else { return }
+            Announcer.say(self.text)
+            if let every = self.every { self.say(after: every) }
+        }
         self.notice = notice
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: notice)
     }

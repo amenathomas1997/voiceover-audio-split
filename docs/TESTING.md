@@ -157,6 +157,21 @@ Voice commands, being away, and the app's own sounds (fourth batch):
 - [ ] Give an app a bass setting and move the stepper while that app plays music: no click.
 - [ ] Call captions on during a call; close the lid for a minute and open it: captions show again for what is said next. (The log says so if the capture was built again.)
 
+Documents, camera tools, the assistant and braille (fifth batch):
+
+- [ ] Make an Accessible PDF from a PDF or a photo of a page set in two columns (a newsletter). Read the result: the left column comes whole before the right one, and a title above both comes first. After saving it says columns were found.
+- [ ] The same with an invoice or a form with labels on the left and values on the right: it is read row by row, label then value.
+- [ ] From a PDF that has text and pictures: after saving it says the pictures are not in the new PDF.
+- [ ] Scan and Read, Read a File, with a scanned PDF of 50 pages or more: "Still reading" is said every twenty seconds. Choose a one-page file while it works: the one-page file's text stays when the long one finishes. A very long result says its length, and Open in Doc Reader reads it.
+- [ ] Light detector on with a USB camera, then unplug the camera: within about ten seconds the tone stops and it says the camera stopped sending a picture. The same in Scan and Read while it scans.
+- [ ] With an iPhone as the camera (Continuity Camera): start Identify Color, Scan and Read and Face Check. The menu and the shortcut keys answer while the camera is being found.
+- [ ] Identify Color, and press its key again at once: it says it is still looking.
+- [ ] Assistant: ask a question, type a follow-up and press Return before the answer is there. It says it is still working and the follow-up stays in the field.
+- [ ] In Spanish, French or German: Settings, Assistant. The Save Key and Remove Key buttons speak of a key to a service ("clave", "clé", "Schlüssel"), not of a keyboard key.
+- [ ] Barcode reader with Wi-Fi off: it says the product database could not be reached, and the number is on the clipboard.
+- [ ] Text to Braille, uncontracted, with "año café über": the preview shows a sign before each accented letter, and saving reports nothing left out. With contracted chosen and a paragraph of Spanish, a sentence under the grade says the contractions follow English rules.
+- [ ] Automatic image descriptions on, resting on a picture the Mac's model declines: it says once that the picture could not be described.
+
 ## Staying alive
 
 These are the faults that once left the app stuck, slow, or starting itself again. Each takes a minute or two.

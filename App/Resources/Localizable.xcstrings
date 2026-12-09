@@ -14004,6 +14004,28 @@
         }
       }
     },
+    "Columns were found: each column is read from top to bottom. The reading order is a guess, so read it through." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurden Spalten gefunden: Jede Spalte wird von oben nach unten gelesen. Die Lesereihenfolge ist geschätzt, lies das Dokument also einmal ganz durch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se encontraron columnas: cada columna se lee de arriba abajo. El orden de lectura es una estimación, así que léelo entero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des colonnes ont été trouvées : chaque colonne est lue de haut en bas. L'ordre de lecture est une estimation, lisez donc le document en entier."
+          }
+        }
+      }
+    },
     "Come back out of the group" : {
       "localizations" : {
         "de" : {
@@ -16974,6 +16996,28 @@
         }
       }
     },
+    "Couldn't describe this picture." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Bild konnte nicht beschrieben werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo describir esta imagen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de décrire cette image."
+          }
+        }
+      }
+    },
     "Couldn't find a place called %@" : {
       "localizations" : {
         "de" : {
@@ -17168,6 +17212,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de joindre Anthropic. Vérifiez votre connexion à Internet."
+          }
+        }
+      }
+    },
+    "Couldn't reach the product database, so try again later. The barcode number is copied to the clipboard." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Produktdatenbank war nicht erreichbar, versuche es später erneut. Die Barcode-Nummer wurde in die Zwischenablage kopiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo conectar con la base de datos de productos; inténtalo más tarde. El número del código de barras está copiado en el portapapeles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre la base de données des produits ; réessayez plus tard. Le numéro du code-barres est copié dans le presse-papiers."
           }
         }
       }
@@ -25727,19 +25793,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Taste entfernt"
+            "value" : "Schlüssel entfernt"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tecla eliminada"
+            "value" : "Clave eliminada"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touche supprimée"
+            "value" : "Clé supprimée"
           }
         }
       }
@@ -25749,19 +25815,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Taste gesichert"
+            "value" : "Schlüssel gesichert"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tecla guardada"
+            "value" : "Clave guardada"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touche enregistrée"
+            "value" : "Clé enregistrée"
           }
         }
       }
@@ -36104,6 +36170,28 @@
         }
       }
     },
+    "Pictures in the original are not in the new PDF: it holds the text only." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Bilder des Originals sind nicht im neuen PDF: Es enthält nur den Text."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las imágenes del original no están en el nuevo PDF: solo contiene el texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les images de l'original ne sont pas dans le nouveau PDF : il ne contient que le texte."
+          }
+        }
+      }
+    },
     "Place marker %lld added: %@" : {
       "localizations" : {
         "de" : {
@@ -39941,19 +40029,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Taste entfernen"
+            "value" : "Schlüssel entfernen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar tecla"
+            "value" : "Eliminar clave"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer la touche"
+            "value" : "Supprimer la clé"
           }
         }
       }
@@ -41891,19 +41979,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Taste sichern"
+            "value" : "Schlüssel sichern"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardar tecla"
+            "value" : "Guardar clave"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrer la touche"
+            "value" : "Enregistrer la clé"
           }
         }
       }
@@ -46759,6 +46847,28 @@
         }
       }
     },
+    "Still looking. Hold the item close to the camera." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche läuft noch. Halte das Objekt nah an die Kamera."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigo buscando. Acerca el objeto a la cámara."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche toujours en cours. Tenez l'objet près de la caméra."
+          }
+        }
+      }
+    },
     "Still looking. On packages, the barcode is often on the bottom or the back." : {
       "localizations" : {
         "de" : {
@@ -46821,6 +46931,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouverture toujours en cours…"
+          }
+        }
+      }
+    },
+    "Still reading…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird noch gelesen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía se está leyendo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture toujours en cours…"
           }
         }
       }
@@ -48103,6 +48235,28 @@
         }
       }
     },
+    "Text found: about %lld words. That is too long to say at once. Press Open in Doc Reader to listen to it, or Read Again to hear all of it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text gefunden: etwa %lld Wörter. Das ist zu lang, um es auf einmal zu sagen. Drücke „Im Dokumentleser öffnen“, um ihn anzuhören, oder „Erneut lesen“, um alles zu hören."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto encontrado: unas %lld palabras. Es demasiado largo para decirlo de una vez. Pulsa Abrir en el Lector de documentos para escucharlo, o Leer de nuevo para oírlo entero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte trouvé : environ %lld mots. C'est trop long pour être dit en une fois. Appuyez sur Ouvrir dans le lecteur de documents pour l'écouter, ou sur Relire pour l'entendre en entier."
+          }
+        }
+      }
+    },
     "Text is cut off. %@" : {
       "localizations" : {
         "de" : {
@@ -49271,6 +49425,28 @@
         }
       }
     },
+    "The answer stops here: it reached the longest an answer can be. Ask for the rest to go on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Antwort endet hier: Sie hat die größte Länge einer Antwort erreicht. Bitte um den Rest, um fortzufahren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La respuesta se detiene aquí: alcanzó la longitud máxima de una respuesta. Pide el resto para continuar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La réponse s'arrête ici : elle a atteint la longueur maximale d'une réponse. Demandez la suite pour continuer."
+          }
+        }
+      }
+    },
     "The arrow keys move between cells; Return and Tab finish a cell. A formula starts with equals. Option and the arrows add rows and columns, and Command S saves." : {
       "localizations" : {
         "de" : {
@@ -49553,6 +49729,28 @@
         }
       }
     },
+    "The camera didn't give a picture to read a color from. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kamera hat kein Bild geliefert, aus dem sich eine Farbe lesen lässt. Versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara no dio una imagen de la que leer un color. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La caméra n'a pas donné d'image où lire une couleur. Réessayez."
+          }
+        }
+      }
+    },
     "The camera faces me" : {
       "localizations" : {
         "de" : {
@@ -49659,6 +49857,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La caméra n’envoie pas d’image. Vérifiez qu’elle est connectée et pas utilisée, puis réessayez."
+          }
+        }
+      }
+    },
+    "The camera stopped sending a picture. Check that it's still connected, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kamera liefert kein Bild mehr. Prüfe, ob sie noch angeschlossen ist, und versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara dejó de enviar imagen. Comprueba que siga conectada y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La caméra n’envoie plus d’image. Vérifiez qu’elle est toujours connectée, puis réessayez."
           }
         }
       }
@@ -50155,6 +50375,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le sélecteur d'éléments énumère tout ce qui se trouve dans la fenêtre. Appuyez sur VO I, tapez une partie d'un nom, puis appuyez sur Retour pour y aller."
+          }
+        }
+      }
+    },
+    "The key could not be saved in your Keychain." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlüssel konnte nicht in deinem Schlüsselbund gesichert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar la clave en tu llavero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé n'a pas pu être enregistrée dans votre trousseau."
           }
         }
       }
@@ -50923,6 +51165,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La requête a été refusée."
+          }
+        }
+      }
+    },
+    "The rest is not shown here. Copy it, save it, or open it in the Doc Reader to have all of it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Rest wird hier nicht angezeigt. Kopiere ihn, sichere ihn oder öffne ihn im Dokumentleser, um alles zu haben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El resto no se muestra aquí. Cópialo, guárdalo o ábrelo en el Lector de documentos para tenerlo entero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le reste n'est pas affiché ici. Copiez-le, enregistrez-le ou ouvrez-le dans le lecteur de documents pour l'avoir en entier."
           }
         }
       }
@@ -52371,6 +52635,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ceci utilise les touches sur lesquelles vous appuyez, et macOS ne l'a pas encore autorisé : aucune touche n'aurait donc de réponse ici. Dans cette fenêtre, choisissez Ouvrir les réglages d'Accessibilité et activez VoiceOver Audio Split. Revenez ensuite et recommencez."
+          }
+        }
+      }
+    },
+    "This text doesn't look like English. Contracted braille here follows English rules: for another language, choose uncontracted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Text scheint nicht Englisch zu sein. Die Kurzschrift folgt hier den englischen Regeln: Wähle für eine andere Sprache Vollschrift."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este texto no parece estar en inglés. Aquí el braille contraído sigue las reglas del inglés: para otro idioma, elige braille sin contraer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce texte ne semble pas être en anglais. Le braille abrégé suit ici les règles de l'anglais : pour une autre langue, choisissez le braille intégral."
           }
         }
       }

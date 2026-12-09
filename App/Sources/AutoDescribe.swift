@@ -128,7 +128,16 @@ enum AutoDescribe {
                     say(failure.message)
                 }
             } catch {
-                log("Auto describe failed: \(error.localizedDescription)")
+                // The model declined, failed or gave no answer in time. Only logged, a
+                // failed description could not be told from something that isn't a
+                // picture. Said once per picture; the reason, once.
+                let reason = (error as? Claude.Failure)?.message
+                log("Auto describe failed: \(reason ?? error.localizedDescription)")
+                guard !Task.isCancelled else { return }
+                queue.async {
+                    guard candidate?.key == key, let text = failureText(reason: reason, for: key) else { return }
+                    say(text)
+                }
             }
         }
     }
@@ -171,6 +180,29 @@ enum AutoDescribe {
         if cache[key] == nil { cacheOrder.append(key) }
         cache[key] = (look, text)
         if cacheOrder.count > 100 { cache[cacheOrder.removeFirst()] = nil }
+    }
+
+    /// Pictures whose description failed and was said so, and whether the reason has been
+    /// given. Queue only.
+    nonisolated(unsafe) private static var failed: Set<String> = []
+    nonisolated(unsafe) private static var reasonGiven = false
+
+    /// What to say when a picture could not be described: nil when this picture's
+    /// failure was said before. The reason is given the first time only, so going
+    /// through an album with the model unavailable is not the same long sentence each time.
+    static func failureText(reason: String?, for key: String) -> String? {
+        guard failed.insert(key).inserted else { return nil }
+        if failed.count > 200 { failed = [key] }
+        let short = String(localized: "Couldn't describe this picture.")
+        guard let reason, !reasonGiven else { return short }
+        reasonGiven = true
+        return short + " " + reason
+    }
+
+    /// For the tests.
+    static func forgetFailures() {
+        failed = []
+        reasonGiven = false
     }
 
     private static func say(_ text: String) {

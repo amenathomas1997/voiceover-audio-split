@@ -8,8 +8,9 @@ itself, so that none of them comes back unnoticed:
     rest of the app's sound needed);
   * the keyboard listener on the main run loop (every key on the Mac waited for the app);
   * new direct calls to the sound system, new audio engines, new waits on the main
-    thread, and new menus or dialogs: each of these is allowed only in the files listed
-    below, where it has been checked. Adding one elsewhere fails here with what to check;
+    thread, new places that open a camera, and new menus or dialogs: each of these is
+    allowed only in the files listed below, where it has been checked. Adding one
+    elsewhere fails here with what to check;
   * a question about what is at a place on the screen, asked past the function that first
     looks whether the place is in one of the app's own windows (answered inside the app on
     the asking thread, such a question ended the app), and a sound handed to a player
@@ -37,6 +38,12 @@ LIMITS = {
         {"Splitter.swift": 1, "MeetingHelpers.swift": 4, "WindowSwitcher.swift": 1, "AppDelegate.swift": 2},
         "It must only be made from a queue the main thread never waits on, or the two wait on "
         "each other for good. If that holds, add it to LIMITS in App/Tools/check_thread_rules.py.",
+    ),
+    "a camera looked for or opened": (
+        re.compile(r"\bAVCaptureDeviceInput\(|\bDiscoverySession\("),
+        {"CameraTools.swift": 2, "Sensors.swift": 1},
+        "Finding and opening a camera can wait on an iPhone or a sleeping hub. Use CameraChoice.open, "
+        "on the camera's own queue, never on the main thread.",
     ),
     "a direct call to the sound system": (
         re.compile(r"\bAudioObject(?:GetPropertyData|GetPropertyDataSize|SetPropertyData|HasProperty|IsPropertySettable)\b"),

@@ -35,8 +35,71 @@ enum AccessiblePDF {
 
     // MARK: Structure
 
-    /// Top to bottom; lines side by side on the same row, left to right.
+    /// Top to bottom, and each column of running text whole before the next one.
+    /// Read by rows alone, a two-column letter came out as left line 1, right line 1,
+    /// left line 2, right line 2, tagged as one paragraph, and the check found no fault.
     static func readingOrder(_ lines: [Line]) -> [Line] {
+        ordered(lines, depth: 0)
+    }
+
+    private static func ordered(_ lines: [Line], depth: Int) -> [Line] {
+        guard depth < 4, let found = columns(lines) else { return rows(lines) }
+        // Lines that reach across the gutter (a title over both columns, a wide first
+        // paragraph) cut the page into bands, each read column by column.
+        var result: [Line] = []
+        var left = found.left, right = found.right
+        for across in found.across.sorted(by: { $0.box.maxY > $1.box.maxY }) {
+            let above: (Line) -> Bool = { $0.box.midY > across.box.midY }
+            result.append(contentsOf: ordered(left.filter(above), depth: depth + 1))
+            result.append(contentsOf: ordered(right.filter(above), depth: depth + 1))
+            result.append(across)
+            left.removeAll(where: above)
+            right.removeAll(where: above)
+        }
+        result.append(contentsOf: ordered(left, depth: depth + 1))
+        result.append(contentsOf: ordered(right, depth: depth + 1))
+        return result
+    }
+
+    /// The lines left and right of a gutter and those that reach across it, when the page
+    /// is set in columns of running text; nil for a page in one column. A table or a form
+    /// is not columns: its cells are short and of all widths, and it is read row by row.
+    static func columns(_ lines: [Line]) -> (left: [Line], right: [Line], across: [Line])? {
+        guard lines.count >= 8, let minX = lines.map(\.box.minX).min(), let maxX = lines.map(\.box.maxX).max(), maxX > minX else { return nil }
+        var best: (left: [Line], right: [Line], across: [Line])?
+        for step in 20...80 {
+            let x = minX + (maxX - minX) * CGFloat(step) / 100
+            var left: [Line] = [], right: [Line] = [], across: [Line] = []
+            for line in lines {
+                if line.box.maxX <= x { left.append(line) } else if line.box.minX >= x { right.append(line) } else { across.append(line) }
+            }
+            guard left.count >= 4, right.count >= 4, across.count * 5 <= lines.count * 3 else { continue }
+            if let best {
+                let fewer = across.count < best.across.count
+                let moreEven = across.count == best.across.count && min(left.count, right.count) > min(best.left.count, best.right.count)
+                guard fewer || moreEven else { continue }
+            }
+            guard isRunningText(left), isRunningText(right) else { continue }
+            best = (left, right, across)
+        }
+        return best
+    }
+
+    /// Lines of several words that mostly fill their column, as in a letter or an article.
+    static func isRunningText(_ lines: [Line]) -> Bool {
+        let words = lines.map { $0.text.split(separator: " ").count }.sorted()
+        guard !words.isEmpty, words[words.count / 2] >= 3 else { return false }
+        let widest = lines.map(\.box.width).max() ?? 0
+        return lines.filter { $0.box.width >= 0.7 * widest }.count * 2 >= lines.count
+    }
+
+    /// Whether any part of a page is set in columns.
+    static func hasColumns(_ lines: [Line]) -> Bool {
+        columns(lines.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }) != nil
+    }
+
+    /// Top to bottom; lines side by side on the same row, left to right.
+    static func rows(_ lines: [Line]) -> [Line] {
         var rows: [[Line]] = []
         for line in lines.sorted(by: { $0.box.maxY > $1.box.maxY }) {
             // Same row when its middle is within the height of the row's first line.
@@ -297,6 +360,49 @@ enum AccessiblePDF {
         TextRecognition.lines(in: image).map { Line(text: $0.text, box: $0.box) }
     }
 
+    /// Whether a PDF that has text of its own also has pictures of some size. The new
+    /// PDF holds text only, and they were left out without a word. (A scanned page is
+    /// one picture itself, and is not counted.)
+    static func hasPictures(in url: URL) -> Bool {
+        guard url.pathExtension.lowercased() == "pdf", let pdf = PDFDocument(url: url) else { return false }
+        return (0..<pdf.pageCount).contains { index in
+            guard let page = pdf.page(at: index), let text = page.string,
+                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let dictionary = page.pageRef?.dictionary else { return false }
+            var resources: CGPDFDictionaryRef?
+            var objects: CGPDFDictionaryRef?
+            guard CGPDFDictionaryGetDictionary(dictionary, "Resources", &resources), let resources,
+                  CGPDFDictionaryGetDictionary(resources, "XObject", &objects), let objects else { return false }
+            var found = false
+            CGPDFDictionaryApplyBlock(objects, { _, object, _ in
+                var stream: CGPDFStreamRef?
+                guard CGPDFObjectGetValue(object, .stream, &stream), let stream, let about = CGPDFStreamGetDictionary(stream) else { return true }
+                var kind: UnsafePointer<CChar>?
+                var width: CGPDFInteger = 0, height: CGPDFInteger = 0
+                guard CGPDFDictionaryGetName(about, "Subtype", &kind), let kind, String(cString: kind) == "Image",
+                      CGPDFDictionaryGetInteger(about, "Width", &width), CGPDFDictionaryGetInteger(about, "Height", &height) else { return true }
+                found = isPicture(width: width, height: height)
+                return !found
+            }, nil)
+            return found
+        }
+    }
+
+    /// A picture worth a word: not a rule, a bullet or a small mark.
+    static func isPicture(width: Int, height: Int) -> Bool { width >= 100 && height >= 100 }
+
+    /// What is said after saving about what the new PDF does not carry over or could not
+    /// be sure of.
+    static func notes(columns: Bool, pictures: Bool) -> [String] {
+        var notes: [String] = []
+        if columns {
+            notes.append(String(localized: "Columns were found: each column is read from top to bottom. The reading order is a guess, so read it through."))
+        }
+        if pictures {
+            notes.append(String(localized: "Pictures in the original are not in the new PDF: it holds the text only."))
+        }
+        return notes
+    }
+
     // MARK: Entry points
 
     /// Counts file conversions, so a slow earlier one doesn't open a save panel later.
@@ -312,15 +418,20 @@ enum AccessiblePDF {
         Announcer.say(String(localized: "Reading \(url.lastPathComponent)"))
         generation += 1
         let thisRun = generation
+        // A long scanned PDF takes minutes, with every page recognized: not in silence.
+        let notice = StillWorking(String(localized: "Still reading…"), after: 4, every: 20)
         Task.detached(priority: .userInitiated) {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            let pages = lines(in: url).map(blocks)
+            let found = lines(in: url)
+            let pages = found.map(blocks)
+            let notes = notes(columns: found.contains(where: hasColumns), pictures: hasPictures(in: url))
             // The save panel stays up until it's answered: see MainRunLoop.
             MainRunLoop.perform {
                 MainActor.assumeIsolated {
+                    notice.done()
                     guard generation == thisRun else { return }
-                    save(pages, name: url.deletingPathExtension().lastPathComponent + " " + String(localized: "accessible"))
+                    save(pages, name: url.deletingPathExtension().lastPathComponent + " " + String(localized: "accessible"), notes: notes)
                 }
             }
         }
@@ -338,7 +449,7 @@ enum AccessiblePDF {
     }
 
     /// Asks where to save, writes the PDF, then checks it and says what was found.
-    @MainActor static func save(_ pages: [[Block]], name: String?) {
+    @MainActor static func save(_ pages: [[Block]], name: String?, notes: [String] = []) {
         let pages = pages.filter { !$0.isEmpty }
         guard !pages.isEmpty else { return Announcer.say(String(localized: "No text was found, so there's nothing to save.")) }
         let title = title(for: pages) ?? String(localized: "Scanned document")
@@ -354,7 +465,7 @@ enum AccessiblePDF {
         // seconds for a long document, on the main thread. Only the panel needs that thread.
         let notice = StillWorking(String(localized: "Still making the PDF…"))
         Task.detached(priority: .userInitiated) {
-            let spoken = write(pages, title: title, to: url)
+            let spoken = write(pages, title: title, to: url, notes: notes)
             await MainActor.run {
                 notice.done()
                 Announcer.say(spoken)
@@ -364,7 +475,7 @@ enum AccessiblePDF {
 
     /// Makes the PDF, writes it, then reads it back and checks it. Returns what to say.
     /// For any thread but the main one.
-    nonisolated static func write(_ pages: [[Block]], title: String, to url: URL) -> String {
+    nonisolated static func write(_ pages: [[Block]], title: String, to url: URL, notes: [String] = []) -> String {
         MainThreadRule.check("making a PDF")
         guard let data = document(pages: pages, title: title) else { return String(localized: "Couldn't make the PDF") }
         do {
@@ -377,7 +488,8 @@ enum AccessiblePDF {
         if let saved = PDFDocument(url: url) {
             spoken += " " + DocumentCheck.summary(DocumentCheck.checkPDF(saved), name: url.deletingPathExtension().lastPathComponent)
         }
-        return spoken
+        // After the check, which looks at tags, title and language and cannot know these.
+        return ([spoken] + notes).joined(separator: " ")
     }
 
     private static var window: NSWindow?
@@ -457,7 +569,7 @@ final class PDFScanModel: ObservableObject {
         stopCamera()
         guard !pages.isEmpty else { return report(String(localized: "No pages yet. Press Scan Page first.")) }
         let finished = pages.map(AccessiblePDF.blocks)
-        AccessiblePDF.save(finished, name: nil)
+        AccessiblePDF.save(finished, name: nil, notes: AccessiblePDF.notes(columns: pages.contains(where: AccessiblePDF.hasColumns), pictures: false))
         pages = []
         status = String(localized: "Press Scan Page, then hold the first page up to the camera.")
     }

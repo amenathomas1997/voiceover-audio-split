@@ -186,6 +186,39 @@ enum Hotkeys {
         thread.start()
     }
 
+    // MARK: Windows that take keys
+
+    /// The lessons, VoiceOver Practice and the Typing Trainer take every key through the
+    /// listener, and the listener exists only once macOS allows it (the Accessibility
+    /// permission). Without it they asked for keys that could never arrive and said
+    /// nothing: a beginner pressed Return at the welcome and nothing happened. For the
+    /// tests, `isGranted` stands in for the real permission.
+    enum KeysPermission {
+        nonisolated(unsafe) static var isGranted: () -> Bool = { Hotkeys.isTrusted }
+
+        static var needed: String {
+            String(localized: "This takes the keys you press, and macOS hasn't allowed that yet, so no key here would be answered. In this window, choose Open Accessibility Settings and turn on VoiceOver Audio Split. Then come back and start again.")
+        }
+
+        static let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
+
+        /// True when keys will be taken. If not, says what to do (after `seconds`, so a
+        /// window that has just opened can say its name first).
+        static func check(sayAfter seconds: TimeInterval = 0) -> Bool {
+            guard !isGranted() else { return true }
+            if seconds > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { Announcer.say(needed) }
+            } else {
+                Announcer.say(needed)
+            }
+            return false
+        }
+    }
+
+    /// Whether a key is shown to the observer at all: not one that works in the app's own
+    /// windows while a menu or pop-up is being tracked there.
+    static func observerSeesKey(needsThisApp: Bool, menuTracking: Bool) -> Bool { !(needsThisApp && menuTracking) }
+
     /// A repeat goes where the key's first press went.
     static func takesRepeat(firstPressTaken: Bool) -> Bool { firstPressTaken }
 
@@ -338,7 +371,15 @@ enum Hotkeys {
                 return true
             }
             guard go else { return }
-            answer.taken = observer(keyCode, flags, copy.flatMap { NSEvent(cgEvent: $0) })
+            // With a menu or a pop-up open, its keys are its own. A window's observer (the
+            // lessons, practice, the typing trainer) only checked that its window was in
+            // front, which it still is: Return in the Student pop-up answered the lessons'
+            // welcome and started a lesson for the wrong student, and Escape ended the
+            // welcome instead of closing the menu.
+            let needsThisApp = shared.withLockUnchecked { $0.observerNeedsThisApp }
+            if observerSeesKey(needsThisApp: needsThisApp, menuTracking: RunLoop.main.currentMode == .eventTracking) {
+                answer.taken = observer(keyCode, flags, copy.flatMap { NSEvent(cgEvent: $0) })
+            }
             done.signal()
         }
         if done.wait(timeout: .now() + observerPatience) == .success { return answer.taken }
@@ -398,7 +439,9 @@ enum Hotkeys {
             layerUntil = nil
             if until > Date() {
                 swallowedKeys.insert(keyCode)
-                let action: Action? = keyCode == Key.escape ? nil : keyCode == Key.slash ? .layerHelp : action(for: keyCode)
+                // Slash by where it is on a US keyboard, and by what types one on this keyboard.
+                let slash = keyCode == Key.slash || KeyboardLayout.typesSlash(keyCode, shift: event.flags.contains(.maskShift))
+                let action: Action? = keyCode == Key.escape ? nil : slash ? .layerHelp : action(for: keyCode)
                 log("Layer key: \(keyCode)")
                 MainRunLoop.perform {
                     if let action, action != .command(.layer) { perform(action) } else { Announcer.say(String(localized: "Layer cancelled")) }

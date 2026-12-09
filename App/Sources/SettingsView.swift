@@ -65,6 +65,10 @@ final class SettingsNavigation: ObservableObject {
 }
 
 struct SettingsView: View {
+    /// Whether the speech device pop-up needs a row for a chosen device that isn't
+    /// among the connected ones.
+    static func needsRow(saved: String, connected: [String]) -> Bool { !saved.isEmpty && !connected.contains(saved) }
+
     @ObservedObject var preferences = Preferences.shared
     @ObservedObject var navigation = SettingsNavigation.shared
     /// From the picture of the devices kept for the main thread (a window never asks the
@@ -185,6 +189,12 @@ struct SettingsView: View {
             Picker(String(localized: "Play speech on"), selection: $preferences.speechDeviceUID) {
                 Text(String(localized: "Same device as other sounds")).tag("")
                 ForEach(devices) { Text($0.name).tag($0.uid) }
+                // The chosen device isn't connected (AirPods in their case): it still has
+                // a row, or the pop-up had no value for VoiceOver to read, and nothing said
+                // that speech will move when the device comes back.
+                if SettingsView.needsRow(saved: preferences.speechDeviceUID, connected: devices.map(\.uid)) {
+                    Text(String(localized: "The device you chose, not connected now")).tag(preferences.speechDeviceUID)
+                }
             }
             Text(String(localized: "Choose another device, such as AirPods, to hear VoiceOver privately while other sounds play on the current output."))
                 .font(.caption).foregroundStyle(.secondary)

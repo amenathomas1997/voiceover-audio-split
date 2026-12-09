@@ -596,6 +596,11 @@ final class VoiceCommand {
         // "Switch student to Maria": whose lesson progress is used.
         if let name = VoiceCommands.studentName(in: command) {
             log("Voice command: switch student")
+            // Not in the middle of a lesson: the rest of its answers, and its report, went
+            // to the student switched to.
+            guard LessonRunner.shared.isBetweenLessons else {
+                return Announcer.say(String(localized: "A lesson is running. Finish or stop it first, then switch student."))
+            }
             return Announcer.say(LessonProgress.shared.switchTo(named: name)
                 ? String(localized: "Now learning: \(LessonProgress.shared.current.name).")
                 : String(localized: "There's no student called \(name). Add students in the lessons window."))

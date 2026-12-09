@@ -62,6 +62,7 @@ final class PracticeModel: ObservableObject {
     weak var window: NSWindow?
 
     func start() {
+        guard Hotkeys.KeysPermission.check() else { return }
         queue = Array(Drill.all.shuffled().prefix(rounds))
         round = 0
         score = 0
@@ -76,13 +77,23 @@ final class PracticeModel: ObservableObject {
             self?.handle(keyCode, flags, letter: KeyCombo.letter(typedBy: event)) ?? false
         }
         Hotkeys.keyObserverOnlyInThisApp = true
-        let mode = learnMode ? String(localized: "Learn mode: I'll say the keys too.") : String(localized: "Quiz mode.")
-        Announcer.say(String(localized: "VoiceOver practice. \(mode) Press Escape to stop."))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak self] in
+        let mode = learnMode ? String(localized: "Learn mode: I'll say the keys too.")
+                             : String(localized: "Quiz mode: after two wrong tries I'll say the keys.")
+        let opening = String(localized: "VoiceOver practice. \(mode) Press Escape to stop.")
+        Announcer.say(opening)
+        // The first task waits for this to be said: it used to cut into "Press Escape to
+        // stop", the one instruction for getting out.
+        DispatchQueue.main.asyncAfter(deadline: .now() + LessonRunner.wait(toSay: opening, atLeast: 3.5)) { [weak self] in
             guard self?.session == thisSession else { return }
             self?.next()
         }
     }
+
+    private var wrongTries = 0
+
+    /// Whether a wrong try is answered with the keys: always in learn mode, in a quiz from
+    /// the second wrong try on.
+    static func saysKeys(learnMode: Bool, wrongTries: Int) -> Bool { learnMode || wrongTries >= 2 }
 
     func stop() {
         // Only release the keys if practice holds them; the typing trainer may be using them.
@@ -103,6 +114,7 @@ final class PracticeModel: ObservableObject {
         current = drill
         round += 1
         firstTry = true
+        wrongTries = 0
         Announcer.say(prompt(for: drill))
     }
 
@@ -146,8 +158,12 @@ final class PracticeModel: ObservableObject {
                 }
             } else {
                 self.firstTry = false
+                self.wrongTries += 1
                 Tones.play(.quieter)
-                let answer = self.learnMode ? drill.keys : String(localized: "Try again.")
+                // In a quiz the keys are said from the second wrong try. They were only
+                // shown in the window, which can't be read while every VoiceOver key is
+                // taken: someone who didn't know one answer was stuck on it until Escape.
+                let answer = Self.saysKeys(learnMode: self.learnMode, wrongTries: self.wrongTries) ? drill.keys : String(localized: "Try again.")
                 self.lastResult = String(localized: "Not quite. \(drill.task): \(drill.keys)")
                 Announcer.say(String(localized: "Not quite. \(answer)"))
             }
@@ -161,6 +177,7 @@ struct PracticeView: View {
 
     var body: some View {
         Form {
+            KeysPermissionNotice()
             Section {
                 Picker(String(localized: "Mode"), selection: $model.learnMode) {
                     Text(String(localized: "Learn: hear the keys with each task")).tag(true)

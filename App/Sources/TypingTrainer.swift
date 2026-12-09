@@ -139,6 +139,8 @@ final class TypingTrainer: ObservableObject {
     @Published var lesson: TypingLesson?
     @Published var current = ""
     @Published var typed = ""
+    /// The last mistake in this item, in words, for the window: it was sound and speech only.
+    @Published private(set) var mistake = ""
     @Published var itemNumber = 0
     @Published var itemCount = 0
     @Published var result = ""
@@ -170,6 +172,7 @@ final class TypingTrainer: ObservableObject {
     }
 
     private func begin(_ lesson: TypingLesson, items: [String], intro: String) {
+        guard Hotkeys.KeysPermission.check() else { return }
         PracticeModel.shared.stop()
         LessonRunner.shared.stop()
         self.lesson = lesson
@@ -182,6 +185,7 @@ final class TypingTrainer: ObservableObject {
         result = ""
         current = ""
         typed = ""
+        mistake = ""
         running = true
         deadline = nil
         session += 1
@@ -189,7 +193,8 @@ final class TypingTrainer: ObservableObject {
         Hotkeys.keyObserver = { [weak self] keyCode, flags, event in self?.handle(keyCode, flags, event?.characters ?? "") ?? false }
         Hotkeys.keyObserverOnlyInThisApp = true
         Announcer.say(intro)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+        // (After the introduction has been said, "Press Escape to stop" included.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + LessonRunner.wait(toSay: intro, atLeast: 4)) { [weak self] in
             guard let self, self.running, self.session == thisSession else { return }
             self.started = Date()
             if self.speedTest {
@@ -212,6 +217,7 @@ final class TypingTrainer: ObservableObject {
         session += 1
         current = ""
         typed = ""
+        mistake = ""
         Announcer.say(String(localized: "Typing practice stopped. \(summary())"))
     }
 
@@ -221,6 +227,7 @@ final class TypingTrainer: ObservableObject {
         guard itemNumber < items.count else { return finish() }
         current = items[itemNumber]
         typed = ""
+        mistake = ""
         itemNumber += 1
         Announcer.say(prompt(for: current))
     }
@@ -263,6 +270,7 @@ final class TypingTrainer: ObservableObject {
         if character == expected {
             correct += 1
             typed.append(character)
+            mistake = ""
             Tones.playTyping(correct: true)
             if sayEachKey { Announcer.say(KeyHints.name(character)) }
             if typed == current {
@@ -275,7 +283,8 @@ final class TypingTrainer: ObservableObject {
         } else if character.isLetter || character.isNumber || character.isPunctuation || character.isSymbol || character == " " {
             errors += 1
             Tones.playTyping(correct: false)
-            Announcer.say(String(localized: "That was \(KeyHints.name(character)). Type \(KeyHints.name(expected)). \(KeyHints.hint(expected))"))
+            mistake = String(localized: "That was \(KeyHints.name(character)). Type \(KeyHints.name(expected)). \(KeyHints.hint(expected))")
+            Announcer.say(mistake)
         }
     }
 
@@ -343,12 +352,18 @@ struct TypingTrainerView: View {
 
     var body: some View {
         Form {
+            KeysPermissionNotice()
             if trainer.running {
                 Section(trainer.lesson?.title ?? "") {
                     if !trainer.current.isEmpty {
                         Text(String(localized: "Type: \(trainer.current.trimmingCharacters(in: .whitespaces))"))
                             .font(.system(size: 28, weight: .semibold, design: .monospaced))
                     }
+                    // What has been typed so far and the last mistake, for someone who
+                    // reads the screen: a wrong key was a tone and a spoken sentence only.
+                    Text(String(localized: "Typed so far: \(trainer.typed.trimmingCharacters(in: .whitespaces))"))
+                        .font(.system(size: 20, design: .monospaced))
+                    if !trainer.mistake.isEmpty { Text(trainer.mistake) }
                     if trainer.itemCount > 0 { Text(String(localized: "\(trainer.itemNumber) of \(trainer.itemCount)")) }
                     Button(String(localized: "Stop")) { trainer.stop() }
                     Text(String(localized: "Just type; there is no text field. Press Escape to stop."))

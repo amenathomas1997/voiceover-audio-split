@@ -4,6 +4,7 @@
 // layer key. Digits 1 to 9 stay reserved for presets, slash for layer help.
 
 import AppKit
+import Carbon.HIToolbox
 import os
 
 enum Command: String, CaseIterable, Identifiable, Codable {
@@ -208,8 +209,56 @@ struct Key: Identifiable, Hashable {
     /// Stored as a chosen key to mean "no key".
     static let none: Int64 = -1
 
-    /// Keys commands can be assigned to (everything except digits 1 to 9 and slash).
-    static let assignable: [Key] = {
+    /// Keys commands can be assigned to (everything except digits 1 to 9 and slash), named
+    /// as on the keyboard in use.
+    ///
+    /// Shortcuts go by where a key is, and every key was named as a US keyboard has it.
+    /// On a French keyboard the app said "press Right Option M to open its menu", and the
+    /// key marked M there runs Microphone Check; on a German one Y and Z were swapped.
+    static var assignable: [Key] {
+        let typed = KeyboardLayout.typed
+        return typed.isEmpty ? usKeys : usKeys.map { $0.onLayout(typing: typed[$0.code]) }
+    }
+
+    /// The key as the keyboard in use has it.
+    static func named(_ code: Int64) -> Key? { us(code)?.onLayout(typing: KeyboardLayout.typed[code]) }
+
+    /// The key as a US keyboard has it. VoiceOver's own commands are named that way, so
+    /// the VoiceOver lessons use this.
+    static func us(_ code: Int64) -> Key? { usKeys.first { $0.code == code } }
+
+    /// The key itself, with the name of what it types on the keyboard in use. Arrows,
+    /// Space, Return and the digit 0 are the same everywhere.
+    func onLayout(typing character: String?) -> Key {
+        guard !Self.sameEverywhere.contains(code), let character, let named = Self.name(typing: character) else { return self }
+        return Key(code: code, name: named.name, equivalent: named.equivalent)
+    }
+
+    /// What to call a key that types this, and its menu key equivalent. Nil for anything
+    /// that isn't one visible character.
+    static func name(typing character: String) -> (name: String, equivalent: String)? {
+        guard character.count == 1, let first = character.first, !first.isWhitespace,
+              first.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !CharacterSet.illegalCharacters.contains($0) })
+        else { return nil }
+        if first.isLetter {
+            let upper = character.uppercased()
+            return (upper.count == 1 ? upper : character, character.lowercased())
+        }
+        return (punctuation[first] ?? character, character)
+    }
+
+    /// Punctuation with a name; anything else is shown as itself, which VoiceOver reads.
+    static let punctuation: [Character: String] = [
+        "=": String(localized: "Equals"), "-": String(localized: "Minus"), "[": String(localized: "Left Bracket"),
+        "]": String(localized: "Right Bracket"), ";": String(localized: "Semicolon"), "'": String(localized: "Apostrophe"),
+        ",": String(localized: "Comma"), ".": String(localized: "Period"), "\\": String(localized: "Backslash"),
+        "`": String(localized: "Grave Accent"), "/": String(localized: "Slash"), ":": String(localized: "Colon"),
+    ]
+
+    /// 0, the arrows, Space and Return.
+    static let sameEverywhere: Set<Int64> = [29, 123, 124, 125, 126, 49, 36]
+
+    static let usKeys: [Key] = {
         let letters: [(Int64, String)] = [
             (0, "a"), (11, "b"), (8, "c"), (2, "d"), (14, "e"), (3, "f"), (5, "g"), (4, "h"), (34, "i"),
             (38, "j"), (40, "k"), (37, "l"), (46, "m"), (45, "n"), (31, "o"), (35, "p"), (12, "q"), (15, "r"),
@@ -236,8 +285,71 @@ struct Key: Identifiable, Hashable {
             Key(code: 36, name: String(localized: "Return"), equivalent: "\r"),
         ]
     }()
+}
 
-    static func named(_ code: Int64) -> Key? { assignable.first { $0.code == code } }
+/// What each key types on the keyboard in use, with nothing held and with Shift.
+enum KeyboardLayout {
+    private struct Table {
+        var plain: [Int64: String] = [:]
+        var shifted: [Int64: String] = [:]
+    }
+    private static let table = OSAllocatedUnfairLock<Table>(uncheckedState: Table())
+
+    /// Empty until the layout has been read (and always under the tests): keys then keep
+    /// their US names.
+    static var typed: [Int64: String] { table.withLockUnchecked { $0.plain } }
+
+    /// What a key types, for any thread.
+    static func character(_ code: Int64, shift: Bool) -> String? {
+        table.withLockUnchecked { shift ? $0.shifted[code] : $0.plain[code] }
+    }
+
+    /// Whether a key press types a slash, wherever that is: Shift with 7 on a German or
+    /// Spanish keyboard, Shift with the colon key on a French one.
+    static func typesSlash(_ code: Int64, shift: Bool) -> Bool { character(code, shift: shift) == "/" }
+
+    static func set(plain: [Int64: String], shifted: [Int64: String] = [:]) {
+        table.withLockUnchecked { $0 = Table(plain: plain, shifted: shifted) }
+    }
+
+    /// Reads the layout now, and again whenever another keyboard is chosen. On the main thread.
+    @MainActor
+    static func watch() {
+        guard !UnderTests.isOn else { return }
+        read()
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main
+        ) { _ in MainActor.assumeIsolated { read() } }
+    }
+
+    @MainActor
+    private static func read() {
+        // The Latin keyboard in use. With a Russian or Greek keyboard chosen this is the
+        // Latin one beside it, which is what macOS itself names shortcut keys by.
+        guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return }
+        let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
+        let keyboard = UInt32(LMGetKbdType())
+        var found = Table()
+        data.withUnsafeBytes { bytes in
+            guard let layout = bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress else { return }
+            func typed(_ code: Int64, shift: Bool) -> String? {
+                var dead: UInt32 = 0
+                var length = 0
+                var characters = [UniChar](repeating: 0, count: 4)
+                let status = UCKeyTranslate(layout, UInt16(code), UInt16(kUCKeyActionDisplay), shift ? UInt32(shiftKey >> 8) & 0xFF : 0,
+                                            keyboard, OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, 4, &length, &characters)
+                guard status == noErr, length > 0, length <= 4 else { return nil }
+                return String(utf16CodeUnits: characters, count: length)
+            }
+            for code in Int64(0)...50 {
+                found.plain[code] = typed(code, shift: false)
+                found.shifted[code] = typed(code, shift: true)
+            }
+        }
+        guard !found.plain.isEmpty else { return }
+        table.withLockUnchecked { $0 = found }
+    }
 }
 
 /// The current key for each command: the default, unless changed in Settings.

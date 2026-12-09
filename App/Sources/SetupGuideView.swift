@@ -12,6 +12,10 @@ struct SetupGuideView: View {
     @State private var cameraAsked = false
     @State private var microphoneAsked = false
     @State private var splitTested = false
+    /// The split was on when the guide opened: the step is done, and the guide leaves it
+    /// alone. (The step always began as "Turn the split on": with speech on the right,
+    /// that moved it to the left ear, and the next press turned the split off.)
+    @State private var splitWasOn = Controller.shared.activeSide != nil
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -34,12 +38,16 @@ struct SetupGuideView: View {
             }
 
             Section(String(localized: "Step 2: Allow the sound split")) {
-                Text(splitTested
-                     ? String(localized: "If your Mac asked to allow system audio recording, choose Allow. VoiceOver should now be in your left ear. Nothing is recorded or saved.")
-                     : String(localized: "Turn the split on once. Your Mac asks to allow system audio recording; choose Allow. Headphones work best."))
-                Button(splitTested ? String(localized: "Turn the split off") : String(localized: "Turn the split on")) {
-                    Controller.shared.setSide(splitTested ? nil : .left)
-                    splitTested.toggle()
+                if splitWasOn {
+                    Text(String(localized: "Done. The sound split is already on."))
+                } else {
+                    Text(splitTested
+                         ? String(localized: "If your Mac asked to allow system audio recording, choose Allow. VoiceOver should now be in your left ear. Nothing is recorded or saved.")
+                         : String(localized: "Turn the split on once. Your Mac asks to allow system audio recording; choose Allow. Headphones work best."))
+                    Button(splitTested ? String(localized: "Turn the split off") : String(localized: "Turn the split on")) {
+                        Controller.shared.setSide(splitTested ? nil : .left)
+                        splitTested.toggle()
+                    }
                 }
             }
 

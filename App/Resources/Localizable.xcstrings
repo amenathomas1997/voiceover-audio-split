@@ -7526,6 +7526,28 @@
         }
       }
     },
+    "A lesson is running. Finish or stop it first, then switch student." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Lektion läuft gerade. Beende sie zuerst, und wechsle dann die lernende Person."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay una lección en curso. Termínala o detenla primero, y luego cambia de estudiante."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une leçon est en cours. Terminez-la ou arrêtez-la d'abord, puis changez d'élève."
+          }
+        }
+      }
+    },
     "A menu of lists, such as headings, links and windows, opened with VO U, to jump straight to something." : {
       "localizations" : {
         "de" : {
@@ -8918,6 +8940,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annonces avec votre voix VoiceOver, historique de la parole, sous-titres et Lire l'élément. VoiceOver doit être activé. Activez aussi le réglage AppleScript dans Utilitaire VoiceOver : voir les étapes ci-dessous."
+          }
+        }
+      }
+    },
+    "Answer %lld: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antwort %lld: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuesta %lld: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponse %lld : %@"
           }
         }
       }
@@ -13872,6 +13916,28 @@
         }
       }
     },
+    "Colon" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doppelpunkt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos puntos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux-points"
+          }
+        }
+      }
+    },
     "Colors" : {
       "localizations" : {
         "de" : {
@@ -16974,6 +17040,50 @@
         }
       }
     },
+    "Couldn't import %@. It is too large to be a lesson file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht importiert werden. Die Datei ist zu groß für eine Lektion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo importar %@. Es demasiado grande para ser un archivo de lección."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'importer %@. Le fichier est trop volumineux pour être une leçon."
+          }
+        }
+      }
+    },
+    "Couldn't import %@. The file couldn't be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht importiert werden. Die Datei konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo importar %@. No se pudo leer el archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'importer %@. Le fichier n'a pas pu être lu."
+          }
+        }
+      }
+    },
     "Couldn't look that up. Check your internet connection." : {
       "localizations" : {
         "de" : {
@@ -18614,6 +18724,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terminé. Les raccourcis clavier sont autorisés."
+          }
+        }
+      }
+    },
+    "Done. The sound split is already on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig. Die Tonaufteilung ist schon eingeschaltet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo. La división de sonido ya está activada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé. La séparation du son est déjà activée."
           }
         }
       }
@@ -20922,6 +21054,28 @@
         }
       }
     },
+    "Give a Hint" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweis geben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar una pista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Donner un indice"
+          }
+        }
+      }
+    },
     "Give an app its own volume, ear or place between your ears, and bass and treble. You can also hold the shortcut key and press equals, minus or zero to change the app in front." : {
       "localizations" : {
         "de" : {
@@ -20984,6 +21138,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revenir en arrière"
+          }
+        }
+      }
+    },
+    "Go On" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer"
           }
         }
       }
@@ -22832,6 +23008,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je crois voir %@"
+          }
+        }
+      }
+    },
+    "I've stopped looking for this task after a quarter of an hour. When you've done it, come back to the lessons window and press R: I'll look again. S skips it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach einer Viertelstunde habe ich aufgehört, auf diese Aufgabe zu achten. Wenn du sie erledigt hast, komm zum Fenster der Lektionen zurück und drücke R: Dann schaue ich noch einmal nach. S überspringt sie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "He dejado de comprobar esta tarea después de un cuarto de hora. Cuando la hayas hecho, vuelve a la ventana de las lecciones y pulsa R: volveré a comprobarla. S la salta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J'ai cessé de vérifier cette tâche au bout d'un quart d'heure. Quand vous l'aurez faite, revenez à la fenêtre des leçons et appuyez sur R : je vérifierai à nouveau. S la passe."
           }
         }
       }
@@ -25718,6 +25916,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Touches"
+          }
+        }
+      }
+    },
+    "Keys aren't allowed yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten sind noch nicht erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las teclas aún no están permitidas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les touches ne sont pas encore autorisées"
           }
         }
       }
@@ -32100,6 +32320,28 @@
         }
       }
     },
+    "Nothing to go on to yet: this step waits for its keys or its answer. Give a Hint tells you more, and Skip This Step moves past it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch geht es nicht weiter: Dieser Schritt wartet auf seine Tasten oder seine Antwort. „Hinweis geben“ sagt dir mehr, und „Diesen Schritt überspringen“ lässt ihn aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay nada a lo que continuar: este paso espera sus teclas o su respuesta. Dar una pista te dice más, y Saltar este paso lo deja atrás."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à continuer pour l'instant : cette étape attend ses touches ou sa réponse. Donner un indice vous en dit plus, et Passer cette étape la laisse de côté."
+          }
+        }
+      }
+    },
     "Nothing to read. Check that VoiceOver allows AppleScript control." : {
       "localizations" : {
         "de" : {
@@ -33582,6 +33824,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir les réglages %@"
+          }
+        }
+      }
+    },
+    "Open Accessibility Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedienungshilfen-Einstellungen öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir los ajustes de Accesibilidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages d'Accessibilité"
           }
         }
       }
@@ -38070,24 +38334,24 @@
         }
       }
     },
-    "Quiz mode." : {
+    "Quiz mode: after two wrong tries I'll say the keys." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quizmodus."
+            "value" : "Quizmodus: Nach zwei falschen Versuchen sage ich die Tasten an."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo prueba."
+            "value" : "Modo prueba: después de dos intentos fallidos diré las teclas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mode quiz."
+            "value" : "Mode quiz : après deux essais manqués, j'énoncerai les touches."
           }
         }
       }
@@ -38132,6 +38396,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "R et U"
+          }
+        }
+      }
+    },
+    "R repeats, B goes back, H gives a hint, S skips, and 1 to 4 answer. Turn this off if stray keys or dictation steer a lesson by mistake; the buttons do the same." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R wiederholt, B geht zurück, H gibt einen Hinweis, S überspringt, und 1 bis 4 antworten. Schalte das aus, wenn versehentlich gedrückte Tasten oder die Diktierfunktion eine Lektion steuern; die Tasten im Fenster tun dasselbe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R repite, B vuelve atrás, H da una pista, S salta, y del 1 al 4 responden. Desactívalo si una tecla pulsada sin querer o el dictado manejan una lección por error; los botones hacen lo mismo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R pour répéter, B pour revenir, H pour un indice, S pour passer, et 1 à 4 pour répondre. Désactivez ceci si des touches pressées par erreur ou la dictée pilotent une leçon sans que vous le vouliez ; les boutons font la même chose."
           }
         }
       }
@@ -40516,6 +40802,28 @@
         }
       }
     },
+    "Return goes on and Escape twice stops. The letter and number keys are off: use the buttons." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilenschalter macht weiter und zweimal Escape beendet. Die Buchstaben- und Zifferntasten sind aus: Nimm die Tasten im Fenster."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retorno continúa y Escape dos veces sale. Las teclas de letras y números están desactivadas: usa los botones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour pour continuer et deux fois Échap pour arrêter. Les touches de lettres et de chiffres sont désactivées : utilisez les boutons."
+          }
+        }
+      }
+    },
     "Return goes on, R repeats, B goes back, H gives a hint, S skips a step, and Escape twice stops." : {
       "localizations" : {
         "de" : {
@@ -40556,6 +40864,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retour pour continuer, R pour répéter, B pour revenir, H pour un indice, S pour passer, deux fois Échap pour arrêter."
+          }
+        }
+      }
+    },
+    "Return goes on, and Escape twice stops. The window has buttons for the rest." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilenschalter macht weiter, und zweimal Escape beendet. Für alles andere hat das Fenster Tasten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retorno continúa y Escape dos veces sale. La ventana tiene botones para lo demás."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour pour continuer, et deux fois Échap pour arrêter. La fenêtre a des boutons pour le reste."
           }
         }
       }
@@ -44091,6 +44421,28 @@
         }
       }
     },
+    "Skip This Step" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Schritt überspringen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltar este paso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer cette étape"
+          }
+        }
+      }
+    },
     "Skip This Version" : {
       "localizations" : {
         "de" : {
@@ -46073,6 +46425,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rester"
+          }
+        }
+      }
+    },
+    "Steer lessons with single letters and numbers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lektionen mit einzelnen Buchstaben und Ziffern steuern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manejar las lecciones con letras y números sueltos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piloter les leçons avec des lettres et des chiffres seuls"
           }
         }
       }
@@ -49383,6 +49757,28 @@
         }
       }
     },
+    "The device you chose, not connected now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das von dir gewählte Gerät, zurzeit nicht verbunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dispositivo que elegiste, ahora no conectado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'appareil que vous avez choisi, non connecté pour l'instant"
+          }
+        }
+      }
+    },
     "The disk is nearly full, so the recording is being stopped." : {
       "localizations" : {
         "de" : {
@@ -49975,6 +50371,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La leçon est supprimée de ce Mac. Gardez votre propre copie du fichier pour pouvoir l'importer à nouveau."
+          }
+        }
+      }
+    },
+    "The lesson progress in the file was left out, because this Mac has more than one student." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lernfortschritt aus der Datei wurde nicht übernommen, weil es auf diesem Mac mehr als eine lernende Person gibt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El progreso de las lecciones que había en el archivo no se importó, porque este Mac tiene más de un estudiante."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La progression des leçons contenue dans le fichier n'a pas été importée, car ce Mac a plusieurs élèves."
           }
         }
       }
@@ -51865,6 +52283,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Celle-ci n'utilise pas les touches VO."
+          }
+        }
+      }
+    },
+    "This takes the keys you press, and macOS hasn't allowed that yet, so no key here would be answered. In this window, choose Open Accessibility Settings and turn on VoiceOver Audio Split. Then come back and start again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hierfür werden die Tasten gebraucht, die du drückst, und macOS hat das noch nicht erlaubt. Deshalb würde hier keine Taste beantwortet. Wähle in diesem Fenster „Bedienungshilfen-Einstellungen öffnen“ und aktiviere VoiceOver Audio Split. Komm dann zurück und beginne noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto usa las teclas que pulsas, y macOS aún no lo ha permitido, así que aquí ninguna tecla tendría respuesta. En esta ventana, elige Abrir los ajustes de Accesibilidad y activa VoiceOver Audio Split. Luego vuelve y empieza de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceci utilise les touches sur lesquelles vous appuyez, et macOS ne l'a pas encore autorisé : aucune touche n'aurait donc de réponse ici. Dans cette fenêtre, choisissez Ouvrir les réglages d'Accessibilité et activez VoiceOver Audio Split. Revenez ensuite et recommencez."
           }
         }
       }
@@ -53789,6 +54229,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tapez : %@"
+          }
+        }
+      }
+    },
+    "Typed so far: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bisher getippt: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escrito hasta ahora: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapé jusqu'ici : %@"
           }
         }
       }

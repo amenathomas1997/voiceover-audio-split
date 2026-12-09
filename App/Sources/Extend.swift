@@ -146,7 +146,7 @@ enum SettingsTransfer {
         "announceBattery", "announceLock", "clockInterval", "userCommands", "beepsWhenSilenced",
         "announceClipboard", "translateTarget", "preferIPhoneCamera", "balance", "lastSide",
         "announceCamera", "announceMicrophone", "customLabels", "placeMarkers", "typingBest", "typingSound", "lessonsDone", "lessonsMissed", "lessonSchedule", "lessonChallengeBest", "lessonMode",
-        "practiceLearnMode", "typingSayEachKey", "checkForUpdates",
+        "practiceLearnMode", "typingSayEachKey", "lessonLetterKeys", "checkForUpdates",
         "hearingProfileOn", "hearingLeft", "hearingRight", "confirmSoundChanges", "aiProvider", "autoDescribeImages", "recordMicrophone",
         "meetingChatAnnounce", "clipboardHistory", "reminderNotifications", "brailleGrade", "objectFinderCameraFacesYou",
         "voiceCommandGuard", "progressTones", "indentTones",
@@ -216,11 +216,21 @@ enum SettingsTransfer {
 
     /// Applies settings from a file; returns how many were applied, and how many were left
     /// for the user to choose.
+    ///
+    /// With more than one student on this Mac, the lesson progress in a file is left out
+    /// (`lessonsLeftOut`). It is the progress of whoever was current when the file was
+    /// saved, and it landed on whoever is current here: a trainer who imported their own
+    /// settings on the classroom Mac, for the presets and shortcuts, replaced a student's
+    /// lessons done, missed keys and practice schedule without a word.
     @discardableResult
-    static func importData(_ data: Data, into defaults: UserDefaults = .standard) throws -> (applied: Int, held: Int) {
+    static func importData(_ data: Data, into defaults: UserDefaults = .standard) throws -> (applied: Int, held: Int, lessonsLeftOut: Bool) {
         guard let settings = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               settings["formatVersion"] != nil else { throw CocoaError(.fileReadCorruptFile) }
         var portable = settings.filter { portableKeys.contains($0.key) }
+        var lessonsLeftOut = false
+        if LessonProgress.studentCount(in: defaults) > 1 {
+            for key in studentKeys where portable.removeValue(forKey: key) != nil { lessonsLeftOut = true }
+        }
         // What only the user may choose is written as a plain yes or no, or not at all.
         for key in notByFile.keys {
             guard let value = portable[key] else { continue }
@@ -236,8 +246,12 @@ enum SettingsTransfer {
         let applied = portable.filter { held[$0.key] == nil }
         for (key, value) in applied { defaults.set(value, forKey: key) }
         if !held.isEmpty { log("Settings import: \(held.count) privacy or safety settings were left as they are.") }
-        return (applied.count, held.count)
+        if lessonsLeftOut { log("Settings import: lesson progress was left out, because there is more than one student.") }
+        return (applied.count, held.count, lessonsLeftOut)
     }
+
+    /// What belongs to one student, not to the Mac.
+    static let studentKeys: Set<String> = ["lessonsDone", "lessonsMissed", "lessonSchedule", "lessonChallengeBest", "typingBest"]
 
     @MainActor
     static func export() {
@@ -261,10 +275,14 @@ enum SettingsTransfer {
         NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let (count, held) = try importData(Data(contentsOf: url))
-            Announcer.say(held == 0
+            let (count, held, lessonsLeftOut) = try importData(Data(contentsOf: url))
+            var said = held == 0
                 ? String(localized: "Imported \(count) settings. Restarting VoiceOver Audio Split to use them.")
-                : String(localized: "Imported \(count) settings. \(held) privacy or safety settings in the file were left as they are; turn those on or off yourself in Settings. Restarting VoiceOver Audio Split to use them."))
+                : String(localized: "Imported \(count) settings. \(held) privacy or safety settings in the file were left as they are; turn those on or off yourself in Settings. Restarting VoiceOver Audio Split to use them.")
+            if lessonsLeftOut {
+                said += " " + String(localized: "The lesson progress in the file was left out, because this Mac has more than one student.")
+            }
+            Announcer.say(said)
             // Settings are read at launch, so restart to apply them all consistently.
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { Relaunch.now() }
         } catch {

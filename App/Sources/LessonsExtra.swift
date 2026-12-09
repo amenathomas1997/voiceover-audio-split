@@ -327,14 +327,41 @@ final class CustomLessons: ObservableObject {
         return String((name.isEmpty ? "lesson" : name).prefix(40))
     }
 
+    /// The file name for a lesson with this title: the name that already holds a lesson
+    /// of that very title (it is replaced), or else the first name that is free.
+    ///
+    /// The name is the title's plain letters, cut to 40. Two titles that agree that far
+    /// ("... website, part 1" and "... part 2"), or two with no plain letters at all, got
+    /// the same name: the second was written over the first and called "Updated", the
+    /// first was gone, and since a lesson's ID is its file name the second showed as
+    /// done and inherited the first one's practice schedule.
+    /// `titleIn` gives the title of the lesson a name holds, nil for a free name, and ""
+    /// for a file that can't be read.
+    static func place(for title: String, titleIn: (String) -> String?) -> (name: String, replaces: Bool) {
+        let base = fileName(for: title)
+        for number in 1...500 {
+            let name = number == 1 ? base : "\(base)-\(number)"
+            guard let held = titleIn(name) else { return (name, false) }
+            if held == title { return (name, true) }
+        }
+        return ("\(base)-\(UUID().uuidString.prefix(8).lowercased())", false)
+    }
+
+    /// The largest lesson file taken. Real ones are a few thousand characters.
+    static let largestFile = 1_000_000
+
     /// Checks a lesson and keeps a copy in the lessons folder. Throws a LessonFile.Problem
     /// (or a file error) if it can't be used. A lesson with the same title is replaced.
     @discardableResult
     func importData(_ data: Data) throws -> (lesson: CustomLesson, replaced: Bool) {
         let checked = try LessonFile.parse(data, id: "custom.check")
-        let file = directory.appendingPathComponent(Self.fileName(for: checked.lesson.title))
-            .appendingPathExtension(LessonFile.fileExtension)
-        let replaced = FileManager.default.fileExists(atPath: file.path)
+        let place = Self.place(for: checked.lesson.title) { name in
+            let file = directory.appendingPathComponent(name).appendingPathExtension(LessonFile.fileExtension)
+            guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+            return (try? LessonFile.parse(Data(contentsOf: file), id: "custom.check"))?.lesson.title ?? ""
+        }
+        let file = directory.appendingPathComponent(place.name).appendingPathExtension(LessonFile.fileExtension)
+        let replaced = place.replaces
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try data.write(to: file, options: .atomic)
         reload()
@@ -351,21 +378,45 @@ final class CustomLessons: ObservableObject {
 
     // MARK: Panels
 
-    /// Import a Lesson…: choose a .voalesson file. Says what happened, including exactly what's wrong.
+    /// Import a Lesson…: choose a .voalesson file. `then` hears what happened, including
+    /// exactly what's wrong; it isn't called when the panel is cancelled.
+    ///
+    /// The file is read off the main thread, and not at all when it is too large to be a
+    /// lesson: any .json may be chosen, and one picked by mistake (large, on a slow
+    /// server, or in iCloud Drive and not downloaded) stopped the app answering VoiceOver
+    /// until the watchdog restarted it.
     @MainActor
-    func importWithPanel() -> String? {
+    func importWithPanel(then: @escaping (String) -> Void) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [LessonFile.contentType, .json]
         panel.allowsMultipleSelection = false
         panel.message = String(localized: "Choose a VoiceOver lesson file, ending in .voalesson.")
         NSApp.activate()
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
-        do {
-            let (lesson, replaced) = try importData(Data(contentsOf: url))
-            return replaced ? String(localized: "Updated \(lesson.lesson.title). It's in Your lessons.")
-                            : String(localized: "Imported \(lesson.lesson.title). It's in Your lessons.")
-        } catch {
-            return String(localized: "Couldn't import \(url.lastPathComponent). \(error.localizedDescription)")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let name = url.lastPathComponent
+        Self.read(url) { read in
+            guard !read.tooLarge else {
+                return then(String(localized: "Couldn't import \(name). It is too large to be a lesson file."))
+            }
+            guard let data = read.data else { return then(String(localized: "Couldn't import \(name). The file couldn't be read.")) }
+            do {
+                let (lesson, replaced) = try self.importData(data)
+                then(replaced ? String(localized: "Updated \(lesson.lesson.title). It's in Your lessons.")
+                              : String(localized: "Imported \(lesson.lesson.title). It's in Your lessons."))
+            } catch {
+                then(String(localized: "Couldn't import \(name). \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    /// Reads a file that may be a lesson, off the main thread, and answers on it. Nothing
+    /// is read from a file larger than a lesson can be.
+    static func read(_ url: URL, then: @escaping ((data: Data?, tooLarge: Bool)) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            let tooLarge = size > largestFile
+            let data = tooLarge ? nil : try? Data(contentsOf: url)
+            DispatchQueue.main.async { then((data, tooLarge)) }
         }
     }
 
@@ -395,6 +446,9 @@ protocol LessonProgressMirror: AnyObject {
     var lessonsMissed: [String] { get set }
     var lessonSchedule: [String: [Double]] { get set }
     var lessonChallengeBest: Int { get set }
+    /// Typing bests were one list for the whole Mac: a second student was shown the
+    /// first one's best, and theirs was saved only if it beat it.
+    var typingBest: [String: Int] { get set }
 }
 
 extension Preferences: LessonProgressMirror {}
@@ -434,6 +488,14 @@ final class LessonProgress: ObservableObject {
         var schedule: [String: [Double]] = [:]
         var challengeBest = 0
         var sessions: [Session] = []
+        /// Optional, so records saved before students had their own are still read.
+        var typingBest: [String: Int]?
+    }
+
+    /// How many students are saved in `defaults`: one when there are none yet.
+    static func studentCount(in defaults: UserDefaults) -> Int {
+        guard let data = defaults.data(forKey: storeKey), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return 1 }
+        return max(1, saved.students.count)
     }
 
     private struct Saved: Codable {
@@ -471,6 +533,7 @@ final class LessonProgress: ObservableObject {
             me.missed = defaults.stringArray(forKey: "lessonsMissed") ?? []
             me.schedule = defaults.dictionary(forKey: "lessonSchedule") as? [String: [Double]] ?? [:]
             me.challengeBest = defaults.integer(forKey: "lessonChallengeBest")
+            me.typingBest = defaults.dictionary(forKey: "typingBest") as? [String: Int]
             students = [Student(id: Self.meID, name: String(localized: "Me"))]
             currentID = Self.meID
             records = [Self.meID: me]
@@ -509,6 +572,19 @@ final class LessonProgress: ObservableObject {
             record.sessions.append(Session(date: date, lessonID: lessonID, lesson: lesson, score: score, mode: mode, lines: lines))
             if record.sessions.count > Self.maxSessions { record.sessions.removeFirst(record.sessions.count - Self.maxSessions) }
         }
+    }
+
+    /// Gives saved practice steps their present IDs (`earlier` is old ID to new), for
+    /// every student. Nothing is written when nothing was saved under an old ID.
+    func move(ids earlier: [String: String]) {
+        guard !earlier.isEmpty else { return }
+        records[currentID, default: Record()].take(from: mirror)
+        let moved = records.mapValues { $0.moved(earlier) }
+        guard moved != records else { return }
+        objectWillChange.send()
+        records = moved
+        put(records[currentID] ?? Record())
+        save()
     }
 
     // MARK: Students
@@ -582,6 +658,7 @@ final class LessonProgress: ObservableObject {
         if mirror.lessonsMissed != record.missed { mirror.lessonsMissed = record.missed }
         if mirror.lessonSchedule != record.schedule { mirror.lessonSchedule = record.schedule }
         if mirror.lessonChallengeBest != record.challengeBest { mirror.lessonChallengeBest = record.challengeBest }
+        if mirror.typingBest != record.typingBest ?? [:] { mirror.typingBest = record.typingBest ?? [:] }
     }
 
     private func save() {
@@ -667,6 +744,20 @@ extension LessonProgress.Record {
         missed = mirror.lessonsMissed
         schedule = mirror.lessonSchedule
         challengeBest = mirror.lessonChallengeBest
+        typingBest = mirror.typingBest
+    }
+
+    /// The record with practice steps under their present IDs. Where both an old ID and
+    /// its present one were saved, the present one's entry is kept.
+    func moved(_ earlier: [String: String]) -> Self {
+        var record = self
+        var seen = Set<String>()
+        record.missed = missed.map { earlier[$0] ?? $0 }.filter { seen.insert($0).inserted }
+        record.schedule = schedule.reduce(into: [:]) { result, entry in
+            let id = earlier[entry.key] ?? entry.key
+            if id == entry.key || schedule[id] == nil { result[id] = entry.value }
+        }
+        return record
     }
 }
 
@@ -790,7 +881,7 @@ struct CustomLessonsSection: View {
             }
             ForEach(lessons.unreadable, id: \.self) { Text(String(localized: "Can't read \($0)")) }
             HStack {
-                Button(String(localized: "Import a Lesson…")) { tell(lessons.importWithPanel()) }
+                Button(String(localized: "Import a Lesson…")) { lessons.importWithPanel { tell($0) } }
                 Button(String(localized: "Save a Sample Lesson File…")) { tell(CustomLessons.saveSampleWithPanel()) }
             }
             if !message.isEmpty { Text(message) }

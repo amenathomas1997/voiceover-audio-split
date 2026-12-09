@@ -128,6 +128,21 @@ These need a person, a headset and a real meeting: the unit tests cannot hear.
 - [ ] Remove every preset in Settings, quit and open the app: the list is still empty. Restore default presets brings them back.
 - [ ] Hearing profile with every band at its highest: speech is clearly louder and nothing distorts. (The six bands used to add up to far more than the limit.)
 
+Lessons, practice and typing (third batch):
+
+- [ ] Keys not allowed: in System Settings, Privacy & Security, Accessibility, turn VoiceOver Audio Split off. Open VoiceOver Lessons. It must say that keys aren't allowed yet and what to do, and the window must show the same with an Open Accessibility Settings button. Turn the permission back on; within a few seconds the notice goes away. The same in Practice and the Typing Trainer.
+- [ ] Lesson buttons: in a lesson, find Go On, Say It Again, Go Back, Give a Hint, Skip This Step and Stop Lesson with VoiceOver and press each. At a question, the answers are buttons named "Answer 1: ...".
+- [ ] Lesson keys off: in the lessons window turn off "Steer lessons with single letters and numbers". In a lesson, R, B, H, S and the numbers must do nothing; Return and the buttons still work.
+- [ ] Pop-up menus: in the lessons window open the Student pop-up, move with the arrows and press Return. The student changes and no lesson starts. Open it again and press Escape: the menu closes and the welcome is still there.
+- [ ] The first lesson's introduction is heard to its end before the first step begins.
+- [ ] Typing Trainer: press a wrong key. The window shows "Typed so far" and the sentence about the mistake.
+- [ ] Two lessons of your own whose titles begin with the same forty letters are both in Your lessons after importing both.
+- [ ] Import a Lesson with a large file that isn't a lesson (over 1 MB): it is refused at once with the reason, and the app keeps answering.
+- [ ] With two students: import a settings file. It says the lesson progress was left out, and the current student's lessons done are unchanged.
+- [ ] After updating from 1.4.7 with missed keys saved: Daily Practice still brings back the same keys as before the update.
+- [ ] On a French keyboard (System Settings, Keyboard, Input Sources, add French): Settings, Keys names the keys as that keyboard has them; "Cancel a dialog, Command Period" in the lessons is accepted with Shift; after the layer key, Shift with the colon key lists the keys.
+- [ ] Settings, Sound, with speech set to a device that is not connected: the "Play speech on" pop-up reads "The device you chose, not connected now".
+
 ## Staying alive
 
 These are the faults that once left the app stuck, slow, or starting itself again. Each takes a minute or two.

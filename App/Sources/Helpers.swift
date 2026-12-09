@@ -5,6 +5,7 @@
 //     description into a report for Feedback Assistant or Apple's accessibility email
 
 import AppKit
+import Combine
 import SwiftUI
 
 /// True while the app only hosts its unit tests (Xcode starts it for that). The tests run on
@@ -16,6 +17,29 @@ import SwiftUI
 /// dismissed a third of a second later by something other than the test, which then failed.)
 enum UnderTests {
     static let isOn = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+}
+
+/// Shown at the top of a window that takes keys, for as long as macOS doesn't allow it:
+/// what is wrong and a button that opens the place to put it right.
+struct KeysPermissionNotice: View {
+    @State private var granted = Hotkeys.KeysPermission.isGranted()
+    private let look = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Group {
+            if !granted {
+                Section(String(localized: "Keys aren't allowed yet")) {
+                    Text(Hotkeys.KeysPermission.needed)
+                    Button(String(localized: "Open Accessibility Settings")) { NSWorkspace.shared.open(Hotkeys.KeysPermission.settings) }
+                }
+            }
+        }
+        .onReceive(look) { _ in
+            guard !Away.isAway else { return }
+            let now = Hotkeys.KeysPermission.isGranted()
+            if now != granted { granted = now }
+        }
+    }
 }
 
 extension NSWindow {

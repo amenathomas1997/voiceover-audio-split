@@ -391,7 +391,7 @@ final class Controller {
         case .autoDescribeImages: toggleAutoDescribe()
         case .screenRecording: MainActor.assumeIsolated { ScreenRecorder.shared.toggle() }
         case .importLesson:
-            if let message = MainActor.assumeIsolated({ CustomLessons.shared.importWithPanel() }) { Announcer.say(message) }
+            MainActor.assumeIsolated { CustomLessons.shared.importWithPanel { Announcer.say($0) } }
         case .exportStudentReport:
             if let message = MainActor.assumeIsolated({ LessonProgress.shared.exportWithPanel(csv: false) }) { Announcer.say(message) }
         case .documentCheck: app?.showDocumentCheck()

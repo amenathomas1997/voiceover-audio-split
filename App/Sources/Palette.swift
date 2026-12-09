@@ -137,7 +137,8 @@ struct TutorialLesson {
     var yourKeys: String? {
         let modifier = Preferences.shared.modifier
         let key = KeyMap.key(for: command)
-        guard modifier != .option || key?.code != command.defaultKey else { return nil }
+        // Changed keys, or a keyboard that has another letter where the step's key is.
+        guard modifier != .option || key?.code != command.defaultKey || key?.name != key.flatMap({ Key.us($0.code) })?.name else { return nil }
         guard let key else { return String(localized: "This command has no key at the moment; choose one in Settings, or skip this step.") }
         return String(localized: "With your keys, that's \(modifier.title) and \(key.name).")
     }

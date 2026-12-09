@@ -449,3 +449,234 @@ final class DecemberAuditEngineTests: XCTestCase {
         XCTAssertGreaterThan(Mixer.route(source: 0, channel: 1).fromLeft + Mixer.route(source: 0, channel: 1).fromRight, 0)
     }
 }
+
+/// Lesson progress without the real Preferences.
+private final class AuditMirror: LessonProgressMirror {
+    var lessonsDone: [String] = []
+    var lessonsMissed: [String] = []
+    var lessonSchedule: [String: [Double]] = [:]
+    var lessonChallengeBest = 0
+    var typingBest: [String: Int] = [:]
+}
+
+final class DecemberAuditLessonTests: XCTestCase {
+    /// Without the Accessibility permission no key reaches a lesson: it began all the
+    /// same, said "press 1 or 2", and nothing the learner pressed was answered.
+    func testNothingThatTakesKeysBeginsWhileKeysAreNotAllowed() {
+        let before = Hotkeys.KeysPermission.isGranted
+        defer { Hotkeys.KeysPermission.isGranted = before }
+        Hotkeys.KeysPermission.isGranted = { false }
+        XCTAssertFalse(Hotkeys.KeysPermission.check())
+        XCTAssertEqual(Announcer.lastText, Hotkeys.KeysPermission.needed, "it says what to do")
+        LessonRunner.shared.start(Lesson.all[0])
+        XCTAssertTrue(LessonRunner.shared.isBetweenLessons, "the lesson didn't begin")
+        Hotkeys.KeysPermission.isGranted = { true }
+        XCTAssertTrue(Hotkeys.KeysPermission.check())
+    }
+
+    /// A first step waited twelve seconds at most, and an introduction can take twenty.
+    func testAStepWaitsForWhatIsBeingSaid() {
+        XCTAssertEqual(LessonRunner.wait(toSay: "Right!", atLeast: 3), 3)
+        let long = Array(repeating: "word", count: 40).joined(separator: " ")
+        XCTAssertEqual(LessonRunner.wait(toSay: long, atLeast: 3), Announcer.speakingSeconds(long))
+        XCTAssertGreaterThan(LessonRunner.wait(toSay: long, atLeast: 3), 12)
+    }
+
+    /// In quiz mode a key that isn't known could never be learned: the keys were not said.
+    func testTheQuizSaysTheKeysAfterTwoWrongTries() {
+        XCTAssertTrue(PracticeModel.saysKeys(learnMode: true, wrongTries: 0))
+        XCTAssertFalse(PracticeModel.saysKeys(learnMode: false, wrongTries: 1))
+        XCTAssertTrue(PracticeModel.saysKeys(learnMode: false, wrongTries: 2))
+    }
+
+    /// Return in the Student pop-up started a lesson for the wrong student.
+    func testAnOpenMenuKeepsItsKeys() {
+        XCTAssertFalse(Hotkeys.observerSeesKey(needsThisApp: true, menuTracking: true))
+        XCTAssertTrue(Hotkeys.observerSeesKey(needsThisApp: true, menuTracking: false))
+        XCTAssertTrue(Hotkeys.observerSeesKey(needsThisApp: false, menuTracking: true), "Screen OCR's keys work over another app's menu")
+    }
+
+    private func lesson(titled title: String) throws -> Data {
+        let text = LessonFile.sample.replacingOccurrences(of: "Our library's website", with: title)
+        XCTAssertNotEqual(text, LessonFile.sample)
+        return Data(text.utf8)
+    }
+
+    /// Two titles that agree in their first forty letters got one file name: the second
+    /// was written over the first, and took its progress.
+    func testLessonsWithSimilarTitlesAreKeptApart() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("audit-lessons-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = CustomLessons(directory: folder)
+        let one = try store.importData(lesson(titled: "Introduction to the library's website, part 1"))
+        let two = try store.importData(lesson(titled: "Introduction to the library's website, part 2"))
+        XCTAssertFalse(two.replaced)
+        XCTAssertNotEqual(one.lesson.id, two.lesson.id)
+        XCTAssertEqual(store.lessons.map(\.lesson.title).sorted(), ["Introduction to the library's website, part 1", "Introduction to the library's website, part 2"])
+        // The same title again still replaces its own lesson, and keeps its ID.
+        let again = try store.importData(lesson(titled: "Introduction to the library's website, part 2"))
+        XCTAssertTrue(again.replaced)
+        XCTAssertEqual(again.lesson.id, two.lesson.id)
+        XCTAssertEqual(store.lessons.count, 2)
+        // Titles with no plain letters at all were both "lesson".
+        let held = ["lesson": "日本語"]
+        XCTAssertEqual(CustomLessons.place(for: "中文") { held[$0] }.name, "lesson-2")
+        XCTAssertTrue(CustomLessons.place(for: "日本語") { held[$0] }.replaces)
+        // A file that can't be read is not written over.
+        XCTAssertEqual(CustomLessons.place(for: "Notes") { $0 == "notes" ? "" : nil }.name, "notes-2")
+    }
+
+    /// A trainer's settings file, imported on a Mac with students, replaced the current
+    /// student's lessons done and practice dates with the trainer's.
+    func testASettingsFileDoesNotOverwriteAStudentsProgress() throws {
+        let file: [String: Any] = ["formatVersion": 1, "lessonsDone": ["start"], "typingBest": ["home": 30], "balanceStep": 4]
+        let data = try PropertyListSerialization.data(fromPropertyList: file, format: .xml, options: 0)
+        func suite() throws -> (UserDefaults, String) {
+            let name = "test.december.lessons.\(UUID().uuidString)"
+            return (try XCTUnwrap(UserDefaults(suiteName: name)), name)
+        }
+        // One learner: the file's progress is theirs, as before.
+        let (alone, aloneName) = try suite()
+        defer { alone.removePersistentDomain(forName: aloneName) }
+        XCTAssertFalse(try SettingsTransfer.importData(data, into: alone).lessonsLeftOut)
+        XCTAssertEqual(alone.stringArray(forKey: "lessonsDone"), ["start"])
+        // A second student: the progress is left out, and the rest still arrives.
+        let (shared, sharedName) = try suite()
+        defer { shared.removePersistentDomain(forName: sharedName) }
+        let progress = LessonProgress(defaults: shared, mirror: AuditMirror())
+        XCTAssertNotNil(progress.add(name: "Sam"))
+        XCTAssertEqual(LessonProgress.studentCount(in: shared), 2)
+        let result = try SettingsTransfer.importData(data, into: shared)
+        XCTAssertTrue(result.lessonsLeftOut)
+        XCTAssertNil(shared.object(forKey: "lessonsDone"))
+        XCTAssertNil(shared.object(forKey: "typingBest"))
+        XCTAssertEqual(shared.integer(forKey: "balanceStep"), 4)
+    }
+
+    /// Typing bests were one list for the Mac: the second student saw the first one's.
+    func testEachStudentHasTheirOwnTypingBests() throws {
+        let name = "test.december.typing.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        // The bests from before there were students, as Preferences saved them.
+        defaults.set(["home": 20], forKey: "typingBest")
+        let mirror = AuditMirror()
+        mirror.typingBest = ["home": 20]
+        let progress = LessonProgress(defaults: defaults, mirror: mirror)
+        XCTAssertEqual(mirror.typingBest, ["home": 20], "the first student keeps them")
+        let sam = try XCTUnwrap(progress.add(name: "Sam"))
+        progress.switchTo(sam.id)
+        XCTAssertEqual(mirror.typingBest, [:], "a new student starts with no best")
+        mirror.typingBest = ["home": 9]
+        progress.switchTo(LessonProgress.meID)
+        XCTAssertEqual(mirror.typingBest, ["home": 20])
+        progress.switchTo(sam.id)
+        XCTAssertEqual(mirror.typingBest, ["home": 9])
+    }
+
+    /// On a French keyboard a period is Shift with another key: at "Command Period" the
+    /// learner heard "Shift isn't needed", and no key was right.
+    func testPunctuationIsJudgedByWhatWasTyped() {
+        let period = KeyCombo(code: 47, vo: false, command: true)
+        let french: CGEventFlags = [.maskCommand, .maskShift]
+        XCTAssertTrue(period.matches(keyCode: 41, flags: french, letter: ".", capsLockHeld: false))
+        XCTAssertEqual(LessonRunner.diagnose(expected: period, keyCode: 41, flags: french, letter: "."), "")
+        XCTAssertTrue(period.matches(keyCode: 47, flags: .maskCommand, letter: ".", capsLockHeld: false))
+        XCTAssertFalse(period.matches(keyCode: 47, flags: french, letter: ">", capsLockHeld: false), "Shift on a US keyboard types something else")
+        // A letter is still judged with its Shift.
+        let h = KeyCombo(code: 4)
+        let vo: CGEventFlags = [.maskControl, .maskAlternate]
+        XCTAssertTrue(h.matches(keyCode: 4, flags: vo, letter: "h", capsLockHeld: false))
+        XCTAssertFalse(h.matches(keyCode: 4, flags: vo.union(.maskShift), letter: "h", capsLockHeld: false))
+        // Leaving with Command Q or W goes by the letter: they are other keys on a French keyboard.
+        XCTAssertTrue(KeyCombo.leaves(keyCode: 0, letter: "q"))
+        XCTAssertFalse(KeyCombo.leaves(keyCode: 12, letter: "a"))
+        XCTAssertTrue(KeyCombo.leaves(keyCode: 12, letter: nil))
+        XCTAssertTrue(KeyCombo.leaves(keyCode: 48, letter: nil))
+        // The welcome's 1 and 2 are taken with Shift, which a French keyboard needs for digits.
+        XCTAssertTrue(LessonRunner.welcomeTakes(plain: false, isNumber: true, onlyShift: true))
+        XCTAssertFalse(LessonRunner.welcomeTakes(plain: false, isNumber: false, onlyShift: true))
+        XCTAssertFalse(LessonRunner.welcomeTakes(plain: false, isNumber: true, onlyShift: false))
+    }
+
+    /// Every key was named as a US keyboard has it: on a French one "press Right Option M"
+    /// named the key that runs another command.
+    func testKeysAreNamedAsTheKeyboardHasThem() throws {
+        XCTAssertEqual(Key.name(typing: "a")?.name, "A")
+        XCTAssertEqual(Key.name(typing: "a")?.equivalent, "a")
+        XCTAssertEqual(Key.name(typing: ";")?.name, Key.punctuation[";"])
+        XCTAssertEqual(Key.name(typing: "ß")?.name, "ß", "a letter with no single capital keeps its own shape")
+        XCTAssertEqual(Key.name(typing: "$")?.name, "$")
+        XCTAssertNil(Key.name(typing: ""))
+        XCTAssertNil(Key.name(typing: "\u{10}"))
+        XCTAssertNil(Key.name(typing: " "))
+        let q = try XCTUnwrap(Key.us(12))
+        XCTAssertEqual(q.onLayout(typing: "a").name, "A")
+        XCTAssertEqual(q.onLayout(typing: nil), q)
+        XCTAssertEqual(try XCTUnwrap(Key.us(29)).onLayout(typing: "à").name, "0", "the digits are printed on the key everywhere")
+        XCTAssertEqual(try XCTUnwrap(Key.us(123)).onLayout(typing: "x"), Key.us(123))
+        // A French keyboard: M is where a US keyboard has the semicolon.
+        KeyboardLayout.set(plain: [41: "m", 46: ","], shifted: [47: "/"])
+        defer { KeyboardLayout.set(plain: [:]) }
+        XCTAssertEqual(Key.named(41)?.name, "M")
+        XCTAssertEqual(Key.named(46)?.name, Key.punctuation[","])
+        XCTAssertEqual(Key.named(0)?.name, "A", "a key the keyboard said nothing about keeps its name")
+        XCTAssertEqual(Key.us(41)?.equivalent, ";", "the lessons keep VoiceOver's own names")
+        XCTAssertEqual(Key.assignable.count, Key.usKeys.count)
+        // The layer's help answers to a typed slash, wherever it is.
+        XCTAssertTrue(KeyboardLayout.typesSlash(47, shift: true))
+        XCTAssertFalse(KeyboardLayout.typesSlash(47, shift: false))
+    }
+
+    /// A practice step was remembered by its place in the lesson: one step added near the
+    /// top, and every missed key after it belonged to the next step.
+    func testPracticeStepsKeepTheirProgressWhenAStepIsAdded() throws {
+        let steps: [LessonStep] = [.say("One."), .press("Heading", "VO H", KeyCombo(code: 4)), .press("Go", "VO G", KeyCombo(code: 5)),
+                                   .press("Heading again", "VO H", KeyCombo(code: 4))]
+        let before = Lesson(id: "x", title: "X", summary: "", steps: steps)
+        let after = Lesson(id: "x", title: "X", summary: "", steps: [.say("New.")] + steps)
+        XCTAssertEqual(before.practiceWithIDs.map(\.id), ["x.k4v", "x.k5v", "x.k4v-2"])
+        XCTAssertEqual(after.practiceWithIDs.map(\.id), before.practiceWithIDs.map(\.id))
+        XCTAssertEqual(before.stepIDs, ["", "x.k4v", "x.k5v", "x.k4v-2"])
+        XCTAssertEqual(before.earlierPracticeIDs, ["x.1": "x.k4v", "x.2": "x.k5v", "x.3": "x.k4v-2"])
+        XCTAssertEqual(KeyCombo(code: 47, vo: false, shift: true, command: true).signature, "k47sc")
+        // A lesson of your own has a dot in its ID: the challenge took "custom" for all of them.
+        XCTAssertEqual(Lesson.lessonID(ofPractice: "custom.my-lesson.k4v"), "custom.my-lesson")
+        XCTAssertEqual(Lesson.lessonID(ofPractice: "start.k4v-2"), "start")
+        // What was saved under the old IDs moves, for every student.
+        let name = "test.december.ids.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let mirror = AuditMirror()
+        mirror.lessonsMissed = ["x.1", "x.k4v", "y.9"]
+        mirror.lessonSchedule = ["x.2": [1, 5], "x.1": [2, 6], "x.k4v": [3, 7]]
+        defaults.set(mirror.lessonsMissed, forKey: "lessonsMissed")
+        defaults.set(mirror.lessonSchedule, forKey: "lessonSchedule")
+        let progress = LessonProgress(defaults: defaults, mirror: mirror)
+        let sam = try XCTUnwrap(progress.add(name: "Sam"))
+        progress.switchTo(sam.id)
+        mirror.lessonsMissed = ["x.3"]
+        progress.move(ids: before.earlierPracticeIDs)
+        XCTAssertEqual(mirror.lessonsMissed, ["x.k4v-2"])
+        progress.switchTo(LessonProgress.meID)
+        XCTAssertEqual(mirror.lessonsMissed, ["x.k4v", "y.9"], "moved once, and what isn't known is left for the pruning")
+        XCTAssertEqual(mirror.lessonSchedule, ["x.k5v": [1, 5], "x.k4v": [3, 7]], "an entry already under the present ID is kept")
+        progress.move(ids: before.earlierPracticeIDs)
+        XCTAssertEqual(mirror.lessonsMissed, ["x.k4v", "y.9"], "nothing changes the second time")
+    }
+
+    /// Automation said "Allowed" as soon as one browser was, with the other one refused.
+    func testAnOpenBrowserThatWasRefusedIsNotCalledAllowed() {
+        XCTAssertEqual(Permission.browsers([.allowed, .notAllowed]), .notAllowed)
+        XCTAssertEqual(Permission.browsers([.allowed, .unknown]), .allowed)
+        XCTAssertEqual(Permission.browsers([.unknown, .unknown]), .unknown, "neither browser is open")
+        XCTAssertEqual(Permission.browsers([.notAsked, .unknown]), .notAsked)
+    }
+
+    /// With speech set to AirPods that are in their case, the pop-up had no value to read.
+    func testAChosenDeviceThatIsNotConnectedStillHasARow() {
+        XCTAssertTrue(SettingsView.needsRow(saved: "airpods", connected: ["built-in"]))
+        XCTAssertFalse(SettingsView.needsRow(saved: "airpods", connected: ["built-in", "airpods"]))
+        XCTAssertFalse(SettingsView.needsRow(saved: "", connected: ["built-in"]), "the same device as other sounds")
+    }
+}

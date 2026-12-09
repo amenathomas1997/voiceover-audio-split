@@ -372,6 +372,9 @@ final class Preferences: ObservableObject {
     @Published var practiceLearnMode: Bool { didSet { save(practiceLearnMode, "practiceLearnMode") } }
     /// Typing Trainer: say each key typed correctly.
     @Published var typingSayEachKey: Bool { didSet { save(typingSayEachKey, "typingSayEachKey") } }
+    /// Whether single letters and digits steer a lesson (R, B, H, S, 1 to 4). Off for
+    /// someone whose stray keys or dictation would steer it; the buttons do the same.
+    @Published var lessonLetterKeys: Bool { didSet { save(lessonLetterKeys, "lessonLetterKeys") } }
     /// Listen for "Launch VoiceOver training" anywhere on the Mac.
     @Published var voiceCommand: Bool { didSet { save(voiceCommand, "voiceCommand") } }
     /// A rising tone as a progress bar in the front app fills.
@@ -483,6 +486,7 @@ final class Preferences: ObservableObject {
         lessonMode = store.string(forKey: "lessonMode") ?? LessonMode.onYourOwn.rawValue
         practiceLearnMode = store.object(forKey: "practiceLearnMode") as? Bool ?? true
         typingSayEachKey = store.bool(forKey: "typingSayEachKey")
+        lessonLetterKeys = store.object(forKey: "lessonLetterKeys") as? Bool ?? true
         voiceCommand = store.bool(forKey: "voiceCommand")
         voiceCommandGuard = store.object(forKey: "voiceCommandGuard") as? Bool ?? true
         progressTones = store.bool(forKey: "progressTones")

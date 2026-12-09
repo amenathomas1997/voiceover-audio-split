@@ -230,6 +230,7 @@ final class LessonFileTests: XCTestCase {
 
 /// Preferences' lesson progress, without touching the real Preferences.
 private final class TestMirror: LessonProgressMirror {
+    var typingBest: [String: Int] = [:]
     var lessonsDone: [String] = []
     var lessonsMissed: [String] = []
     var lessonSchedule: [String: [Double]] = [:]

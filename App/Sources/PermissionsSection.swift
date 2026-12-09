@@ -73,12 +73,19 @@ enum Permission: String, CaseIterable, Identifiable {
         case .camera: return Self.capture(.video)
         case .voiceOver: return Self.automation("com.apple.VoiceOver")
         case .automation:
-            let browsers = ["com.apple.Safari", "com.google.Chrome"].map(Self.automation)
-            if browsers.contains(.allowed) { return .allowed }
-            // Neither browser is open, so it can't be asked: unknown, not "not asked yet".
-            if browsers.allSatisfy({ $0 == .unknown }) { return .unknown }
-            return browsers.contains(.notAllowed) ? .notAllowed : .notAsked
+            return Self.browsers(["com.apple.Safari", "com.google.Chrome"].map(Self.automation))
         }
+    }
+
+    /// One answer for the browsers. A browser that is open and refused comes first: it
+    /// said "Allowed" as soon as one of them was, so someone who uses Chrome and refused
+    /// it saw "Allowed" while website presets did nothing there.
+    static func browsers(_ statuses: [Status]) -> Status {
+        if statuses.contains(.notAllowed) { return .notAllowed }
+        if statuses.contains(.allowed) { return .allowed }
+        // Neither browser is open, so it can't be asked: unknown, not "not asked yet".
+        if statuses.allSatisfy({ $0 == .unknown }) { return .unknown }
+        return .notAsked
     }
 
     /// Whether the app can ask macOS itself (showing the Allow prompt and adding the
@@ -145,7 +152,12 @@ final class PermissionsModel: ObservableObject {
         guard timer == nil else { return }
         refresh()
         // Pick up changes made in System Settings while this window is open.
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
+        // Not with nobody there: Settings left open looked every two seconds, locked or
+        // asleep, day and night, and three of the looks ask another app.
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            guard !Away.isAway else { return }
+            self?.refresh()
+        }
     }
 
     func stop() {

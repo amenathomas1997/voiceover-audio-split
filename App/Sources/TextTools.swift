@@ -284,6 +284,10 @@ final class TextCheckerModel: ObservableObject {
     /// long one is gone through off the main
     /// thread: it takes most of a second for each million characters, and on the main
     /// thread the menu and every shortcut stood still for that long.
+    /// How many checks ended after a newer one had begun, and were dropped. A test waits
+    /// on this, not on a fixed time.
+    private(set) var droppedChecks = 0
+
     func check(_ text: String, then done: (() -> Void)? = nil) {
         generation += 1
         guard text.utf8.count > Self.quickLength else {
@@ -298,7 +302,10 @@ final class TextCheckerModel: ObservableObject {
             let found = Self.findings(in: text)
             DispatchQueue.main.async {
                 notice.done()
-                guard mine == self.generation else { return }
+                guard mine == self.generation else {
+                    self.droppedChecks += 1
+                    return
+                }
                 self.show(found)
                 done?()
             }

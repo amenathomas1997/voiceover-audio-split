@@ -40992,6 +40992,50 @@
         }
       }
     },
+    "Replace Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen ersetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer les réglages"
+          }
+        }
+      }
+    },
+    "Replace your settings with the ones in %@?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Einstellungen durch die aus %@ ersetzen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Reemplazar tus ajustes por los de %@?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer vos réglages par ceux de %@ ?"
+          }
+        }
+      }
+    },
     "Reply to a message" : {
       "localizations" : {
         "de" : {
@@ -62499,6 +62543,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre question"
+          }
+        }
+      }
+    },
+    "Your settings now are not kept. To be able to go back, cancel and export them first. VoiceOver Audio Split starts again to use the new ones." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine jetzigen Einstellungen bleiben nicht erhalten. Um zurückkehren zu können, brich ab und exportiere sie zuerst. VoiceOver Audio Split startet neu, um die neuen zu verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus ajustes actuales no se conservan. Para poder volver atrás, cancela y expórtalos primero. VoiceOver Audio Split se reinicia para usar los nuevos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos réglages actuels ne sont pas conservés. Pour pouvoir revenir en arrière, annulez et exportez-les d'abord. VoiceOver Audio Split redémarre pour utiliser les nouveaux."
           }
         }
       }

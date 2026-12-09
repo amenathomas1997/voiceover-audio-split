@@ -933,9 +933,10 @@ final class RunningOnTests: XCTestCase {
         var firstShown = false
         reader.load(book) { firstShown = true }
         reader.load("Short and newer.")
-        let later = expectation(description: "later")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { later.fulfill() }
-        wait(for: [later], timeout: 10)
+        // Until the long load has ended and been dropped, however long it takes. (A fixed
+        // two seconds passed, on a slow machine, whether or not it was dropped.)
+        let dropped = expectation(for: NSPredicate { _, _ in reader.droppedLoads == 1 }, evaluatedWith: nil)
+        wait(for: [dropped], timeout: 60)
         XCTAssertFalse(firstShown)
         XCTAssertEqual(reader.text, "Short and newer.")
         XCTAssertFalse(reader.loading)
@@ -973,9 +974,8 @@ final class RunningOnTests: XCTestCase {
         checker.check(book) { firstShown = true }
         checker.check("Short and newer.")
         XCTAssertFalse(checker.checking)
-        let later = expectation(description: "later")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { later.fulfill() }
-        wait(for: [later], timeout: 10)
+        let dropped = expectation(for: NSPredicate { _, _ in checker.droppedChecks == 1 }, evaluatedWith: nil)
+        wait(for: [dropped], timeout: 60)
         XCTAssertFalse(firstShown)
         XCTAssertTrue(checker.issues.isEmpty, "the short text's findings, not the book's")
         XCTAssertFalse(checker.checking)

@@ -495,10 +495,15 @@ final class PowerToolTests: XCTestCase {
             AudioObjectGetPropertyData(system, &address, 0, nil, &size, &value)
             return value
         }
-        func flip() {
+        /// Changes the switch and waits for `heard`, at most three seconds, and never
+        /// less than half a second (a call that should not come is given that long).
+        func flip(until heard: (() -> Bool)? = nil) {
             var value: UInt32 = read() == 0 ? 1 : 0
             AudioObjectSetPropertyData(system, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            let least = Date().addingTimeInterval(0.5), most = Date().addingTimeInterval(heard == nil ? 0.5 : 3)
+            while Date() < least || (!(heard?() ?? true) && Date() < most) {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            }
         }
         let original = read()
         defer { var value = original; AudioObjectSetPropertyData(system, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value) }
@@ -506,7 +511,7 @@ final class PowerToolTests: XCTestCase {
         var calls = 0
         let token = try XCTUnwrap(AudioListeners.add(system, address) { calls += 1 })
         XCTAssertEqual(AudioListeners.count, before + 1)
-        flip()
+        flip(until: { calls > 0 })
         let whileListening = calls
         AudioListeners.remove(token)
         XCTAssertEqual(AudioListeners.count, before)
@@ -550,9 +555,14 @@ final class LocalizationTests: XCTestCase {
             .map { (text as NSString).substring(with: $0.range(at: 1)) }.sorted()
     }
 
+    /// Every language carries all but a handful of the phrases. (This passed with 800 of
+    /// some 2,800: two thirds of a language could have been missing.)
     func testTranslationsAreBundled() {
-        for language in languages {
-            XCTAssertGreaterThan(table(language).count, 800, language)
+        let counts = languages.map { table($0).count }
+        let most = counts.max() ?? 0
+        XCTAssertGreaterThan(most, 2700, "the bundled tables are smaller than the catalog")
+        for (language, count) in zip(languages, counts) {
+            XCTAssertGreaterThanOrEqual(count, most - 5, "\(language) has \(count) phrases where another language has \(most)")
         }
     }
 
@@ -1330,6 +1340,13 @@ final class DeepAuditFixTests: XCTestCase {
     func testPunctuationKeysByCharacter() {
         let combo = KeyCombo(code: 47, shift: false, command: false)
         XCTAssertEqual(combo.letter, ".")
+        // Judged by what was typed: a period typed with Shift on another key, as a French
+        // keyboard sends it, is the period that was asked for.
+        // (The combination above is with the VoiceOver keys; this one is the key alone.)
+        let plain = KeyCombo(code: 47, vo: false)
+        XCTAssertTrue(plain.matches(keyCode: 41, flags: .maskShift, letter: ".", capsLockHeld: false))
+        XCTAssertTrue(plain.matches(keyCode: 47, flags: [], letter: ".", capsLockHeld: false))
+        XCTAssertFalse(plain.matches(keyCode: 47, flags: .maskShift, letter: ">", capsLockHeld: false))
     }
 }
 

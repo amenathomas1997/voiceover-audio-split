@@ -45,6 +45,28 @@ LIMITS = {
         "Finding and opening a camera can wait on an iPhone or a sleeping hub. Use CameraChoice.open, "
         "on the camera's own queue, never on the main thread.",
     ),
+    "an audio engine asked for its input (inputNode)": (
+        re.compile(r"\.inputNode\b"),
+        {"MicCheck.swift": 1},
+        "Asking for inputNode readies the Mac's own microphone setting and puts AirPods into call "
+        "mode. Open a microphone by name with MicrophoneTap (rule 10).",
+    ),
+    "a file read where it stands (Data(contentsOf:), String(contentsOf:))": (
+        re.compile(r"\b(?:Data|String)\(contentsOf:"),
+        {"Diagnostics.swift": 1, "DocReader.swift": 2, "DocumentCheck.swift": 2, "Extend.swift": 1, "LessonsExtra.swift": 3},
+        "Reading a file can take long (a big document, a network folder): do it on a queue, never "
+        "on the main thread, and drop a read that was overtaken (rule 8).",
+    ),
+    "something that repeats (a repeating timer)": (
+        re.compile(r"\brepeats:\s*true|\.schedule\([^\n]*\brepeating:|Timer\.publish\(every:"),
+        {"AppDelegate.swift": 2, "AutoDescribe.swift": 1, "CallCaptions.swift": 1, "CameraTools.swift": 1, "Controller.swift": 1,
+         "Extras.swift": 2, "HearingProfile.swift": 1, "Helpers.swift": 1, "Labels.swift": 1, "Lessons.swift": 1,
+         "LowVision.swift": 1, "MeetingHelpers.swift": 1, "PermissionsSection.swift": 1, "ScreenRecorder.swift": 1,
+         "Sensors.swift": 1, "SetupGuideView.swift": 1, "SoundSafety.swift": 1, "SpeechTools.swift": 1, "Splitter.swift": 1,
+         "Updater.swift": 1, "Watchdog.swift": 1},
+        "Work that repeats and only matters to someone at the Mac starts with guard !Away.isAway, "
+        "and what it asks of another app is asked sparingly (rules 6 and 9).",
+    ),
     "a direct call to the sound system": (
         re.compile(r"\bAudioObject(?:GetPropertyData|GetPropertyDataSize|SetPropertyData|HasProperty|IsPropertySettable)\b"),
         {"Splitter.swift": 7, "AudioSystem.swift": 9, "Sensors.swift": 4, "SystemStatus.swift": 2, "VoiceCommand.swift": 3},
@@ -66,7 +88,7 @@ LIMITS = {
     "a menu or dialog that waits to be answered (runModal, popUp)": (
         re.compile(r"\.runModal\(\)|\.popUp\(positioning"),
         {"AccessiblePDF.swift": 2, "AppDelegate.swift": 2, "Braille.swift": 1, "DocumentCheck.swift": 1, "DocReader.swift": 1,
-         "Extend.swift": 2, "Diagnostics.swift": 1, "LessonsExtra.swift": 3, "Updater.swift": 1},
+         "Extend.swift": 3, "Diagnostics.swift": 1, "LessonsExtra.swift": 3, "Updater.swift": 1},
         "It must not be opened from a job of the main queue (DispatchQueue.main.async, a Task on "
         "the main actor): the main queue then stands still until it is closed. Open it from "
         "MainRunLoop.perform, or from a button or menu item.",
@@ -108,7 +130,8 @@ FORBIDDEN = [
 def code_lines(text):
     """The lines with their comments taken off (a pattern named in a comment doesn't count)."""
     for number, line in enumerate(text.splitlines(), 1):
-        code = line.split("//", 1)[0]
+        # (The two slashes of a web address, "https://…", begin no comment.)
+        code = re.split(r"(?<!:)//", line, maxsplit=1)[0]
         if code.strip():
             yield number, code
 

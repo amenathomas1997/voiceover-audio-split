@@ -103,6 +103,10 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
 
     /// Shows `newText`. A short text is there when this returns; a long one is laid out
     /// off the main thread first. `done` is called on the main thread once it shows.
+    /// How many loads ended after a newer one had begun, and were dropped. A test waits
+    /// on this, not on a fixed time.
+    private(set) var droppedLoads = 0
+
     func load(_ newText: String, then done: (() -> Void)? = nil) {
         stop()
         generation += 1
@@ -119,7 +123,10 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
             let layout = TextLayout(newText)
             DispatchQueue.main.async {
                 notice.done()
-                guard mine == self.generation else { return }
+                guard mine == self.generation else {
+                    self.droppedLoads += 1
+                    return
+                }
                 self.loading = false
                 self.show(newText, layout)
                 done?()

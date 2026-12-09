@@ -23,12 +23,17 @@ enum APIKey {
         // test waits for the answer. It did, twice, on 7 December 2026, when a test first
         // made the Settings window's view, which asks whether a key is saved.
         guard !UnderTests.isOn else { return nil }
+        keychainReads.withLock { $0 += 1 }
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var item: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
+
+    /// How often the keychain has been asked for the key. A test holds this at nothing:
+    /// "no key" alone is also what a keychain without one answers.
+    static let keychainReads = OSAllocatedUnfairLock(initialState: 0)
 
     /// Whether a key is saved, remembered once asked. Windows ask this each time they are
     /// drawn (the assistant's on every letter typed into it), and the keychain is another

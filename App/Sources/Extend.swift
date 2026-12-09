@@ -275,6 +275,15 @@ enum SettingsTransfer {
         panel.allowedContentTypes = [UTType(filenameExtension: "voasettings") ?? .propertyList, .propertyList]
         NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        // Asked first: the file's settings take the place of this Mac's, and nothing
+        // brings the old ones back.
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Replace your settings with the ones in \(url.lastPathComponent)?")
+        alert.informativeText = String(localized: "Your settings now are not kept. To be able to go back, cancel and export them first. VoiceOver Audio Split starts again to use the new ones.")
+        alert.addButton(withTitle: String(localized: "Replace Settings"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.buttons[1].keyEquivalent = "\u{1b}"
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
             let (count, held, lessonsLeftOut) = try importData(Data(contentsOf: url))
             var said = held == 0

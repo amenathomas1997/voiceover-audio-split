@@ -106,6 +106,16 @@ A sixth batch, for the findings of the WCAG 2.2 check: what the app says is also
 - **Names say what they do.** In Settings, four buttons named Add are now Add sound settings, Add app preset, Add website and Add call app, and removing is called Remove throughout. Two menu titles now match their commands' names. The bug report's fields are named by their questions, not by their examples. The focus frame's colour names are translated. The Typing Trainer says that its practice words are English when the app is in another language. Two headings are marked as headings.
 - **Translate keeps its problems in the window.** A translation that failed was spoken once and left nothing to read. The translation is marked with its language. Doc Reader reads a document in another language with a voice for that language. The headline chosen in the Audio Hub and the current problem in the text checker are shown as well as spoken.
 
+Last, the checks that guard all of this.
+
+- **Importing a settings file asks first.** The file's settings take the place of this Mac's, and nothing brings the old ones back, so Import Settings now asks before it replaces them.
+- **The translation check refuses an old build.** Run on a build folder older than the source, it passed for every phrase added since. It now wants the folder named and stops when the build is older than the source.
+- **The source check counts three more things.** A sound engine asked for its input (what made AirPods cut out), files read where they stand, and things that repeat. A new one of any of these fails the check until someone has read it against the rule. A web address in the source is no longer taken for a comment. CONTRIBUTING.md says what the script checks and what is checked by reading.
+- **Tests wait for what they test.** Two tests waited a fixed two seconds for a load to be dropped, and passed on a slow machine whether or not it was. They wait for the drop itself. The test that the keychain is left alone now counts the reads, the test for bundled translations expects nearly all phrases where it accepted 800, and the key test types a period the way a French keyboard does.
+- **A stopped test run no longer leaves the development copy changed.** Some tests change saved settings and put them back. The settings are copied when a run starts and written back when it ends, or at the start of the next run if one was stopped.
+
+What was found, fixed and left open is written down in docs/AUDIT-2026-12-09.md.
+
 ## 1.4.7, build 202612071625, 7 December 2026
 
 Out on 7 December 2026 as the GitHub release v1.4.7, which is what the website's download and Check for Updates offer, and, as build 202612071632, uploaded to App Store Connect the same afternoon: submitted for App Review at 4:38, where it took the place of 1.4.6 (a day in the queue, no reviewer yet), and given at once to the internal Team group on TestFlight. That evening, at ten past nine, it was added to the Public beta group with a note for testers and now waits for Apple's beta review; until that passes, the public TestFlight link gives 1.4.6.

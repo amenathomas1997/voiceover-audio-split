@@ -193,6 +193,7 @@ What is said is shown, and what is shown is said (sixth batch, the WCAG findings
 - [ ] By eye, in the light appearance: the notes under the settings are easy to read, and nothing is cut off where a note now takes more lines.
 - [ ] Translate into German with VoiceOver on: the translation is read as German. With a language that is not downloaded and Wi-Fi off: the problem stays in the window.
 - [ ] Doc Reader with a French text on an English Mac: it is read by a French voice.
+- [ ] Backup and Diagnostics, Import Settings: after you choose a file it asks before it replaces your settings. Escape cancels, and nothing has changed.
 
 ## Staying alive
 

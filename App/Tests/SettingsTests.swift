@@ -79,6 +79,10 @@ final class SettingsSidebarTests: XCTestCase {
         XCTAssertTrue(UnderTests.isOn)
         XCTAssertNil(APIKey.current)
         XCTAssertFalse(APIKey.isSet)
+        // "No key" is also what a keychain without one says: what is held to is that it
+        // was never asked, by this test or by any before it.
+        _ = hosted()
+        XCTAssertEqual(APIKey.keychainReads.withLock { $0 }, 0)
     }
 
     // MARK: -

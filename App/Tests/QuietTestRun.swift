@@ -46,9 +46,58 @@ final class QuietTestRun: NSObject, XCTestObservation {
     private static func name(_ window: NSWindow) -> String {
         window.title.isEmpty ? String(describing: type(of: window)) : window.title
     }
+
+    // MARK: The development copy's settings are put back
+
+    /// Some tests change saved settings of the copy they run in (one-ear mode, the volume
+    /// limit, ear balance, presets, lessons done) and put them back as they end. A run
+    /// stopped in between left the development build with, for example, all sound in one
+    /// ear. The settings are copied to a file when the run starts and written back when it
+    /// ends; a copy still there at the next start is from a run that was stopped, and is
+    /// written back first.
+    static let keptSettings: URL = {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return folder.appendingPathComponent("settings-before-tests.plist")
+    }()
+
+    static func write(_ settings: [String: Any], to url: URL) -> Bool {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        return NSDictionary(dictionary: settings).write(to: url, atomically: true)
+    }
+
+    static func read(_ url: URL) -> [String: Any]? {
+        NSDictionary(contentsOf: url) as? [String: Any]
+    }
+
+    func testBundleWillStart(_ testBundle: Bundle) {
+        guard let name = Bundle.main.bundleIdentifier else { return }
+        if let left = Self.read(Self.keptSettings) {
+            UserDefaults.standard.setPersistentDomain(left, forName: name)
+        }
+        _ = Self.write(UserDefaults.standard.persistentDomain(forName: name) ?? [:], to: Self.keptSettings)
+    }
+
+    func testBundleDidFinish(_ testBundle: Bundle) {
+        guard let name = Bundle.main.bundleIdentifier, let before = Self.read(Self.keptSettings) else { return }
+        UserDefaults.standard.setPersistentDomain(before, forName: name)
+        try? FileManager.default.removeItem(at: Self.keptSettings)
+    }
 }
 
 final class QuietUnderTestsTests: XCTestCase {
+    /// The settings of the copy the tests run in were copied when the run began, and a
+    /// copy written to a file comes back as it was.
+    func testTheSettingsWereCopiedBeforeTheRun() throws {
+        XCTAssertNotNil(QuietTestRun.read(QuietTestRun.keptSettings), "written when the test bundle started")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("kept-\(UUID().uuidString).plist")
+        defer { try? FileManager.default.removeItem(at: file) }
+        XCTAssertTrue(QuietTestRun.write(["oneEar": true, "balance": 25, "name": "Meeting"], to: file))
+        let back = try XCTUnwrap(QuietTestRun.read(file))
+        XCTAssertEqual(back["oneEar"] as? Bool, true)
+        XCTAssertEqual(back["balance"] as? Int, 25)
+        XCTAssertEqual(back["name"] as? String, "Meeting")
+    }
+
     func testAWindowStaysOffTheScreen() {
         XCTAssertTrue(UnderTests.isOn)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled],

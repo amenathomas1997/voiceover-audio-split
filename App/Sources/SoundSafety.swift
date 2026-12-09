@@ -85,7 +85,7 @@ final class SoundSafety: ObservableObject {
         timer = nil
         restores = []
         changes = []
-        Hotkeys.answer = nil
+        Hotkeys.clearAnswer(of: "sound")
         if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
         closeObserver = nil
         let panel = panel
@@ -99,7 +99,7 @@ final class SoundSafety: ObservableObject {
         if panel == nil { show() }
         let list = ListFormatter.localizedString(byJoining: changes)
         Tones.play(.status)
-        Hotkeys.answer = { [weak self] keep in keep ? self?.keep() : self?.undo() }
+        Hotkeys.setAnswer(for: "sound") { [weak self] keep in keep ? self?.keep() : self?.undo() }
         if panel?.isKeyWindow == true {
             Announcer.say(String(localized: "You changed \(list). Keep this sound setting? Press Return to keep it, or Escape to go back. If you do nothing, it goes back in \(Self.seconds) seconds."))
         } else {

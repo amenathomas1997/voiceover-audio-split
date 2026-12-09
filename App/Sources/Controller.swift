@@ -120,7 +120,8 @@ final class Controller {
         Hotkeys.modifier = preferences.modifier
         KeyMap.update(custom: preferences.customKeys, userCommands: preferences.userCommands)
         Announcer.useSystemVoice = speechSilenced
-        AudioHub.shared.applyMix(othersGain: activeSide == nil ? 1 : gains.others, quiet: quietAll)
+        AudioHub.shared.applyMix(othersGain: activeSide == nil ? 1 : gains.others, quiet: quietAll,
+                                 limit: preferences.volumeLimit ? Mixer.limiterCeiling : nil)
         // (Captions show what speech history hears, so it runs while they are on.)
         SpeechHistory.shared.update(enabled: preferences.speechHistory || Captions.isShowing)
         KeepAudioAwake.update(enabled: preferences.keepAudioAwake)

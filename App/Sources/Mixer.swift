@@ -18,6 +18,7 @@
 
 import CoreAudio
 import Foundation
+import os
 
 enum Mixer {
     enum Source: Equatable {
@@ -104,7 +105,7 @@ enum Mixer {
     nonisolated(unsafe) private static let channelBase = allocate(UnsafeMutablePointer<Float>?.none, maxChannels)
     nonisolated(unsafe) private static let channelStride = allocate(1, maxChannels)
     /// Bass and treble for each source: low shelf left and right, then high shelf left and right.
-    nonisolated(unsafe) private static let toneFilters = (0..<maxSources * 4).map { _ in Biquad() }
+    nonisolated(unsafe) private static let toneFilters = (0..<maxSources * 4).map { _ in Biquad(takenBetweenPasses: true) }
     nonisolated(unsafe) private static let toneEnabled = allocate(false, maxSources)
     nonisolated(unsafe) private static let toneScratch = allocate(Float(0), maxFrames * 2)
 
@@ -415,6 +416,7 @@ enum Mixer {
                 // Bass and treble, into a stereo copy.
                 for f in 0..<frames {
                     let left = data[f * stride], right = stride > 1 ? data[f * stride + 1] : left
+                    if f == 0 { for filter in 0..<4 { toneFilters[s * 4 + filter].takeWaiting() } }
                     toneScratch[f * 2] = toneFilters[s * 4 + 2].process(toneFilters[s * 4].process(left))
                     toneScratch[f * 2 + 1] = toneFilters[s * 4 + 3].process(toneFilters[s * 4 + 1].process(right))
                 }
@@ -501,6 +503,36 @@ final class Biquad {
     private var b0: Float = 1, b1: Float = 0, b2: Float = 0, a1: Float = 0, a2: Float = 0
     private var x1: Float = 0, x2: Float = 0, y1: Float = 0, y2: Float = 0
 
+    struct Coefficients: Equatable {
+        var b0: Float = 1, b1: Float = 0, b2: Float = 0, a1: Float = 0, a2: Float = 0
+    }
+
+    /// For a filter whose settings change while it is playing (an app's bass and treble).
+    /// Its five numbers were stored one at a time under the running filter, so for a few
+    /// samples it ran with a mixed set and could click. With this, new numbers wait, and
+    /// the sound thread takes all five together at the start of a pass (`takeWaiting`).
+    /// The lock is only ever tried on the sound thread, never waited for.
+    private let lock: OSAllocatedUnfairLock<Void>?
+    private var waiting: Coefficients?
+    private var hasWaiting = false
+    /// What was last asked for (main thread): asking for the same again changes nothing.
+    private var asked: Coefficients?
+
+    init(takenBetweenPasses: Bool = false) {
+        lock = takenBetweenPasses ? OSAllocatedUnfairLock() : nil
+    }
+
+    /// On the sound thread, at the start of a pass: takes new coefficients if any wait.
+    func takeWaiting() {
+        guard hasWaiting, let lock, lock.lockIfAvailable() else { return }
+        let taken = waiting
+        waiting = nil
+        hasWaiting = false
+        lock.unlock()
+        guard let taken else { return }
+        b0 = taken.b0; b1 = taken.b1; b2 = taken.b2; a1 = taken.a1; a2 = taken.a2
+    }
+
     func setHighPass(frequency: Double, sampleRate: Double, q: Double = 0.707) {
         let w = 2 * Double.pi * frequency / sampleRate
         let alpha = sin(w) / (2 * q)
@@ -542,7 +574,17 @@ final class Biquad {
     }
 
     private func set(b0: Double, b1: Double, b2: Double, a1: Double, a2: Double) {
-        self.b0 = Float(b0); self.b1 = Float(b1); self.b2 = Float(b2); self.a1 = Float(a1); self.a2 = Float(a2)
+        guard let lock else {
+            self.b0 = Float(b0); self.b1 = Float(b1); self.b2 = Float(b2); self.a1 = Float(a1); self.a2 = Float(a2)
+            return
+        }
+        let new = Coefficients(b0: Float(b0), b1: Float(b1), b2: Float(b2), a1: Float(a1), a2: Float(a2))
+        guard new != asked else { return }
+        asked = new
+        lock.lock()
+        waiting = new
+        hasWaiting = true
+        lock.unlock()
     }
 
     func process(_ x: Float) -> Float {

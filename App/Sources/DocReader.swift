@@ -206,7 +206,7 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         synthesizer.stopSpeaking(at: .immediate)
         utteranceStart = offset
         position = offset
-        let utterance = AVSpeechUtterance(string: ns.substring(from: offset))
+        let utterance = Announcer.utterance(ns.substring(from: offset)) // Under the volume limit.
         let rate = Float(Preferences.shared.readerRate)
         utterance.rate = AVSpeechUtteranceMinimumSpeechRate
             + (AVSpeechUtteranceMaximumSpeechRate - AVSpeechUtteranceMinimumSpeechRate) * rate

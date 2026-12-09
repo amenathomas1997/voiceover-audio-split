@@ -36,21 +36,70 @@ enum Diagnostics {
         Recent log (last hour):
         \(log ?? recentLog())
 
+        From the copy of the app that its watchdog last started again (kept for a week):
+        \(previousCopy.withLock { $0 })
+
         Settings (no API key, and nothing about you: no hearing profile, sites, apps, labels, markers or scripts):
         \(settings)
         """
     }
 
+    // MARK: What a copy that was started again leaves behind
+
+    /// The log is read from this process alone, so after the watchdog started the app
+    /// again a report showed "Started again by the watchdog" and none of the lines that
+    /// could say why. The copy that is about to be replaced writes its last minutes here.
+    static var lastWordsFile: URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return support.appendingPathComponent("last-restart-log.txt")
+    }
+
+    static func lastWords(reason: String, at date: Date, slowCalls: String, log: String) -> String {
+        [
+            "Started again at \(date.formatted(date: .abbreviated, time: .standard)): \(reason)",
+            "Slow calls made on the main thread: \(slowCalls)",
+            "Its last ten minutes:",
+            log,
+        ].joined(separator: "\n")
+    }
+
+    /// Called by the watchdog, off the main thread, just before it starts the app again.
+    static func leaveLastWords(reason: String) {
+        let text = lastWords(reason: reason, at: Date(), slowCalls: MainThreadRule.summary, log: recentLog(seconds: 600, lines: 200))
+        try? FileManager.default.createDirectory(at: lastWordsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? text.write(to: lastWordsFile, atomically: true, encoding: .utf8)
+    }
+
+    /// What the earlier copy left, read once as the app starts.
+    private static let previousCopy = OSAllocatedUnfairLock(initialState: "(none)")
+
+    /// What to show of a file left at `written`: its text for a week, nothing after.
+    static func previous(text: String?, written: Date?, now: Date = Date()) -> String {
+        guard let text, !text.isEmpty, let written, now.timeIntervalSince(written) < 7 * 86_400 else { return "(none)" }
+        return text
+    }
+
+    /// Reads what the earlier copy left. Off the main thread, as the app starts.
+    static func readLastWords() {
+        DispatchQueue.global(qos: .utility).async {
+            let values = try? lastWordsFile.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+            let text = (values?.fileSize ?? 0) < 200_000 ? try? String(contentsOf: lastWordsFile, encoding: .utf8) : nil
+            let shown = previous(text: text, written: values?.contentModificationDate)
+            previousCopy.withLock { $0 = shown }
+        }
+    }
+
     /// This app's own log entries from the last hour.
-    private static func recentLog() -> String {
+    private static func recentLog(seconds: TimeInterval = 3600, lines count: Int = 400) -> String {
         guard let store = try? OSLogStore(scope: .currentProcessIdentifier) else { return "unavailable" }
-        let start = store.position(date: Date().addingTimeInterval(-3600))
+        let start = store.position(date: Date().addingTimeInterval(-seconds))
         let entries = (try? store.getEntries(at: start, matching: NSPredicate(
             format: "subsystem == %@", "com.fullcircleat.VoiceOverAudioSplit"))) ?? AnySequence([])
         let lines = entries.compactMap { $0 as? OSLogEntryLog }.map {
             "\($0.date.formatted(date: .omitted, time: .standard)) \($0.composedMessage)"
         }
-        return lines.isEmpty ? "(no entries)" : lines.suffix(400).joined(separator: "\n")
+        return lines.isEmpty ? "(no entries)" : lines.suffix(count).joined(separator: "\n")
     }
 
     @MainActor

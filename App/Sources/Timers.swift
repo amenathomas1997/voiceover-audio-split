@@ -32,6 +32,17 @@ enum ReminderParser {
     private static let timerWords: Set<String> = ["timer", "timers", "countdown", "temporizador", "temporizadores",
                                                   "minuteur", "minuterie", "chrono"]
     private static let alarmWords: Set<String> = ["alarm", "alarma", "alarme", "wecker"]
+    /// Whether a command has one of the words a timer or reminder starts with: the words
+    /// this parser itself goes by. (The voice commands kept a list of their own, without
+    /// "alarm", "countdown", "recordarme" or "erinner mich": said, those never got here.)
+    static func mayBeOne(_ text: String) -> Bool {
+        let words = tokenize(text).keys
+        if words.contains(where: { timerWords.contains($0) || alarmWords.contains($0) }) { return true }
+        return triggers.contains { trigger in
+            words.indices.contains { words[$0...].starts(with: trigger) }
+        }
+    }
+
     private static let triggers: [[String]] = [
         ["remind", "me"], ["reminder"], ["remind"],
         ["recuerdame"], ["recordatorio"], ["recordarme"],
@@ -557,10 +568,22 @@ final class Reminders: ObservableObject {
     private let settle: TimeInterval
     private var quietUntil = Date.distantPast
 
+    /// Reminders said while nobody was at the Mac (the screen locked, or asleep), kept
+    /// until someone is back. One that came due then was spoken once to an empty room
+    /// and was gone: nothing was said on the return, and the notification was filed
+    /// without a sound. They are still said at their time, since a locked screen doesn't
+    /// mean nobody is listening (a kitchen timer), and said again as missed on the return.
+    private(set) var saidWhileAway: [Reminder] = []
+    static let awayKey = "remindersSaidWhileAway"
+    private let isAway: () -> Bool
+
     init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent,
          announce: @escaping (String) -> Void = Announcer.say, sound: @escaping (Tone) -> Void = Tones.play,
-         deliver: ((_ due: [Reminder], _ missed: [Reminder]) -> Void)? = nil, settle: TimeInterval = 0) {
+         deliver: ((_ due: [Reminder], _ missed: [Reminder]) -> Void)? = nil, settle: TimeInterval = 0,
+         isAway: @escaping () -> Bool = { Away.isAway }) {
         self.settle = settle
+        self.isAway = isAway
+        saidWhileAway = defaults.data(forKey: Self.awayKey).flatMap { JSONDecoder().decodeList(Reminder.self, from: $0) } ?? []
         self.defaults = defaults
         self.now = now
         self.calendar = calendar
@@ -583,6 +606,28 @@ final class Reminders: ObservableObject {
         NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
             self?.checkDue()
         }
+        // Back at the Mac: what was said to nobody is said again, once headphones and
+        // VoiceOver have had the same time to settle as after waking.
+        NotificationCenter.default.addObserver(forName: Away.cameBack, object: nil, queue: .main) { [weak self] _ in
+            self?.sayHeldAfterSettling()
+        }
+        sayHeldAfterSettling() // Left from a run of the app that ended while nobody was there.
+    }
+
+    private func sayHeldAfterSettling() {
+        guard !saidWhileAway.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + settle + 0.2) { [weak self] in self?.sayHeld() }
+    }
+
+    /// Says again, as missed, what came due while nobody was at the Mac. Spoken only: its
+    /// notification was posted at the time.
+    func sayHeld() {
+        guard !isAway(), !saidWhileAway.isEmpty else { return }
+        let held = saidWhileAway
+        saidWhileAway = []
+        defaults.removeObject(forKey: Self.awayKey)
+        sound(.device)
+        announce(dueText(due: [], missed: held))
     }
 
     // MARK: Adding
@@ -713,6 +758,10 @@ final class Reminders: ObservableObject {
             save()
             let missed = due.filter { current.timeIntervalSince($0.due) > Self.lateAfter }
             deliver(due.filter { current.timeIntervalSince($0.due) <= Self.lateAfter }, missed)
+            if isAway() {
+                saidWhileAway = Array((saidWhileAway + due).suffix(50))
+                if let data = try? JSONEncoder().encode(saidWhileAway) { defaults.set(data, forKey: Self.awayKey) }
+            }
         }
         schedule()
     }

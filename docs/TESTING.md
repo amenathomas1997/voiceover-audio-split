@@ -143,6 +143,20 @@ Lessons, practice and typing (third batch):
 - [ ] On a French keyboard (System Settings, Keyboard, Input Sources, add French): Settings, Keys names the keys as that keyboard has them; "Cancel a dialog, Command Period" in the lessons is accepted with Shift; after the layer key, Shift with the colon key lists the keys.
 - [ ] Settings, Sound, with speech set to a device that is not connected: the "Play speech on" pop-up reads "The device you chose, not connected now".
 
+Voice commands, being away, and the app's own sounds (fourth batch):
+
+- [ ] Answer by key: say "Audio Split, restart VoiceOver". It asks "Restart VoiceOver?" and names the two keys. Press your shortcut key with Escape: it says it was cancelled. Ask again and press the shortcut key with Return: VoiceOver restarts. Ask again and say nothing: it waits about twenty seconds before giving up.
+- [ ] With a call playing through the loudspeakers (no headphones): the same question says a spoken yes can't be taken and waits for the keys. Return with the shortcut key answers it.
+- [ ] Say "Audio Split, turn off call captions" with captions off: it says they are off, and they stay off. Say "Audio Split, stop watching" with no window watched: it says no window is being watched.
+- [ ] Say "Audio Split, mute me" outside a meeting: it answers for the meeting (no meeting found), and the Mac's microphone is not muted. "Audio Split, mute my microphone" mutes the microphone.
+- [ ] Say "Audio Split, remind me in 1.5 hours to call the café": the reminder is set for an hour and a half, and its text keeps the accent. Say "Audio Split, set an alarm for" and a time: it is set.
+- [ ] Set a timer for two minutes and lock the screen. Unlock it after three minutes: a tone, then the timer is said as missed, once.
+- [ ] Start Watch This Window on a Terminal window that prints a line every few seconds, and lock the screen for a minute: nothing is read at the lock screen. Unlock: the watch is still on and reads the new lines.
+- [ ] Keep Audio Awake on, with a Bluetooth headset: lock the screen and leave it for twelve minutes. The log says it is resting, and the headset may sleep. Unlock: VoiceOver's first words are whole again within a few seconds.
+- [ ] Volume limit at 24 decibels below full volume, Mac volume high: play a station in the Audio Hub. It is no louder than VoiceOver. A tone (turn the split off and on) and the Mac's own voice (Settings, with VoiceOver off) are no louder either.
+- [ ] Give an app a bass setting and move the stepper while that app plays music: no click.
+- [ ] Call captions on during a call; close the lid for a minute and open it: captions show again for what is said next. (The log says so if the capture was built again.)
+
 ## Staying alive
 
 These are the faults that once left the app stuck, slow, or starting itself again. Each takes a minute or two.

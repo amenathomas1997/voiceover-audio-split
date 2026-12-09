@@ -56,9 +56,9 @@ enum Announcer {
             }
             DispatchQueue.main.async {
                 synthesizer.stopSpeaking(at: .immediate)
-                synthesizer.speak(AVSpeechUtterance(string: text))
+                synthesizer.speak(utterance(text))
                 // Said after the announcement itself, by the same voice.
-                if let notice { synthesizer.speak(AVSpeechUtterance(string: notice)) }
+                if let notice { synthesizer.speak(utterance(notice)) }
             }
         }
     }
@@ -266,8 +266,23 @@ enum Announcer {
         guard !UnderTests.isOn else { return }
         DispatchQueue.main.async {
             synthesizer.stopSpeaking(at: .immediate)
-            synthesizer.speak(AVSpeechUtterance(string: text))
+            synthesizer.speak(utterance(text))
         }
+    }
+
+    /// How loud the Mac's own voice speaks, of full volume: no louder than the volume
+    /// limit's ceiling (nil while the limit is off). The app's own sound never passes
+    /// through the limiter, so with a low limit, and the Mac's volume set high to suit it,
+    /// this voice came out far louder than everything else.
+    static func voiceVolume(limit: Float?) -> Float {
+        max(0, min(1, limit ?? 1))
+    }
+
+    /// Words for the Mac's own voice, at the loudness the volume limit allows.
+    static func utterance(_ text: String) -> AVSpeechUtterance {
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.volume = voiceVolume(limit: Mixer.limiterEnabled ? Mixer.limiterCeiling : nil)
+        return utterance
     }
 
     /// For the setup guide: tries to speak through VoiceOver and reports whether it worked.

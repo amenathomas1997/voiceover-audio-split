@@ -292,14 +292,28 @@ final class AudioHub: ObservableObject {
         player.seek(to: target)
     }
 
-    /// Called by the Controller when the balance or quiet mode changes.
-    func applyMix(othersGain: Float, quiet: Bool) {
+    /// Called by the Controller when the balance, quiet mode or the volume limit changes.
+    /// `limit` is the limit's ceiling (1 is full volume), nil while the limit is off.
+    func applyMix(othersGain: Float, quiet: Bool, limit: Float? = nil) {
         mixGain = quiet ? 0 : othersGain
+        self.limit = limit
         applyVolume()
     }
 
+    /// The volume limit's ceiling, nil while it is off.
+    private var limit: Float?
+
+    /// How loud the player is set. The app's own sound never passes through the limiter
+    /// (an app can't capture itself without hearing itself twice), so a station played
+    /// here came out at up to 0.8 of full volume whatever the limit: with the limit at
+    /// 24 decibels down, about 20 decibels louder than anything else. Held at the ceiling,
+    /// the hub can never be louder than the limit allows; it errs on the quiet side.
+    static func playerVolume(volume: Float, mixGain: Float, limit: Float?) -> Float {
+        min(volume * mixGain, limit ?? 1)
+    }
+
     private func applyVolume() {
-        if hasPlayer { player.volume = volume * mixGain }
+        if hasPlayer { player.volume = Self.playerVolume(volume: volume, mixGain: mixGain, limit: limit) }
     }
 
     // MARK: Network

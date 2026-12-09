@@ -88,6 +88,10 @@ final class ScreenWatch {
             while !Task.isCancelled {
                 try await Task.sleep(for: .seconds(Self.seconds))
                 guard !Task.isCancelled else { return }
+                // Nobody there (the screen locked, the Mac asleep): no look, and not a
+                // failed one. The watch either ended after three failed looks, saying so
+                // to nobody, or beeped and read the window's new lines at the lock screen.
+                guard !Away.isAway else { continue }
                 guard Date().timeIntervalSince(began) < Self.limit else {
                     return stop(saying: String(localized: "Stopped watching the window after 15 minutes. Use the command again to carry on."))
                 }

@@ -32,6 +32,19 @@ enum KeepAudioAwake {
     nonisolated(unsafe) private static var triesLeft = 0
     static let tries = 6
 
+    /// With nobody at the Mac for this long, the silence rests. It flowed all night behind
+    /// a locked screen: the headset never slept, and macOS holds off its own sleep while
+    /// any sound is going out, so a MacBook left open on battery stayed awake. Not at
+    /// once: someone back within minutes should not find the first words cut off, and
+    /// the lock screen is itself read by VoiceOver.
+    static let restsAfter: TimeInterval = 600
+    nonisolated(unsafe) private static var awaySince: Date?
+
+    /// Whether the silence rests now.
+    static func rests(awaySince: Date?, now: Date = Date()) -> Bool {
+        awaySince.map { now.timeIntervalSince($0) >= restsAfter } ?? false
+    }
+
     static func update(enabled: Bool) {
         queue.async {
             wanted = enabled
@@ -68,10 +81,29 @@ enum KeepAudioAwake {
                 followSoon(after: 0.5)
             }
         }
+        NotificationCenter.default.addObserver(forName: Away.wentAway, object: nil, queue: nil) { _ in
+            queue.async {
+                awaySince = Date()
+                queue.asyncAfter(deadline: .now() + restsAfter + 1) { follow() }
+            }
+        }
+        NotificationCenter.default.addObserver(forName: Away.cameBack, object: nil, queue: nil) { _ in
+            queue.async {
+                awaySince = nil
+                triesLeft = tries
+                followSoon(after: 0.5)
+            }
+        }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: nil
         ) { _ in
             queue.async {
+                // Woken behind the lock screen: someone is probably about to unlock it,
+                // with VoiceOver reading the password field. The silence has its time again.
+                if awaySince != nil {
+                    awaySince = Date()
+                    queue.asyncAfter(deadline: .now() + restsAfter + 1) { follow() }
+                }
                 triesLeft = tries
                 followSoon(after: 3)
                 // A few seconds on, note in the log whether the silence is flowing again.
@@ -103,6 +135,10 @@ enum KeepAudioAwake {
         pending?.cancel()
         pending = nil
         guard wanted else { return stop() }
+        if rests(awaySince: awaySince) {
+            if proc != nil { log("Keep audio awake: resting, nobody has been at the Mac for ten minutes.") }
+            return stop()
+        }
         let output = defaultOutputDevice()
         if proc != nil, output == device, readValue(device, kAudioDevicePropertyDeviceIsAlive, default: UInt32(0)) != 0 { return }
         stop()

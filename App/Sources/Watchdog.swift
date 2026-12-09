@@ -297,6 +297,14 @@ enum Watchdog {
         }
         restarting = true
         log("The app has stopped working (\(reason.rawValue)); starting it again.")
+        // What this copy has to say, for the next one's diagnostics report. On a queue of
+        // its own and waited for three seconds at most: nothing may hold up the restart.
+        let written = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            Diagnostics.leaveLastWords(reason: reason.rawValue)
+            written.signal()
+        }
+        _ = written.wait(timeout: .now() + 3)
         defaults.set(now, forKey: restartedAtKey)
         defaults.set(reason.rawValue, forKey: reasonKey)
         CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)

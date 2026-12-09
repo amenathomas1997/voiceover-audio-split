@@ -183,9 +183,28 @@ final class CallCaptions: ObservableObject {
         }
     }
 
+    /// Whether the capture built last worked, what it had delivered at the last look, and
+    /// how often in a row it was built again for delivering nothing.
+    private var captureWorks = false
+    private var passesAtLook = UInt64.max
+    private var stalledRebuilds = 0
+
+    /// A capture that worked, with a call going on, and not one pass since the last look:
+    /// it has stopped delivering. That can happen across sleep with nothing else changed
+    /// (the sound split checks for the same), and captions then stayed on and showed
+    /// nothing for the next call, without a word.
+    nonisolated static func hasStalled(works: Bool, callOn: Bool, passes: UInt64, before: UInt64, rebuilds: Int) -> Bool {
+        works && callOn && passes == before && rebuilds < 3
+    }
+
     private func captured(_ processes: Set<AudioObjectID>, callOn: Bool, output: AudioObjectID, rate: Float64) {
         looking = false
         guard isRunning else { return }
+        let passes = sound.passes.withLock { $0 }
+        let stalled = Self.hasStalled(works: captureWorks, callOn: callOn, passes: passes, before: passesAtLook, rebuilds: stalledRebuilds)
+        // Sound came since the last look (and there was a last look): it works again.
+        if passesAtLook != .max, passes != passesAtLook { stalledRebuilds = 0 }
+        passesAtLook = passes
         if callOn { lastSign = Date() }
         if Self.shouldEnd(lastSign: lastSign, callOn: callOn) {
             log("Call captions: no call app has had its sound running, and nobody has spoken, for \(Int(Self.quietLimit / 60)) minutes; turning off.")
@@ -194,11 +213,16 @@ final class CallCaptions: ObservableObject {
         // The capture is tied to the output device and its rate. Checked only against the
         // processes, captions went garbled or stopped when either changed mid-call, and a
         // capture that had failed was never tried again.
-        guard processes != tapped || (!processes.isEmpty && (output != builtOutput || rate != builtRate)) else { return }
+        guard stalled || processes != tapped || (!processes.isEmpty && (output != builtOutput || rate != builtRate)) else { return }
+        if stalled {
+            stalledRebuilds += 1
+            log("Call captions: the capture has stopped delivering; building it again (\(stalledRebuilds)).")
+        }
         // Remembered whether or not it works, so the same set isn't retried every few seconds.
         tapped = processes
         builtOutput = output
         builtRate = rate
+        captureWorks = false
         guard !processes.isEmpty else { return sound.stop() }
         let count = processes.count
         // Built off the main thread; the answer comes back here.
@@ -206,6 +230,8 @@ final class CallCaptions: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self, self.isRunning, self.tapped == processes else { return }
                 if worked {
+                    self.captureWorks = true
+                    self.passesAtLook = .max // Its first look compares with nothing.
                     log("Call captions: listening to \(count) call process(es).")
                 } else {
                     Announcer.say(String(localized: "Call captions couldn't hear the call. Allow VoiceOver Audio Split in System Settings, Privacy and Security, Screen and System Audio Recording."))
@@ -311,6 +337,8 @@ private final class CallSound: @unchecked Sendable {
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var aggregate = AudioObjectID(kAudioObjectUnknown)
     private var ioProc: AudioDeviceIOProcID?
+    /// Counts every pass of sound delivered, so a capture that has stopped can be seen.
+    let passes = OSAllocatedUnfairLock(initialState: UInt64(0))
 
     init(request: OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>) { self.request = request }
 
@@ -361,7 +389,9 @@ private final class CallSound: @unchecked Sendable {
             throw SplitError("no audio format")
         }
         let current = request
+        let counter = passes
         try check(AudioDeviceCreateIOProcIDWithBlock(&ioProc, aggregate, io) { _, input, _, output, _ in
+            counter.withLock { $0 &+= 1 }
             // Leave the speakers alone: this device only listens.
             for buffer in UnsafeMutableAudioBufferListPointer(output) {
                 if let data = buffer.mData { memset(data, 0, Int(buffer.mDataByteSize)) }

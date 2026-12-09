@@ -104,6 +104,23 @@ enum Hotkeys {
             shared.withLockUnchecked { $0.answerWaiting = waiting }
         }
     }
+    /// Whose question the answer keys belong to ("" for nobody's): a sound change to keep
+    /// or undo, or a question asked aloud. Main thread.
+    nonisolated(unsafe) private(set) static var answerOwner = ""
+
+    /// Gives the answer keys to `owner`'s question.
+    static func setAnswer(for owner: String, _ handler: @escaping (Bool) -> Void) {
+        answerOwner = owner
+        answer = handler
+    }
+
+    /// Lets go of the answer keys, if they are still this owner's.
+    static func clearAnswer(of owner: String) {
+        guard answerOwner == owner else { return }
+        answerOwner = ""
+        answer = nil
+    }
+
     /// Whether the app's own menu, opened with its key, is up. While it is, the app's
     /// shortcuts are not taken: the keys are the menu's, and a shortcut then is most likely
     /// a finger that slipped. (Seen on 8 December 2026 in the log of the developer's Mac:

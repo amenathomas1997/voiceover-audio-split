@@ -13,7 +13,11 @@ itself, so that none of them comes back unnoticed:
   * a question about what is at a place on the screen, asked past the function that first
     looks whether the place is in one of the app's own windows (answered inside the app on
     the asking thread, such a question ended the app), and a sound handed to a player
-    without being kept (the sound system read one that had been freed).
+    without being kept (the sound system read one that had been freed);
+  * a sum of six or more parts in one statement, in the app or its tests. The compiler
+    on the build machine is older than the one on a developer's Mac and gives up on
+    these ("unable to type-check this expression in reasonable time"): the tests did
+    not build there for three pushes, while they passed here.
 
 Run from the repository root; exits 1 and lists problems if any."""
 
@@ -22,6 +26,9 @@ import re
 import sys
 
 SOURCES = pathlib.Path("App/Sources")
+TESTS = pathlib.Path("App/Tests")
+# The most parts one statement may add up, less one (the number of " + " in it).
+MOST_PLUSES = 5
 
 # What may appear where, and how many times at most. A file not listed may not use it.
 LIMITS = {
@@ -97,8 +104,29 @@ def code_lines(text):
             yield number, code
 
 
+def long_sums(text):
+    """The statements that add up too many parts: (line, how many " + ")."""
+    statements = []
+    for number, line in code_lines(text):
+        stripped = line.strip()
+        if statements and (stripped.startswith("+ ") or statements[-1][1].endswith(" +")):
+            statements[-1] = (statements[-1][0], statements[-1][1] + " " + stripped)
+        else:
+            statements.append((number, stripped))
+    for number, statement in statements:
+        # A plus sign inside a quoted text adds nothing up.
+        bare = re.sub(r'#"(?:.*?)"#', '""', statement)
+        bare = re.sub(r'"(?:\\.|[^"\\])*"', '""', bare)
+        if bare.count(" + ") > MOST_PLUSES:
+            yield number, bare.count(" + ")
+
+
 def main():
     problems = []
+    for path in sorted(list(SOURCES.glob("*.swift")) + list(TESTS.glob("*.swift"))):
+        for number, pluses in long_sums(path.read_text(encoding="utf-8")):
+            problems.append(f"{path}:{number}: one statement adds up {pluses + 1} parts. The compiler on the build "
+                            "machine gives up on long sums: build the value in steps, or join a list of parts.")
     for path in sorted(SOURCES.glob("*.swift")):
         lines = list(code_lines(path.read_text(encoding="utf-8")))
         code = "\n".join(line for _, line in lines)

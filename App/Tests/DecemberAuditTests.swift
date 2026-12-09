@@ -341,29 +341,51 @@ final class DecemberAuditMeetingTests: XCTestCase {
 
 final class DecemberAuditDocumentTests: XCTestCase {
     /// A zip of files stored without compression, as the app's reader takes them.
+    /// (Built from lists of parts, not long sums: the compiler on the build machine gave
+    /// up on a sum of a dozen arrays, and the tests never ran there.)
     static func zip(_ files: [(name: String, text: String)]) -> Data {
         func u16(_ value: Int) -> [UInt8] { [UInt8(value & 0xff), UInt8(value >> 8 & 0xff)] }
-        func u32(_ value: Int) -> [UInt8] { u16(value & 0xffff) + u16(value >> 16 & 0xffff) }
-        var body: [UInt8] = [], directory: [UInt8] = []
-        for file in files {
-            let name = Array(file.name.utf8), data = Array(file.text.utf8)
-            let offset = body.count
-            body += [0x50, 0x4b, 0x03, 0x04] + u16(10) + u16(0) + u16(0) + u16(0) + u16(0) + u32(0) + u32(data.count) + u32(data.count)
-                + u16(name.count) + u16(0) + name + data
-            directory += [0x50, 0x4b, 0x01, 0x02] + u16(20) + u16(10) + u16(0) + u16(0) + u16(0) + u16(0) + u32(0) + u32(data.count) + u32(data.count)
-                + u16(name.count) + u16(0) + u16(0) + u16(0) + u16(0) + u32(0) + u32(offset) + name
+        func u32(_ value: Int) -> [UInt8] {
+            var bytes = u16(value & 0xffff)
+            bytes.append(contentsOf: u16(value >> 16 & 0xffff))
+            return bytes
         }
-        let end: [UInt8] = [0x50, 0x4b, 0x05, 0x06] + u16(0) + u16(0) + u16(files.count) + u16(files.count)
-            + u32(directory.count) + u32(body.count) + u16(0)
-        return Data(body + directory + end)
+        func joined(_ parts: [[UInt8]]) -> [UInt8] { Array(parts.joined()) }
+        var body: [UInt8] = []
+        var directory: [UInt8] = []
+        for file in files {
+            let name: [UInt8] = Array(file.name.utf8)
+            let data: [UInt8] = Array(file.text.utf8)
+            let offset = body.count
+            let size: [UInt8] = u32(data.count)
+            let zero16: [UInt8] = u16(0)
+            let zero32: [UInt8] = u32(0)
+            let local: [[UInt8]] = [[0x50, 0x4b, 0x03, 0x04], u16(10), zero16, zero16, zero16, zero16, zero32, size, size,
+                                    u16(name.count), zero16, name, data]
+            body.append(contentsOf: joined(local))
+            let central: [[UInt8]] = [[0x50, 0x4b, 0x01, 0x02], u16(20), u16(10), zero16, zero16, zero16, zero16, zero32, size, size,
+                                      u16(name.count), zero16, zero16, zero16, zero16, zero32, u32(offset), name]
+            directory.append(contentsOf: joined(central))
+        }
+        let end: [[UInt8]] = [[0x50, 0x4b, 0x05, 0x06], u16(0), u16(0), u16(files.count), u16(files.count),
+                              u32(directory.count), u32(body.count), u16(0)]
+        var all = body
+        all.append(contentsOf: directory)
+        all.append(contentsOf: joined(end))
+        return Data(all)
     }
 
     private let picture = #"<w:document xmlns:w="w"><w:body><w:p><w:r><w:drawing><wp:docPr id="1" name="Picture 1"/></w:drawing></w:r></w:p></w:body></w:document>"#
     private func relationships(_ target: String) -> String {
-        #"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#
-            + #"<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>"#
-            + #"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target=""# + target + #""/>"#
-            + "</Relationships>"
+        let parts: [String] = [
+            #"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#,
+            #"<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>"#,
+            #"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target=""#,
+            target,
+            #""/>"#,
+            "</Relationships>",
+        ]
+        return parts.joined()
     }
 
     func testTheZipMadeHereIsReadByTheApp() throws {
@@ -678,5 +700,236 @@ final class DecemberAuditLessonTests: XCTestCase {
         XCTAssertTrue(SettingsView.needsRow(saved: "airpods", connected: ["built-in"]))
         XCTAssertFalse(SettingsView.needsRow(saved: "airpods", connected: ["built-in", "airpods"]))
         XCTAssertFalse(SettingsView.needsRow(saved: "", connected: ["built-in"]), "the same device as other sounds")
+    }
+}
+
+final class DecemberAuditVoiceTests: XCTestCase {
+    /// A reminder set by voice was handed the flattened command: "appeler l'école" was
+    /// kept and later said as "appeler l ecole", and "1.5 hours" was not understood.
+    func testAReminderGetsTheWordsAsTheyWereHeard() throws {
+        XCTAssertEqual(VoiceCommands.heard(after: "Audio Split, rappelle-moi dans 1.5 heures d'appeler l'école"),
+                       "rappelle-moi dans 1.5 heures d'appeler l'école")
+        // What follows the last "Audio Split" is the command, as with `command(after:)`.
+        XCTAssertEqual(VoiceCommands.heard(after: "audio split what time is it. Audio Split: set a timer for 10 minutes"),
+                       "set a timer for 10 minutes")
+        XCTAssertEqual(VoiceCommands.heard(after: "Audio Split"), "")
+        XCTAssertNil(VoiceCommands.heard(after: "set a timer for 10 minutes"))
+
+        let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let heard = try XCTUnwrap(VoiceCommands.heard(after: "Audio Split, remind me in 1.5 hours to call l'école"))
+        let reminder = try XCTUnwrap(ReminderParser.parse(heard, now: now, calendar: .current))
+        XCTAssertEqual(reminder.due.timeIntervalSince(now), 5400, accuracy: 1)
+        XCTAssertEqual(reminder.message, "call l'école")
+    }
+
+    /// The voice commands kept a list of their own of the words a timer or reminder starts
+    /// with, shorter than the parser's: "alarm" and "countdown" never reached the parser.
+    func testEveryWordTheReminderParserKnowsReachesIt() {
+        for said in ["set an alarm for 7", "start a countdown of 5 minutes", "pon una alarma a las 7", "recordarme en 10 minutos llamar",
+                     "erinner mich in 5 minuten", "rappelle moi dans 5 minutes", "mets un minuteur de 5 minutes", "stell den wecker auf 7"] {
+            XCTAssertTrue(VoiceCommands.isReminder(said), said)
+        }
+        for said in ["what time is it", "mute me", "read the window", "speech left"] {
+            XCTAssertFalse(VoiceCommands.isReminder(said), said)
+        }
+    }
+
+    /// "Mute me" belonged to the microphone and to the meeting; "stop watching" was a way
+    /// to say "watch this window". The first in the list won, whatever was meant.
+    func testNoPhraseBelongsToTwoCommands() {
+        var owner: [String: Int] = [:]
+        let all = VoiceCommands.all
+        for (index, action) in all.enumerated() {
+            for phrase in Set(action.phrases) {
+                if let other = owner[phrase] {
+                    XCTFail("\"\(phrase)\" is a phrase of \"\(all[other].name)\" and of \"\(action.name)\"")
+                }
+                owner[phrase] = index
+            }
+        }
+        XCTAssertGreaterThan(owner.count, 150)
+    }
+
+    /// On, off and stop go to the state asked for. As phrases of a switch, "turn off call
+    /// captions" said with captions off turned them on, and "stop watching" began a watch.
+    func testOnOffAndStopAreCommandsOfTheirOwn() {
+        let all = VoiceCommands.all
+        func phrases(_ said: String) -> [String] { VoiceCommands.match(said, in: all)?.phrases ?? [] }
+        XCTAssertTrue(phrases("turn off call captions").contains("turn off call captions"))
+        XCTAssertFalse(phrases("turn off call captions").contains("call captions"))
+        XCTAssertTrue(phrases("please turn on call captions").contains("turn on call captions"))
+        XCTAssertFalse(phrases("turn on call captions").contains("turn off call captions"))
+        XCTAssertTrue(phrases("call captions").contains("call captions"), "said alone, it still switches")
+        XCTAssertTrue(phrases("stop watching").contains("stop watching"))
+        XCTAssertFalse(phrases("stop watching").contains("watch this window"))
+        XCTAssertTrue(phrases("watch this window").contains("watch this window"))
+        XCTAssertEqual(VoiceCommands.match("stop watching", in: all)?.listed, false, "one name in What Can I Say")
+        // The meeting's mute and the microphone's are told apart by their words.
+        XCTAssertTrue(phrases("mute me").contains("mute the meeting"))
+        XCTAssertFalse(phrases("unmute my microphone").contains("unmute me"))
+    }
+
+    /// A question asked aloud can be answered with the shortcut key and Return or Escape.
+    /// The keys belong to one question at a time: another one ending leaves them alone.
+    func testTheAnswerKeysBelongToOneQuestion() throws {
+        try XCTSkipIf(!Hotkeys.answerOwner.isEmpty, "a question is open")
+        defer { Hotkeys.clearAnswer(of: "audit one"); Hotkeys.clearAnswer(of: "audit two") }
+        var answers: [Bool] = []
+        Hotkeys.setAnswer(for: "audit one") { answers.append($0) }
+        XCTAssertEqual(Hotkeys.answerOwner, "audit one")
+        Hotkeys.clearAnswer(of: "audit two")
+        XCTAssertNotNil(Hotkeys.answer, "the keys were taken from a question that is still open")
+        Hotkeys.answer?(true)
+        XCTAssertEqual(answers, [true])
+        Hotkeys.clearAnswer(of: "audit one")
+        XCTAssertNil(Hotkeys.answer)
+        XCTAssertEqual(Hotkeys.answerOwner, "")
+        XCTAssertGreaterThanOrEqual(VoiceCommand.answerTime, 20, "time to answer, WCAG 2.2.1")
+    }
+}
+
+final class DecemberAuditAwayTests: XCTestCase {
+    private let suite = "DecemberAuditTests.away"
+    private var defaults: UserDefaults!
+    private var clock = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    private var away = true
+    private var spoken: [String] = []
+    private var delivered = 0
+
+    override func setUp() {
+        defaults = UserDefaults(suiteName: suite)
+        defaults.removePersistentDomain(forName: suite)
+        away = true
+        spoken = []
+        delivered = 0
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    private func makeModel() -> Reminders {
+        Reminders(defaults: defaults, now: { [unowned self] in clock }, calendar: .current,
+                  announce: { [unowned self] in spoken.append($0) }, sound: { _ in },
+                  deliver: { [unowned self] _, _ in delivered += 1 }, isAway: { [unowned self] in away })
+    }
+
+    /// A reminder that came due behind a locked screen was said to nobody and was gone.
+    func testAReminderSaidToNobodyIsSaidAgainOnReturn() {
+        let model = makeModel()
+        model.handle("remind me in 1 minute to take the bread out")
+        clock += 61
+        model.checkDue()
+        XCTAssertEqual(delivered, 1, "it is still said and posted at its time: someone may be near")
+        XCTAssertEqual(model.saidWhileAway.map(\.message), ["take the bread out"])
+        spoken = []
+        model.sayHeld()
+        XCTAssertTrue(spoken.isEmpty, "nobody is back yet")
+
+        // The app ended in the meantime (a restart, an update): the next copy still has it.
+        let next = makeModel()
+        XCTAssertEqual(next.saidWhileAway.map(\.message), ["take the bread out"])
+        away = false
+        next.sayHeld()
+        XCTAssertEqual(spoken.count, 1)
+        XCTAssertTrue(spoken.first?.contains("take the bread out") == true, spoken.first ?? "")
+        XCTAssertTrue(next.saidWhileAway.isEmpty)
+        XCTAssertNil(defaults.data(forKey: Reminders.awayKey))
+        next.sayHeld()
+        XCTAssertEqual(spoken.count, 1, "said once")
+    }
+
+    func testAReminderHeardAtTheMacIsNotKept() {
+        away = false
+        let model = makeModel()
+        model.handle("set a timer for 1 minute")
+        clock += 61
+        model.checkDue()
+        XCTAssertEqual(delivered, 1)
+        XCTAssertTrue(model.saidWhileAway.isEmpty)
+    }
+
+    /// Keep Audio Awake played its silence all night behind a locked screen, which also
+    /// keeps a MacBook from sleeping. It rests after ten minutes with nobody there.
+    func testKeepAudioAwakeRestsWhenNobodyHasBeenThereForTenMinutes() {
+        let now = Date()
+        XCTAssertFalse(KeepAudioAwake.rests(awaySince: nil, now: now), "someone is there")
+        XCTAssertFalse(KeepAudioAwake.rests(awaySince: now.addingTimeInterval(-60), now: now), "back in a minute: no first words cut off")
+        XCTAssertFalse(KeepAudioAwake.rests(awaySince: now.addingTimeInterval(-599), now: now))
+        XCTAssertTrue(KeepAudioAwake.rests(awaySince: now.addingTimeInterval(-600), now: now))
+        XCTAssertTrue(KeepAudioAwake.rests(awaySince: now.addingTimeInterval(-8 * 3600), now: now))
+    }
+
+    /// After the watchdog started the app again, a report had none of the lines that
+    /// could say why: the log is read from the running copy alone.
+    func testACopyThatIsStartedAgainLeavesItsLastLines() {
+        let at = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let left = Diagnostics.lastWords(reason: "the main thread did not answer", at: at, slowCalls: "none", log: "line one\nline two")
+        XCTAssertTrue(left.contains("the main thread did not answer"))
+        XCTAssertTrue(left.hasSuffix("line one\nline two"))
+        // Shown for a week, then not: an old restart explains nothing about today.
+        XCTAssertEqual(Diagnostics.previous(text: left, written: at, now: at.addingTimeInterval(6 * 86_400)), left)
+        XCTAssertEqual(Diagnostics.previous(text: left, written: at, now: at.addingTimeInterval(8 * 86_400)), "(none)")
+        XCTAssertEqual(Diagnostics.previous(text: nil, written: nil), "(none)")
+        XCTAssertEqual(Diagnostics.previous(text: "", written: at, now: at), "(none)")
+        XCTAssertTrue(Diagnostics.report(log: "x").contains("From the copy of the app that its watchdog last started again"))
+        XCTAssertTrue(Diagnostics.lastWordsFile.path.contains("Application Support"))
+    }
+}
+
+final class DecemberAuditOwnSoundTests: XCTestCase {
+    /// The app's own sound never passes through the limiter. With the limit at 24 decibels
+    /// down, a station in the Audio Hub played about 20 decibels louder than all else.
+    func testTheAudioHubStaysUnderTheVolumeLimit() {
+        XCTAssertEqual(AudioHub.playerVolume(volume: 0.8, mixGain: 1, limit: nil), 0.8)
+        let low = powf(10, -24.0 / 20)
+        XCTAssertEqual(AudioHub.playerVolume(volume: 0.8, mixGain: 1, limit: low), low)
+        XCTAssertEqual(AudioHub.playerVolume(volume: 1, mixGain: 1, limit: 0.5), 0.5)
+        // Already under it: left as set.
+        XCTAssertEqual(AudioHub.playerVolume(volume: 0.8, mixGain: 0.5, limit: 0.5), 0.4)
+        XCTAssertEqual(AudioHub.playerVolume(volume: 0.8, mixGain: 0, limit: 0.5), 0, "quiet everything")
+    }
+
+    func testTonesAndTheMacsOwnVoiceStayUnderTheVolumeLimit() {
+        XCTAssertEqual(Tones.volume(limit: nil), 1)
+        XCTAssertEqual(Tones.volume(limit: 0.5), 1, "a tone is quieter than this limit as it is")
+        for decibels in stride(from: -24, through: -1, by: 1) {
+            let limit = powf(10, Float(decibels) / 20)
+            XCTAssertLessThanOrEqual(Tones.peak * Tones.volume(limit: limit), limit + 0.0001, "\(decibels)")
+            XCTAssertLessThanOrEqual(Announcer.voiceVolume(limit: limit), limit)
+        }
+        XCTAssertEqual(Announcer.voiceVolume(limit: nil), 1)
+    }
+
+    /// An app's bass and treble were written into the running filter one number at a time.
+    /// New numbers wait, and the sound thread takes all five together between passes.
+    func testBassAndTrebleAreTakenBetweenPasses() {
+        let filter = Biquad(takenBetweenPasses: true)
+        filter.setLowShelf(frequency: 250, gainDB: 12, sampleRate: 48000)
+        let before = (0..<64).map { _ in filter.process(0.5) }
+        XCTAssertEqual(before, [Float](repeating: 0.5, count: 64), "nothing changes in the middle of a pass")
+        filter.takeWaiting()
+        let after = (0..<4800).map { _ in filter.process(0.5) }
+        XCTAssertEqual(after.last ?? 0, 0.5 * powf(10, 12.0 / 20), accuracy: 0.02, "a steady level is a low sound: the full bass boost")
+        filter.takeWaiting() // Nothing waits: nothing changes.
+        XCTAssertEqual(filter.process(0.5), after.last ?? 0, accuracy: 0.001)
+
+        // The other filters are set before they are heard, and change at once as before.
+        let plain = Biquad()
+        plain.setHighPass(frequency: 2000, sampleRate: 48000)
+        XCTAssertNotEqual(plain.process(0.5), 0.5)
+    }
+
+    /// Captions stayed on and showed nothing when their capture stopped across sleep.
+    func testCallCaptionsSeeACaptureThatStoppedDelivering() {
+        func stalled(works: Bool = true, callOn: Bool = true, passes: UInt64, before: UInt64, rebuilds: Int = 0) -> Bool {
+            CallCaptions.hasStalled(works: works, callOn: callOn, passes: passes, before: before, rebuilds: rebuilds)
+        }
+        XCTAssertTrue(stalled(passes: 900, before: 900))
+        XCTAssertFalse(stalled(passes: 1040, before: 900), "sound is coming")
+        XCTAssertFalse(stalled(passes: 0, before: .max), "the first look after building compares with nothing")
+        XCTAssertFalse(stalled(callOn: false, passes: 900, before: 900), "no call: nothing to hear")
+        XCTAssertFalse(stalled(works: false, passes: 900, before: 900), "a capture that was refused is not built over and over")
+        XCTAssertFalse(stalled(passes: 900, before: 900, rebuilds: 3), "three tries, then no more")
     }
 }

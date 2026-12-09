@@ -838,6 +838,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The shortcuts before the rest: they have a thread of their own, and don't wait
         // for the sound to be set up.
         KeyboardLayout.watch() // Keys are named as this keyboard has them.
+        Diagnostics.readLastWords()
         Hotkeys.start()
         Away.start()
         controller.restore()

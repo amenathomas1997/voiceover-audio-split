@@ -112,7 +112,13 @@ enum Away {
         guard changed.was != changed.now else { return }
         log(changed.now ? "Nobody is at the Mac (\(event)): the checks that only matter to someone listening wait."
                         : "Someone is at the Mac again (\(event)).")
+        let name = changed.now ? wentAway : cameBack
+        DispatchQueue.main.async { NotificationCenter.default.post(name: name, object: nil) }
     }
+
+    /// Posted on the main thread when someone is at the Mac again, and when nobody is.
+    static let cameBack = Notification.Name("AwayCameBack")
+    static let wentAway = Notification.Name("AwayWentAway")
 
     /// Starts following sleep, the lock and the session. Main thread, once, as the app starts.
     static func start() {

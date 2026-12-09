@@ -7350,6 +7350,28 @@
         }
       }
     },
+    "A call is playing through the speakers, so I can't take a spoken yes: someone in the call could have said it. Press %@ Return for yes, or %@ Escape for no." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Anruf läuft über die Lautsprecher, deshalb kann ich kein gesprochenes Ja annehmen: Jemand im Anruf könnte es gesagt haben. Drücke %@ Zeilenschalter für Ja oder %@ Escape für Nein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay una llamada sonando por los altavoces, así que no puedo aceptar un sí hablado: alguien de la llamada podría haberlo dicho. Pulsa %@ Retorno para sí, o %@ Escape para no."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un appel passe par les haut-parleurs, je ne peux donc pas accepter un oui prononcé : quelqu'un dans l'appel aurait pu le dire. Appuyez sur %@ Retour pour oui, ou %@ Échap pour non."
+          }
+        }
+      }
+    },
     "A call is playing through the speakers, so I didn't do that: someone in the call could have said it. Press the Listen for a Voice Command key first, or use headphones." : {
       "localizations" : {
         "de" : {
@@ -31852,6 +31874,28 @@
         }
       }
     },
+    "No window is being watched." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird kein Fenster beobachtet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se está vigilando ninguna ventana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune fenêtre n'est surveillée."
+          }
+        }
+      }
+    },
     "No window to read." : {
       "localizations" : {
         "de" : {
@@ -42520,6 +42564,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annoncer le verrouillage de l'écran"
+          }
+        }
+      }
+    },
+    "Say yes or no, or press %@ Return for yes, %@ Escape for no." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag ja oder nein, oder drücke %@ Zeilenschalter für Ja, %@ Escape für Nein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di sí o no, o pulsa %@ Retorno para sí, %@ Escape para no."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites oui ou non, ou appuyez sur %@ Retour pour oui, %@ Échap pour non."
           }
         }
       }
@@ -64332,13 +64398,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "silenciame|silencia mi microfono"
+            "value" : "silenciame|silenciame en la reunion"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "coupe mon micro|couper mon micro"
+            "value" : "mets-moi en sourdine|couper mon micro"
           }
         }
       }
@@ -66080,6 +66146,29 @@
         }
       }
     },
+    "stop watching" : {
+      "comment" : "Voice command phrases, separated by |",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht mehr beobachten|beobachtung beenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deja de vigilar|deja de vigilar la ventana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "arrête de surveiller|arrêter de surveiller"
+          }
+        }
+      }
+    },
     "switch window|list windows" : {
       "comment" : "Voice command phrases, separated by |",
       "localizations" : {
@@ -66512,6 +66601,52 @@
         }
       }
     },
+    "turn off call captions" : {
+      "comment" : "Voice command phrases, separated by |",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "anrufuntertitel aus|anrufuntertitel ausschalten|schalte die anrufuntertitel aus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desactiva los subtitulos de llamada|quita los subtitulos de llamada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "désactive les sous-titres d'appel|arrête les sous-titres d'appel"
+          }
+        }
+      }
+    },
+    "turn on call captions" : {
+      "comment" : "Voice command phrases, separated by |",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "anrufuntertitel ein|anrufuntertitel einschalten|schalte die anrufuntertitel ein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "activa los subtitulos de llamada|pon los subtitulos de llamada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "active les sous-titres d'appel|mets les sous-titres d'appel"
+          }
+        }
+      }
+    },
     "turn on voiceover|start voiceover" : {
       "comment" : "Voice command phrases, separated by |",
       "localizations" : {
@@ -66745,13 +66880,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "quitame el silencio|activa mi microfono"
+            "value" : "quitame el silencio|quitame el silencio en la reunion"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "réactive mon micro|réactiver mon micro"
+            "value" : "enlève la sourdine|réactiver mon micro"
           }
         }
       }
@@ -66762,7 +66897,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "stummschaltung aufheben|mikrofon an|mikrofon einschalten|schalte mein mikrofon ein"
+            "value" : "mikrofon an|mikrofon einschalten|schalte mein mikrofon ein"
           }
         },
         "es" : {
@@ -66808,25 +66943,25 @@
         }
       }
     },
-    "watch this window|stop watching" : {
+    "watch this window" : {
       "comment" : "Voice command phrases, separated by |",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "beobachte dieses fenster|dieses fenster beobachten|nicht mehr beobachten"
+            "value" : "beobachte dieses fenster|dieses fenster beobachten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "vigila esta ventana|vigilar esta ventana|deja de vigilar"
+            "value" : "vigila esta ventana|vigilar esta ventana"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "surveille cette fenêtre|surveiller cette fenêtre|arrête de surveiller"
+            "value" : "surveille cette fenêtre|surveiller cette fenêtre"
           }
         }
       }

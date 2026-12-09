@@ -89,10 +89,22 @@ enum VoiceCommands {
     }
 
     /// Words that start a timer or reminder, in English, Spanish, French and German.
-    static func isReminder(_ command: String) -> Bool {
-        let words = normalize(command)
-        return ["timer", "remind", "reminder", "temporizador", "recuerdame", "recordatorio", "minuteur", "rappelle",
-                "rappel", "erinnere", "erinnerung", "wecker"].contains { words.contains($0) }
+    static func isReminder(_ command: String) -> Bool { ReminderParser.mayBeOne(command) }
+
+    /// What was said after the last "Audio Split", as it was heard: capitals, accents and
+    /// punctuation kept. For words that are kept and said back (a reminder's text);
+    /// commands are matched on `command(after:)`. Handed the flattened command, the
+    /// reminder parser kept "appeler l ecole" for "appeler l'école", and took "1.5 hours"
+    /// for "1" and "5 hours".
+    static func heard(after text: String) -> String? {
+        var last: Range<String.Index>?
+        for wake in wakeWords {
+            guard let range = text.range(of: wake, options: [.caseInsensitive, .diacriticInsensitive, .backwards]) else { continue }
+            if last.map({ range.upperBound > $0.upperBound }) ?? true { last = range }
+        }
+        guard let last else { return nil }
+        let rest = text[last.upperBound...].drop { $0.isWhitespace || $0.isPunctuation }
+        return rest.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// What to look for with the camera, from "look for my keys", "where are my glasses" and
@@ -260,12 +272,14 @@ enum VoiceCommands {
             // pressed the button, "mute me" while muted unmuted, and "camera off" while off
             // turned the camera on. "Toggle" still presses whatever the state.
             VoiceAction(name: String(localized: "Mute me in the meeting"),
-                        phrases: phrases("mute me|mute the meeting|mute my microphone",
+                        // ("Mute my microphone" belongs to the Mac's own mute above. Listed
+                        // here as well, it could never reach this command.)
+                        phrases: phrases("mute me|mute the meeting",
                                          String(localized: "mute me", comment: "Voice command phrases, separated by |"))) {
                 MeetingHelpers.setMute(true)
             },
             VoiceAction(name: String(localized: "Mute me in the meeting"),
-                        phrases: phrases("unmute me|unmute the meeting|unmute my microphone",
+                        phrases: phrases("unmute me|unmute the meeting",
                                          String(localized: "unmute me", comment: "Voice command phrases, separated by |")),
                         listed: false, guarded: true) {
                 MeetingHelpers.setMute(false)
@@ -319,9 +333,27 @@ enum VoiceCommands {
                 MeetingHelpers.leave(confirmed: true)
             },
             VoiceAction(name: String(localized: "Call captions"),
-                        phrases: phrases("call captions|caption the call|captions for the call|turn on call captions|turn off call captions",
+                        phrases: phrases("call captions|caption the call|captions for the call",
                                          String(localized: "call captions|caption the call", comment: "Voice command phrases, separated by |"))) {
                 MainActor.assumeIsolated { CallCaptions.shared.toggle() }
+            },
+            // On and off go to the state asked for: as phrases of the one command above,
+            // "turn off call captions" said with captions off turned them on.
+            VoiceAction(name: String(localized: "Call captions"),
+                        phrases: phrases("turn on call captions|start call captions|call captions on",
+                                         String(localized: "turn on call captions", comment: "Voice command phrases, separated by |")),
+                        listed: false) {
+                MainActor.assumeIsolated {
+                    CallCaptions.shared.isRunning ? Announcer.say(String(localized: "Call captions are on")) : CallCaptions.shared.start()
+                }
+            },
+            VoiceAction(name: String(localized: "Call captions"),
+                        phrases: phrases("turn off call captions|stop call captions|call captions off",
+                                         String(localized: "turn off call captions", comment: "Voice command phrases, separated by |")),
+                        listed: false) {
+                MainActor.assumeIsolated {
+                    CallCaptions.shared.isRunning ? CallCaptions.shared.stop() : Announcer.say(String(localized: "Call captions are off."))
+                }
             },
             VoiceAction(name: String(localized: "What did they say?"),
                         phrases: phrases("what did they say|last caption|read the caption|read the last caption",
@@ -422,10 +454,25 @@ enum VoiceCommands {
                         guarded: true) {
                 MainActor.assumeIsolated { ScreenOCR.shared.capture(wholeScreen: true, thenNavigate: true) }
             },
+            // Watching and stopping are two commands: as one, "stop watching" said with
+            // nothing watched began to watch.
             VoiceAction(name: String(localized: "Watch this window"),
-                        phrases: phrases("watch this window|watch the window|watch the front window|stop watching|stop watching the window",
-                                         String(localized: "watch this window|stop watching", comment: "Voice command phrases, separated by |"))) {
-                MainActor.assumeIsolated { ScreenWatch.shared.toggle() }
+                        phrases: phrases("watch this window|watch the window|watch the front window",
+                                         String(localized: "watch this window", comment: "Voice command phrases, separated by |"))) {
+                MainActor.assumeIsolated {
+                    // Already watching: the window now in front is the one meant.
+                    if ScreenWatch.shared.isWatching { ScreenWatch.shared.stop(saying: nil) }
+                    ScreenWatch.shared.start()
+                }
+            },
+            VoiceAction(name: String(localized: "Watch this window"),
+                        phrases: phrases("stop watching|stop watching the window",
+                                         String(localized: "stop watching", comment: "Voice command phrases, separated by |")),
+                        listed: false) {
+                MainActor.assumeIsolated {
+                    ScreenWatch.shared.isWatching ? ScreenWatch.shared.stop(saying: String(localized: "Stopped watching the window."))
+                                                  : Announcer.say(String(localized: "No window is being watched."))
+                }
             },
             VoiceAction(name: String(localized: "What's next?"),
                         phrases: phrases("what's next|whats next|what is next|next meeting|my next meeting|what's on my calendar|next event",

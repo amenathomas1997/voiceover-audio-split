@@ -161,7 +161,9 @@ enum Tones {
             }
             // Under the unit tests a sound is made and played as always, but silently: the
             // tests run on the developer's Mac while it is in use (`UnderTests`).
-            if UnderTests.isOn { engine.mainMixerNode.outputVolume = 0 }
+            // Otherwise as loud as the volume limit allows: the tones are the app's own
+            // sound, which the limiter never sees, and sat above a low limit.
+            engine.mainMixerNode.outputVolume = UnderTests.isOn ? 0 : volume(limit: Mixer.limiterEnabled ? Mixer.limiterCeiling : nil)
             do {
                 if !engine.isRunning { try engine.start() }
                 ready = true
@@ -195,6 +197,16 @@ enum Tones {
             engine.stop()
         }
         return false
+    }
+
+    /// The loudest a tone gets, of full volume.
+    static let peak: Float = 0.18
+
+    /// The output volume that keeps the tones at or under the volume limit's ceiling
+    /// (nil while the limit is off).
+    static func volume(limit: Float?) -> Float {
+        guard let limit, limit < peak else { return 1 }
+        return max(0, limit / peak)
     }
 
     /// For the tests: how loud the engine's output is set while it runs, nil while it

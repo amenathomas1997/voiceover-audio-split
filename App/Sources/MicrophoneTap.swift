@@ -30,7 +30,7 @@ final class MicrophoneTap {
     private let format: AVAudioFormat
     private let deliver: (AVAudioPCMBuffer) -> Void
     private let closed = OSAllocatedUnfairLock(initialState: false)
-    private var listeners: [(address: AudioObjectPropertyAddress, block: AudioObjectPropertyListenerBlock)] = []
+    private var listeners: [AudioListeners.Token] = []
     private static let changes = DispatchQueue(label: "VoiceOverAudioSplit.microphone-changes", qos: .utility)
 
     /// What is handed on: one channel, at the microphone's own rate (the unit can't change
@@ -114,10 +114,7 @@ final class MicrophoneTap {
             return !closed
         }
         guard first else { return }
-        for listener in listeners {
-            var address = listener.address
-            AudioObjectRemovePropertyListenerBlock(device, &address, Self.changes, listener.block)
-        }
+        listeners.forEach(AudioListeners.remove)
         listeners = []
         // Stopping waits for the sound thread to be out of `heard`.
         AudioOutputUnitStop(unit)
@@ -129,15 +126,16 @@ final class MicrophoneTap {
     /// The microphone unplugged, or its rate changed: the unit stops being fed without saying so.
     private func watch(_ changed: @escaping (MicrophoneTap) -> Void) {
         for selector in [kAudioDevicePropertyDeviceIsAlive, kAudioDevicePropertyNominalSampleRate] {
-            var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+            let address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
                                                      mElement: kAudioObjectPropertyElementMain)
-            let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            // Through AudioListeners, whose listeners can really be taken away (see there).
+            // As blocks, every opening of the microphone left two behind for the life of
+            // the app: each press of the voice command key, each fresh start.
+            let token = AudioListeners.add(device, address) { [weak self] in
                 guard let self, !self.closed.withLock({ $0 }) else { return }
-                changed(self)
+                Self.changes.async { changed(self) }
             }
-            if AudioObjectAddPropertyListenerBlock(device, &address, Self.changes, block) == noErr {
-                listeners.append((address, block))
-            }
+            if let token { listeners.append(token) }
         }
     }
 

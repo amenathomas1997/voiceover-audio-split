@@ -34,9 +34,13 @@ final class VoiceCommand {
     private var oneShotUntil: Date?
     /// A command being said: it's acted on once the speaker pauses.
     private var pendingCommand = ""
+    /// The same command as it was heard, for words that are kept (a reminder's text).
+    private var pendingHeard = ""
     private var pauseTimer: Timer?
     /// The app (or VoiceOver for it) was speaking: what was heard then is dropped.
     private var heardOwnSpeech = false
+    /// Waiting for the app to finish speaking, to start afresh then.
+    private var ownSpeechTimer: Timer?
 
     /// A question waiting for yes or no. Answers count only in a recognition task started
     /// after the question was spoken, so the question itself ("Say yes or no") can't answer it.
@@ -89,11 +93,27 @@ final class VoiceCommand {
         }
     }
 
-    /// Asks a question out loud and acts on a spoken yes; no, or nothing within 8 seconds, cancels.
+    /// How long a question asked aloud waits for its answer, once it has been said. (It
+    /// was eight seconds, and speech was the only answer: someone whose speech is slow or
+    /// isn't recognized, or who was still reading the question in braille, heard "No
+    /// answer, so I didn't do it".)
+    static let answerTime: TimeInterval = 20
+    /// The name the answer keys are taken under.
+    private static let answerKeys = "voice question"
+
+    /// Asks a question out loud and acts on a yes: spoken, or the shortcut key with Return.
+    /// No (spoken, or the shortcut key with Escape), or nothing within `answerTime`, cancels.
     func askYesNo(_ question: String, otherwise: (() -> Void)? = nil, perform: @escaping () -> Void) {
-        let words = question + " " + String(localized: "Say yes or no.")
         awaitingAnswer?.otherwise?()
-        awaitingAnswer = Question(perform: perform, otherwise: otherwise, until: Date().addingTimeInterval(60), request: nil)
+        awaitingAnswer = Question(perform: perform, otherwise: otherwise, until: Date().addingTimeInterval(60 + Self.answerTime), request: nil)
+        // The keys answer too, unless a sound change is waiting on them already.
+        if Hotkeys.answerOwner.isEmpty || Hotkeys.answerOwner == Self.answerKeys {
+            Hotkeys.setAnswer(for: Self.answerKeys) { [weak self] yes in self?.answered(byKey: yes) }
+        }
+        let key = Preferences.shared.modifier.title
+        let words = question + " " + (Hotkeys.answerOwner == Self.answerKeys
+            ? String(localized: "Say yes or no, or press \(key) Return for yes, \(key) Escape for no.")
+            : String(localized: "Say yes or no."))
         Tones.play(.status)
         Announcer.say(words)
         if !isListening { requestThenStart(oneShot: true) }
@@ -106,11 +126,10 @@ final class VoiceCommand {
             self.heardOwnSpeech = false
             self.listen()
             self.awaitingAnswer?.request = self.request
-            // Eight seconds for an answer, whether or not the microphone came up.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+            // Time for an answer, whether or not the microphone came up.
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.answerTime) {
                 guard self.awaitingAnswer?.id == asked.id else { return }
-                self.awaitingAnswer = nil
-                self.answerTimer?.invalidate()
+                self.endQuestion()
                 asked.otherwise?()
                 Announcer.say(String(localized: "No answer, so I didn't do it."))
                 self.stopIfNotWanted()
@@ -118,10 +137,35 @@ final class VoiceCommand {
         }
     }
 
+    /// The question is over, however it ended: nothing waits, and the keys are let go.
+    private func endQuestion() {
+        awaitingAnswer = nil
+        answerTimer?.invalidate()
+        Hotkeys.clearAnswer(of: Self.answerKeys)
+    }
+
+    /// The shortcut key with Return or Escape answered the question. A key is pressed by
+    /// the person at the Mac, so this yes counts with a call on the loudspeakers too.
+    private func answered(byKey yes: Bool) {
+        guard let waiting = awaitingAnswer else { return Hotkeys.clearAnswer(of: Self.answerKeys) }
+        endQuestion()
+        if yes {
+            Tones.play(.louder)
+            waiting.perform()
+        } else {
+            waiting.otherwise?()
+            Announcer.say(String(localized: "Cancelled"))
+        }
+        listen()
+        stopIfNotWanted()
+    }
+
     private func stopIfNotWanted() {
         guard !wanted, awaitingAnswer == nil, (oneShotUntil.map { $0 <= Date() } ?? true) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard let self, !self.wanted, self.awaitingAnswer == nil else { return }
+            // Looked at again: a press of the voice command key in this second got its
+            // tone and was then closed without a word.
+            guard let self, !self.stillWanted else { return }
             self.stop()
         }
     }
@@ -423,6 +467,14 @@ final class VoiceCommand {
     /// fifty seconds were goes into the log, now and then, and into the diagnostics report.
     private func taskTimeIsUp() {
         guard isListening else { return }
+        // Not in the middle of a command or an answer: the new task had none of what was
+        // said so far, and the pause timer then carried out the first half alone ("unmute"
+        // out of "unmute me" is another command). The change waits for the pause.
+        if pauseTimer?.isValid == true || answerTimer?.isValid == true {
+            restartTimer?.invalidate()
+            restartTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in self?.taskTimeIsUp() }
+            return
+        }
         let heard = Self.loudness.withLock { loudness in
             defer { loudness = Loudness() }
             return loudness
@@ -457,6 +509,12 @@ final class VoiceCommand {
         request.shouldReportPartialResults = true
         request.taskHint = .search
         self.request = request
+        // A question waiting for its answer goes on to the new task. Every fresh start
+        // left it listening to the old one: after the voice command key, a task that
+        // ended by itself, or the app's own speech, a spoken yes was ignored and "No
+        // answer, so I didn't do it" followed. (While the question is still being said
+        // it has no task yet, and gets none here.)
+        if awaitingAnswer?.request != nil { awaitingAnswer?.request = request }
         heardAtTask = Self.buffersHeard
         // A task can only run for a minute or so; replace it before then (counted from now,
         // so a command being said isn't cut in two by an older timer).
@@ -490,6 +548,7 @@ final class VoiceCommand {
         // wake word and all. Drop that, and start afresh once it has finished.
         if Date() < Announcer.speakingUntil {
             heardOwnSpeech = true
+            startAfreshAfterSpeaking()
             return
         }
         if heardOwnSpeech {
@@ -518,6 +577,7 @@ final class VoiceCommand {
               !command.isEmpty else { return }
         // Wait for a short pause, so "speech left" isn't taken as "speech".
         pendingCommand = command
+        pendingHeard = VoiceCommands.heard(after: text) ?? text
         pauseTimer?.invalidate()
         if final { return perform(command) }
         // In every run loop mode, so a command heard while a dialog or menu is open still runs.
@@ -527,6 +587,25 @@ final class VoiceCommand {
         }
         RunLoop.main.add(pause, forMode: .common)
         pauseTimer = pause
+    }
+
+    /// Once the app has finished speaking, a fresh task, so what the microphone heard of
+    /// it is gone before the next command begins. It used to be thrown away at the next
+    /// result, which was the first word of that command: the wake word went with it, and
+    /// the rest was no command. On loudspeakers that followed most answers.
+    private func startAfreshAfterSpeaking() {
+        guard ownSpeechTimer == nil else { return }
+        let timer = Timer(timeInterval: max(0.1, Announcer.speakingUntil.timeIntervalSinceNow), repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.ownSpeechTimer = nil
+            // More was said meanwhile: wait for that as well.
+            if Date() < Announcer.speakingUntil { return self.startAfreshAfterSpeaking() }
+            guard self.heardOwnSpeech else { return }
+            self.heardOwnSpeech = false
+            self.listen()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        ownSpeechTimer = timer
     }
 
     /// Whether a pause-complete phrase answers a question: true for yes, false for no, nil
@@ -546,16 +625,28 @@ final class VoiceCommand {
             awaitingAnswer?.request = request
             return
         }
-        awaitingAnswer = nil
         guard yes else {
+            endQuestion()
             waiting.otherwise?()
             Announcer.say(String(localized: "Cancelled"))
             listen()
             return stopIfNotWanted()
         }
+        // Nothing more that is said counts while the call is looked at.
+        awaitingAnswer?.request = nil
         VoiceGuard.check { [weak self] atRisk in
+            // Answered with a key meanwhile, or timed out.
+            guard let self, self.awaitingAnswer?.id == id else { return }
+            if atRisk, Hotkeys.answerOwner == Self.answerKeys {
+                // Someone in the call could have said it. The question stays for the keys:
+                // "leave the meeting" and "next output device" could not be done by voice
+                // at all with a call on the loudspeakers, since their yes was refused here.
+                let key = Preferences.shared.modifier.title
+                Tones.play(.quieter)
+                return Announcer.say(String(localized: "A call is playing through the speakers, so I can't take a spoken yes: someone in the call could have said it. Press \(key) Return for yes, or \(key) Escape for no."))
+            }
+            self.endQuestion()
             if atRisk {
-                // Someone in the call could have said it.
                 waiting.otherwise?()
                 Tones.play(.quieter)
                 Announcer.say(String(localized: "A call is playing through the speakers, so I can't take a spoken yes: someone in the call could have said it. Nothing was done."))
@@ -563,14 +654,16 @@ final class VoiceCommand {
                 Tones.play(.louder)
                 waiting.perform()
             }
-            self?.listen()
-            self?.stopIfNotWanted()
+            self.listen()
+            self.stopIfNotWanted()
         }
     }
 
     private func perform(_ command: String) {
         pauseTimer?.invalidate()
+        let heard = pendingHeard
         pendingCommand = ""
+        pendingHeard = ""
         // The voice command key was pressed for this one, so it comes from the person at the Mac.
         let byKey = oneShotUntil != nil
         oneShotUntil = nil
@@ -578,18 +671,18 @@ final class VoiceCommand {
         guard Date().timeIntervalSince(lastHeard) > 2 else { return }
         lastHeard = Date()
         // With a call on the loudspeakers, the microphone hears the other people too.
-        if byKey { return act(on: command, callCouldSayIt: false) }
-        VoiceGuard.check { [weak self] atRisk in self?.act(on: command, callCouldSayIt: atRisk) }
+        if byKey { return act(on: command, heard: heard, callCouldSayIt: false) }
+        VoiceGuard.check { [weak self] atRisk in self?.act(on: command, heard: heard, callCouldSayIt: atRisk) }
     }
 
-    private func act(on command: String, callCouldSayIt: Bool) {
+    private func act(on command: String, heard: String, callCouldSayIt: Bool) {
         defer {
             listen() // Start afresh, so the same words aren't heard again.
             stopIfNotWanted()
         }
         if Self.isLaunchCommand(command) { return launchLessons() }
         // "Set a timer for 10 minutes", "remind me at 3 to call the doctor".
-        if VoiceCommands.isReminder(command), Reminders.shared.handle(command) {
+        if VoiceCommands.isReminder(command), Reminders.shared.handle(heard.isEmpty ? command : heard) {
             log("Voice command: reminder")
             return
         }
@@ -659,6 +752,10 @@ final class VoiceCommand {
         awaitingAnswer = nil
         answerTimer?.invalidate()
         answerTimer = nil
+        Hotkeys.clearAnswer(of: Self.answerKeys)
+        ownSpeechTimer?.invalidate()
+        ownSpeechTimer = nil
+        heardOwnSpeech = false
         retryTimer?.invalidate()
         retryTimer = nil
         changeCheck?.invalidate()

@@ -123,6 +123,9 @@ final class Controller {
         Announcer.sendsSilentCopy = speechSilenced
         AudioHub.shared.applyMix(othersGain: activeSide == nil ? 1 : gains.others, quiet: quietAll,
                                  limit: preferences.volumeLimit ? Mixer.limiterCeiling : nil)
+        AudioHub.shared.applySound(HubSoundSettings(oneEar: preferences.oneEar, earBalance: preferences.earBalance,
+                                                    hearingOn: preferences.hearingProfileOn,
+                                                    lossesLeft: preferences.hearingLeft, lossesRight: preferences.hearingRight))
         // (Captions show what speech history hears, so it runs while they are on.)
         SpeechHistory.shared.update(enabled: preferences.speechHistory || Captions.isShowing)
         KeepAudioAwake.update(enabled: preferences.keepAudioAwake)

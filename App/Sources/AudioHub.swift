@@ -6,7 +6,8 @@
 //   * News: headlines from RSS feeds, read aloud
 // No accounts or keys. The hub plays through this app, whose own sound can't be
 // captured (that would feed back), so it isn't moved by the split; it does go
-// quiet in quiet mode and follows the speech and other-sounds balance.
+// quiet in quiet mode and follows the speech and other-sounds balance. One-ear
+// mode, the ear balance and the hearing profile reach it through HubSound.swift.
 
 import AVFoundation
 import SwiftUI
@@ -262,8 +263,14 @@ final class AudioHub: ObservableObject {
             Announcer.say(String(localized: "Finished: \(title)"))
         }
         hasPlayer = true
+        itemNumber += 1
+        shaper = nil
+        soundState = .untouched
+        lookingForTrack = false
+        soundNote = nil
         player.replaceCurrentItem(with: item)
         applyVolume()
+        shapeIfAsked(item)
         player.play()
         nowPlaying = title
         playing = true
@@ -285,6 +292,11 @@ final class AudioHub: ObservableObject {
         }
         nowPlaying = nil
         playing = false
+        itemNumber += 1
+        shaper = nil
+        soundState = .untouched
+        lookingForTrack = false
+        soundNote = nil
     }
 
     func skip(seconds: Double) {
@@ -315,6 +327,76 @@ final class AudioHub: ObservableObject {
 
     private func applyVolume() {
         if hasPlayer { player.volume = Self.playerVolume(volume: volume, mixGain: mixGain, limit: limit) }
+    }
+
+    // MARK: One ear, ear balance, hearing profile
+
+    /// What is asked of the hub's sound now.
+    private var sound = HubSoundSettings()
+    /// On what is playing, once its sound track was found.
+    private var shaper: HubSoundShaper?
+    private var soundState = HubSoundState.untouched
+    private var lookingForTrack = false
+    /// Counts what was played, so a track found for an earlier one is not put on the next.
+    private var itemNumber = 0
+    /// Shown in the window, and said once, while a setting can't reach what is playing.
+    @Published private(set) var soundNote: String?
+
+    /// Called by the Controller with every change of settings. With nothing asked, the
+    /// player is left exactly as it was before this existed.
+    func applySound(_ settings: HubSoundSettings) {
+        guard settings != sound else { return }
+        sound = settings
+        shaper?.apply(settings)
+        if hasPlayer, let item = player.currentItem { shapeIfAsked(item) }
+        noteSound()
+    }
+
+    private func shapeIfAsked(_ item: AVPlayerItem) {
+        guard sound.changesSound, shaper == nil, soundState == .untouched, !lookingForTrack else { return }
+        lookingForTrack = true
+        let number = itemNumber
+        Task { @MainActor [weak self] in
+            let found = await HubSoundShaper.soundTrack(of: item.asset)
+            guard let self, number == self.itemNumber else { return }
+            self.lookingForTrack = false
+            let shaper = HubSoundShaper()
+            shaper.apply(self.sound)
+            if let found, let mix = shaper.mix(for: found.track) {
+                item.audioMix = mix
+                self.shaper = shaper
+                self.soundState = .shaped(channels: found.channels)
+                let start = self.player.currentTime().seconds
+                self.confirmShaping(shaper, number: number, from: start.isFinite ? start : 0, triesLeft: 12)
+            } else {
+                self.soundState = .outOfReach
+            }
+            self.noteSound()
+        }
+    }
+
+    /// Looks, five seconds on, whether the sound really comes through the shaper, and
+    /// says so if the player has played on without it. While the player has not moved
+    /// (paused, still loading) it looks again, for a minute at most.
+    private func confirmShaping(_ shaper: HubSoundShaper, number: Int, from start: Double, triesLeft: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, number == self.itemNumber, self.shaper === shaper else { return }
+            switch HubSoundShaper.reached(passes: shaper.passes, secondsPlayed: self.player.currentTime().seconds - start) {
+            case true?: return
+            case false?:
+                self.soundState = .outOfReach
+                self.noteSound()
+            case nil:
+                if triesLeft > 1 { self.confirmShaping(shaper, number: number, from: start, triesLeft: triesLeft - 1) }
+            }
+        }
+    }
+
+    private func noteSound() {
+        let note = soundState.note(for: sound)
+        guard note != soundNote else { return }
+        soundNote = note
+        if let note, nowPlaying != nil { Announcer.say(note) }
     }
 
     // MARK: Network
@@ -386,6 +468,7 @@ struct AudioHubView: View {
                 Slider(value: $hub.volume, in: 0...1) { Text(String(localized: "Volume")) }.frame(width: 140)
             }
             if let title = hub.nowPlaying { Text(String(localized: "Now playing: \(title)")) }
+            if let note = hub.soundNote { Text(note).helpText() }
             if hub.source == .news {
                 DisclosureGroup(String(localized: "News feeds")) {
                     ForEach(preferences.newsFeeds, id: \.self) { feed in

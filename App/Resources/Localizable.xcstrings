@@ -34372,6 +34372,28 @@
         }
       }
     },
+    "One-ear mode, ear balance and the hearing profile can't reach this one. It plays as it is sent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ein-Ohr-Modus, die Ohrbalance und das Hörprofil erreichen das, was gerade läuft, nicht. Es wird so abgespielt, wie es gesendet wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo de un oído, el balance entre oídos y el perfil auditivo no pueden aplicarse a lo que suena ahora. Suena tal como llega."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode une oreille, l'équilibre des oreilles et le profil auditif ne peuvent pas s'appliquer à ce qui est lu en ce moment. Le son est lu tel qu'il arrive."
+          }
+        }
+      }
+    },
     "One-minute challenge" : {
       "localizations" : {
         "de" : {
@@ -53663,6 +53685,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Celle-ci n'utilise pas les touches VO."
+          }
+        }
+      }
+    },
+    "This one is in mono: it plays the same in both ears, so one-ear mode and ear balance do nothing to it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hier ist in Mono: Es klingt in beiden Ohren gleich, daher ändern der Ein-Ohr-Modus und die Ohrbalance nichts daran."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto está en mono: suena igual en los dos oídos, así que el modo de un oído y el balance entre oídos no lo cambian."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce son est en mono : il est identique dans les deux oreilles, donc le mode une oreille et l'équilibre des oreilles n'y changent rien."
           }
         }
       }

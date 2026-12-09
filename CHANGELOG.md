@@ -73,7 +73,7 @@ A fourth batch, for voice commands, what the app does while nobody is at the Mac
 - **Watch This Window rests while nobody is there.** Behind a locked screen it either gave up after three looks, saying so to nobody, or read the window's new lines aloud at the lock screen.
 - **Keep Audio Awake rests after ten minutes with nobody there.** Its silence played all night behind a locked screen. That kept the headset awake for nothing and kept a MacBook left open from going to sleep. It starts again when you are back, and gets ten more minutes when the Mac wakes.
 - **A report says why the app was started again.** When the app's own watchdog starts it again, the copy being replaced now writes down its last ten minutes of log. Copy Diagnostics Report includes that for a week. Before, the report came from the new copy and held none of the lines that could explain the restart.
-- **The app's own sounds stay under the volume limit.** The limit works on sound the app captures, and it cannot capture itself. With the limit at 24 decibels down and the Mac's volume set high to suit it, a station in the Audio Hub played about 20 decibels louder than everything else. The Audio Hub, the document reader's voice, the Mac's own voice and the tones are now held at the limit. (One-ear mode and the ear balance still do not reach the Audio Hub's own sound; that is noted as open.)
+- **The app's own sounds stay under the volume limit.** The limit works on sound the app captures, and it cannot capture itself. With the limit at 24 decibels down and the Mac's volume set high to suit it, a station in the Audio Hub played about 20 decibels louder than everything else. The Audio Hub, the document reader's voice, the Mac's own voice and the tones are now held at the limit. (One-ear mode, the ear balance and the hearing profile did not reach the Audio Hub's own sound at that point; see the last entry of this section.)
 - **Call captions notice a capture that has stopped.** If the capture of the call's sound stops delivering, as can happen across sleep, it is built again, up to three times. Before, captions stayed on and showed nothing. This could not be tried on a real stall here.
 - **Two small leaks in the sound code are closed.** Each use of the voice command key left two listeners on the microphone for as long as the app ran. An app's bass and treble are now changed between two passes of sound, not in the middle of one, where it could click.
 
@@ -115,6 +115,10 @@ Last, the checks that guard all of this.
 - **A stopped test run no longer leaves the development copy changed.** Some tests change saved settings and put them back. The settings are copied when a run starts and written back when it ends, or at the start of the next run if one was stopped.
 
 What was found, fixed and left open is written down in docs/AUDIT-2026-12-09.md.
+
+After the record was written, the first of its open items was taken up.
+
+- **One-ear mode, ear balance and the hearing profile reach the Audio Hub.** A station in stereo kept its right half in the right ear with "Everything in the left ear" on, where someone who hears with one ear loses it. The ear balance and the hearing profile did nothing to the hub either. All three now work on stations, podcasts and books in stereo. A track in mono sounds the same in both ears, so nothing is lost there; one-ear mode and ear balance can't change it, and the hearing profile uses the smaller boost of your two ears. A few live stations are sent in a way the app can't take hold of, and play as they are sent. The hub's window says so, and it is spoken once, whenever a setting can't reach what is playing. With all three settings off, the hub plays exactly as before. This was checked by reading a file through the same path the player uses, and has not been listened to yet.
 
 ## 1.4.7, build 202612071625, 7 December 2026
 

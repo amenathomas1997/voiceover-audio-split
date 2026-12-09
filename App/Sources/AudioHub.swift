@@ -253,6 +253,8 @@ final class AudioHub: ObservableObject {
             guard item.status == .failed else { return }
             DispatchQueue.main.async {
                 self?.playing = false
+                // (Nothing plays, so there is no sound for a hearing setting to miss.)
+                self?.soundNote = nil
                 Announcer.say(String(localized: "\(title) can't be played right now. Try another one."))
             }
         }
@@ -282,6 +284,8 @@ final class AudioHub: ObservableObject {
         guard nowPlaying != nil else { return Announcer.say(String(localized: "Nothing is playing. Open the audio hub to choose something.")) }
         if playing { player.pause() } else { player.play() }
         playing.toggle()
+        // (Whether the sound comes through the shaper can only be seen while it plays.)
+        if playing, let shaper, shaper.passes == 0 { watchShaping() }
         Announcer.say(playing ? String(localized: "Playing") : String(localized: "Paused"))
     }
 
@@ -355,45 +359,92 @@ final class AudioHub: ObservableObject {
     private func shapeIfAsked(_ item: AVPlayerItem) {
         guard sound.changesSound, shaper == nil, soundState == .untouched, !lookingForTrack else { return }
         lookingForTrack = true
-        let number = itemNumber
+        lookForTrack(of: item, number: itemNumber, lastTry: false)
+    }
+
+    private func lookForTrack(of item: AVPlayerItem, number: Int, lastTry: Bool) {
         Task { @MainActor [weak self] in
-            let found = await HubSoundShaper.soundTrack(of: item.asset)
+            let lookup = await HubSoundShaper.soundTrack(of: item.asset)
             guard let self, number == self.itemNumber else { return }
-            self.lookingForTrack = false
-            let shaper = HubSoundShaper()
-            shaper.apply(self.sound)
-            if let found, let mix = shaper.mix(for: found.track) {
-                item.audioMix = mix
-                self.shaper = shaper
-                self.soundState = .shaped(channels: found.channels)
-                let start = self.player.currentTime().seconds
-                self.confirmShaping(shaper, number: number, from: start.isFinite ? start : 0, triesLeft: 12)
-            } else {
+            switch lookup {
+            case .found(let track):
+                let shaper = HubSoundShaper()
+                shaper.apply(self.sound)
+                if let mix = shaper.mix(for: track) {
+                    item.audioMix = mix
+                    self.shaper = shaper
+                    self.soundState = .shaped(channels: 0)
+                    self.watchShaping()
+                } else {
+                    self.soundState = .outOfReach
+                }
+            case .none:
                 self.soundState = .outOfReach
+            case .failed:
+                // It couldn't be loaded. Most often nothing will play at all, and the
+                // player says that itself ("can't be played right now"): a second
+                // sentence about hearing settings would be wrong. If the player has it
+                // playing after all a little later, the track is looked for once more.
+                guard !lastTry else {
+                    if item.status == .readyToPlay { self.soundState = .outOfReach }
+                    break
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+                    guard let self, number == self.itemNumber else { return }
+                    guard item.status == .readyToPlay else {
+                        self.lookingForTrack = false
+                        return
+                    }
+                    self.lookForTrack(of: item, number: number, lastTry: true)
+                }
+                return
             }
+            self.lookingForTrack = false
             self.noteSound()
         }
     }
 
-    /// Looks, five seconds on, whether the sound really comes through the shaper, and
-    /// says so if the player has played on without it. While the player has not moved
-    /// (paused, still loading) it looks again, for a minute at most.
-    private func confirmShaping(_ shaper: HubSoundShaper, number: Int, from start: Double, triesLeft: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
-            guard let self, number == self.itemNumber, self.shaper === shaper else { return }
-            switch HubSoundShaper.reached(passes: shaper.passes, secondsPlayed: self.player.currentTime().seconds - start) {
-            case true?: return
-            case false?:
+    /// Counts watches: a newer one ends the one before.
+    private var watchNumber = 0
+
+    /// Looks for a minute whether the sound really comes through the shaper: some
+    /// streams name a sound track and then play past it. Begun when the shaper is put
+    /// on, and again when playing resumes without a pass so far.
+    private func watchShaping() {
+        guard let shaper else { return }
+        watchNumber += 1
+        look(at: shaper, item: itemNumber, watch: watchNumber, last: player.currentTime().seconds, after: 2, misses: 0, looksLeft: 12)
+    }
+
+    /// One look. The sound is called out of reach after two looks in a row at which the
+    /// player had played on without a pass (about ten seconds of playing), and that is
+    /// taken back if a pass comes later.
+    private func look(at shaper: HubSoundShaper, item: Int, watch: Int, last: Double, after delay: Double, misses: Int, looksLeft: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, item == self.itemNumber, watch == self.watchNumber, self.shaper === shaper else { return }
+            let now = self.player.currentTime().seconds
+            let verdict = HubSoundShaper.reached(passes: shaper.passes, playing: self.player.timeControlStatus == .playing,
+                                                 moved: now - last)
+            if verdict == true {
+                // (The channels are what the player handed over: only now are they known.)
+                self.soundState = .shaped(channels: shaper.channels)
+                self.noteSound()
+                return
+            }
+            let misses = verdict == false ? misses + 1 : misses
+            if misses == 2, self.soundState != .outOfReach {
                 self.soundState = .outOfReach
                 self.noteSound()
-            case nil:
-                if triesLeft > 1 { self.confirmShaping(shaper, number: number, from: start, triesLeft: triesLeft - 1) }
             }
+            guard looksLeft > 1 else { return }
+            self.look(at: shaper, item: item, watch: watch, last: now, after: 5, misses: misses, looksLeft: looksLeft - 1)
         }
     }
 
     private func noteSound() {
-        let note = soundState.note(for: sound)
+        // (What could not be played has no sound for a setting to miss.)
+        let failed = hasPlayer && player.currentItem?.status == .failed
+        let note = failed ? nil : soundState.note(for: sound)
         guard note != soundNote else { return }
         soundNote = note
         if let note, nowPlaying != nil { Announcer.say(note) }

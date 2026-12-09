@@ -153,8 +153,43 @@ final class HubSoundTests: XCTestCase {
         var settings = HubSoundSettings()
         settings.oneEar = 0
         let out = shaped(settings, left: [1, -1, .nan, .infinity], right: [1, -1, 0.5, 0])
-        XCTAssertEqual(out.left, [1, -1, 0, 0])
+        XCTAssertEqual(out.left[0], 1, accuracy: 0.0001)
+        XCTAssertEqual(out.left[1], -1, accuracy: 0.0001)
+        XCTAssertEqual(Array(out.left[2...]), [0, 0])
         XCTAssertEqual(out.right, [0, 0, 0, 0])
+        XCTAssertTrue(out.left.allSatisfy { abs($0) <= 1 })
+    }
+
+    /// Loud music with both halves added into one ear would pass full scale. Cut off
+    /// there it crackles: a 440 hertz tone that large would sit flat at the top for four
+    /// tenths of the time. The limiter turns it down, so it only touches the top.
+    func testLoudMusicInOneEarIsTurnedDownNotCutOff() {
+        var settings = HubSoundSettings()
+        settings.oneEar = 0
+        let loud = tone(440, level: 0.9)
+        let out = shaped(settings, left: loud, right: loud)
+        XCTAssertTrue(out.left.allSatisfy { abs($0) <= 1 })
+        let later = out.left.dropFirst(out.left.count / 4)
+        let atTheTop = later.filter { abs($0) > 0.999 }.count
+        XCTAssertLessThan(Double(atTheTop) / Double(later.count), 0.1, "flat at the top for a tenth of the time or more is clipping")
+        XCTAssertGreaterThan(later.map { abs($0) }.max() ?? 0, 0.95, "and it is not turned down further than it must be")
+        // A boosted band in a mono track is held the same way.
+        var profile = HubSoundSettings()
+        profile.hearingOn = true
+        profile.boostsLeft = [0, 0, 20, 0, 0, 0]
+        profile.boostsRight = [0, 0, 20, 0, 0, 0]
+        let mono = shapedInOne(profile, tone(1000, level: 0.5), channels: 1)
+        XCTAssertTrue(mono.allSatisfy { abs($0) <= 1 })
+        let monoLater = mono.dropFirst(mono.count / 4)
+        XCTAssertLessThan(Double(monoLater.filter { abs($0) > 0.999 }.count) / Double(monoLater.count), 0.1)
+
+        // Sound within full scale is not touched by the limiter, and what is not a number
+        // doesn't upset it.
+        XCTAssertEqual(HubSoundShaper.limited(0.8, gain: 1, release: 0.001), 1)
+        XCTAssertEqual(HubSoundShaper.limited(2, gain: 1, release: 0.001), 0.5)
+        XCTAssertEqual(HubSoundShaper.limited(.nan, gain: 0.7, release: 0.001), 0.7)
+        XCTAssertEqual(HubSoundShaper.limited(.infinity, gain: 0.7, release: 0.001), 0.7)
+        XCTAssertGreaterThan(HubSoundShaper.limited(0.1, gain: 0.5, release: 0.001), 0.5, "it comes back up")
     }
 
     /// A mono track can't be moved to one ear by this (there is one channel, and it goes
@@ -240,6 +275,9 @@ final class HubSoundTests: XCTestCase {
         profile.boostsLeft = [0, 0, 12, 0, 0, 0]
         profile.boostsRight = [0, 0, 12, 0, 0, 0]
 
+        // Until the first sound has come through, the channels are not known: nothing is
+        // said from the track's own description, which can be wrong about them.
+        XCTAssertNil(HubSoundState.shaped(channels: 0).note(for: oneEar))
         // In stereo, everything reaches it: nothing to say.
         XCTAssertNil(HubSoundState.shaped(channels: 2).note(for: oneEar))
         XCTAssertNil(HubSoundState.shaped(channels: 2).note(for: profile))
@@ -273,11 +311,17 @@ final class HubSoundTests: XCTestCase {
     /// sound is reached once a pass was worked on, knows it is not after two seconds of
     /// playing without one, and says nothing while it is too early (paused, loading).
     func testTheHubKnowsWhetherTheSoundCameThrough() {
-        XCTAssertEqual(HubSoundShaper.reached(passes: 1, secondsPlayed: 0), true)
-        XCTAssertEqual(HubSoundShaper.reached(passes: 400, secondsPlayed: 30), true)
-        XCTAssertEqual(HubSoundShaper.reached(passes: 0, secondsPlayed: 2), false)
-        XCTAssertNil(HubSoundShaper.reached(passes: 0, secondsPlayed: 0.5))
-        XCTAssertNil(HubSoundShaper.reached(passes: 0, secondsPlayed: .nan))
+        XCTAssertEqual(HubSoundShaper.reached(passes: 1, playing: false, moved: 0), true)
+        XCTAssertEqual(HubSoundShaper.reached(passes: 400, playing: true, moved: 30), true)
+        XCTAssertEqual(HubSoundShaper.reached(passes: 0, playing: true, moved: 5), false)
+        // Too early to say: paused, still loading, or not a time at all.
+        XCTAssertNil(HubSoundShaper.reached(passes: 0, playing: false, moved: 5))
+        XCTAssertNil(HubSoundShaper.reached(passes: 0, playing: true, moved: 0.5))
+        XCTAssertNil(HubSoundShaper.reached(passes: 0, playing: true, moved: .nan))
+        // Forward 30 Seconds pressed before the first sound: the player's place moved, but
+        // it has not played. Back 30 Seconds: the same. Neither says "out of reach".
+        XCTAssertNil(HubSoundShaper.reached(passes: 0, playing: true, moved: 34))
+        XCTAssertNil(HubSoundShaper.reached(passes: 0, playing: true, moved: -25))
 
         // A pass is counted when sound was worked on, and not when its form was unknown.
         let shaper = HubSoundShaper()
@@ -313,18 +357,18 @@ final class HubSoundTests: XCTestCase {
         try writeStereoFile(to: url, left: tone(440, level: 0.5), right: tone(440, level: 0))
 
         let asset = AVURLAsset(url: url)
-        let foundTrack = await HubSoundShaper.soundTrack(of: asset)
-        let found = try XCTUnwrap(foundTrack)
-        XCTAssertEqual(found.channels, 2)
+        guard case .found(let track) = await HubSoundShaper.soundTrack(of: asset) else {
+            return XCTFail("the file's sound track was not found")
+        }
 
         var settings = HubSoundSettings()
         settings.oneEar = 1
         let shaper = HubSoundShaper()
         shaper.apply(settings)
-        let mix = try XCTUnwrap(shaper.mix(for: found.track))
+        let mix = try XCTUnwrap(shaper.mix(for: track))
 
         let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderAudioMixOutput(audioTracks: [found.track], audioSettings: [
+        let output = AVAssetReaderAudioMixOutput(audioTracks: [track], audioSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
             AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
             AVSampleRateKey: rate, AVNumberOfChannelsKey: 2,
@@ -348,8 +392,19 @@ final class HubSoundTests: XCTestCase {
         XCTAssertEqual(reader.status, .completed)
         XCTAssertGreaterThan(frames, Int(rate * 0.4), "the whole file came through")
         XCTAssertGreaterThan(shaper.passes, 0, "the tap handed the sound to the shaper")
+        XCTAssertEqual(shaper.channels, 2, "and told it how many channels came")
         XCTAssertEqual(left, 0, accuracy: 0.001, "nothing is left in the left ear")
         XCTAssertEqual(right, 0.35, accuracy: 0.02, "the left half is heard in the right ear")
+    }
+
+    /// What can't be loaded at all is told apart from what loads without a sound track:
+    /// for the first the player itself says it can't be played, and the hub adds nothing
+    /// about hearing settings. (Both were "out of reach" before, said on top of the other.)
+    func testWhatCannotBeLoadedIsNotCalledOutOfReach() async {
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("hub-missing-\(UUID().uuidString).mp3")
+        guard case .failed = await HubSoundShaper.soundTrack(of: AVURLAsset(url: missing)) else {
+            return XCTFail("a file that isn't there can't be loaded")
+        }
     }
 
     private func writeStereoFile(to url: URL, left: [Float], right: [Float]) throws {

@@ -153,12 +153,15 @@ Voice commands, being away, and the app's own sounds (fourth batch):
 - [ ] Set a timer for two minutes and lock the screen. Unlock it after three minutes: a tone, then the timer is said as missed, once.
 - [ ] Start Watch This Window on a Terminal window that prints a line every few seconds, and lock the screen for a minute: nothing is read at the lock screen. Unlock: the watch is still on and reads the new lines.
 - [ ] Keep Audio Awake on, with a Bluetooth headset: lock the screen and leave it for twelve minutes. The log says it is resting, and the headset may sleep. Unlock: VoiceOver's first words are whole again within a few seconds.
-- [ ] Audio Hub with "Everything in the left ear" on: play a music station. All of it is in the left ear and the right ear is silent. (The first moment may still be in both ears.) Switch to "Everything in the right ear" while it plays: it moves. Switch to Normal Stereo: it is stereo again, with no click or gap.
+- [ ] Audio Hub with "Everything in the left ear" on: play a music station. All of it is in the left ear and the right ear is silent, and loud passages do not crackle. (The first moment may still be in both ears.) Switch to "Everything in the right ear" while it plays: it moves. Switch to Normal Stereo: it is stereo again, with no click or gap.
 - [ ] Audio Hub, ear balance fully to one side: the other ear is quieter. Back to the middle: both the same.
 - [ ] Audio Hub with the hearing profile on (a loss of 60 at 2,000 and 4,000 hertz in one ear): speech in that ear is clearer and brighter, and nothing crackles or distorts at a normal volume.
 - [ ] Audio Hub with one-ear mode on, a LibriVox book (they are in mono): the hub says "This one is in mono" once, the line is in the window, and the book plays in both ears.
 - [ ] Audio Hub with one-ear mode on, a few different radio stations: any station the settings can't reach says so once and plays as before. Note which stations those are.
 - [ ] Audio Hub with all three settings off: stations, podcasts, books and the news play as they always did.
+- [ ] Audio Hub with one-ear mode on: choose a station that does not exist any more (it "can't be played right now"). That is all that is said: nothing about hearing settings follows.
+- [ ] Audio Hub with one-ear mode on: start a podcast and press Forward 30 Seconds at once, then pause and play again. It is never called out of reach while it plays in one ear.
+- [ ] Audio Hub with the volume limit and the hearing profile both on: a station is still no louder than VoiceOver.
 - [ ] Volume limit at 24 decibels below full volume, Mac volume high: play a station in the Audio Hub. It is no louder than VoiceOver. A tone (turn the split off and on) and the Mac's own voice (Settings, with VoiceOver off) are no louder either.
 - [ ] Give an app a bass setting and move the stepper while that app plays music: no click.
 - [ ] Call captions on during a call; close the lid for a minute and open it: captions show again for what is said next. (The log says so if the capture was built again.)

@@ -60,7 +60,9 @@ struct HubSoundSettings: Equatable {
 enum HubSoundState: Equatable {
     /// Nothing asked, or not looked at yet.
     case untouched
-    /// The shaper is on a track with this many channels.
+    /// The shaper is on the sound, which has this many channels: what the player handed
+    /// over, not what the track's description says (a station can describe a mono core
+    /// and play in stereo). 0 until the first sound has come through.
     case shaped(channels: Int)
     /// The player gave no sound track to take hold of.
     case outOfReach
@@ -105,21 +107,38 @@ final class HubSoundShaper: @unchecked Sendable {
     private let plan = OSAllocatedUnfairLock(initialState: Plan())
 
     // The sound's form, set before the first pass.
-    private var channels = 0
+    private(set) var channels = 0
     private var interleaved = false
     private var isFloat = false
 
+    // The limiter (sound thread): how far the sound is turned down now, and how fast it
+    // is let back up (over about 150 milliseconds, as in the mixer).
+    private var limiterGain: Float = 1
+    private var limiterRelease: Float = 1 - expf(-1 / Float(44_100 * 0.15))
+
     /// How many passes of sound this has worked on (written on the sound thread). Some
     /// streams name a sound track and then play past the tap: the hub looks at this
-    /// once the player has moved on, and says so when it is still nothing.
+    /// while it plays, and says so when it stays at nothing.
     private(set) var passes = 0
 
-    /// Whether the sound is known to come through the shaper: true once a pass was
-    /// worked on, false when the player has played for two seconds without one, nil
-    /// while it is too early to say.
-    static func reached(passes: Int, secondsPlayed: Double) -> Bool? {
+    /// What one look says about whether the sound comes through the shaper: true once a
+    /// pass was worked on; false when the player was playing and moved on by three to
+    /// eight seconds since the last look without one; nil when it is too early to say
+    /// (paused, still loading, or the listener skipped forward or back).
+    static func reached(passes: Int, playing: Bool, moved: Double) -> Bool? {
         if passes > 0 { return true }
-        return secondsPlayed.isFinite && secondsPlayed >= 2 ? false : nil
+        return playing && moved.isFinite && moved >= 3 && moved <= 8 ? false : nil
+    }
+
+    /// The mixer's limiter with full scale as its ceiling. A peak that would be cut off
+    /// (both halves of loud music added into one ear, a boosted band) is turned down at
+    /// once and let back up over a moment; cut off, it crackles. Sound within full scale
+    /// passes untouched, to the last bit.
+    @inline(__always)
+    static func limited(_ level: Float, gain: Float, release: Float) -> Float {
+        guard level.isFinite else { return gain }
+        let target = level > 1 ? 1 / level : 1
+        return min(target, gain + (1 - gain) * release)
     }
 
     /// Main thread: what is asked now.
@@ -144,6 +163,7 @@ final class HubSoundShaper: @unchecked Sendable {
         isFloat = format.mFormatID == kAudioFormatLinearPCM && format.mFormatFlags & kAudioFormatFlagIsFloat != 0
             && format.mBitsPerChannel == 32
         let filters = (left, right, both)
+        if format.mSampleRate > 0 { limiterRelease = 1 - expf(-1 / Float(format.mSampleRate * 0.15)) }
         plan.withLock { plan in
             plan.rate = format.mSampleRate
             Self.set(filters, to: plan)
@@ -183,9 +203,12 @@ final class HubSoundShaper: @unchecked Sendable {
     }
 
     /// The end of the mixer's pass: everything into one ear if asked, the ear balance,
-    /// each ear's hearing filters, and never more than full scale.
+    /// each ear's hearing filters, the limiter, and never more than full scale.
     private func stereo(_ a: UnsafeMutablePointer<Float>, _ b: UnsafeMutablePointer<Float>, stride: Int, frames: Int) {
         let ear = oneEar, gainLeft = gainLeft, gainRight = gainRight, hearing = hearingOn
+        let release = limiterRelease
+        var gain = limiterGain
+        defer { limiterGain = gain }
         for frame in 0..<frames {
             var l = a[frame * stride], r = b[frame * stride]
             if ear >= 0 {
@@ -199,6 +222,9 @@ final class HubSoundShaper: @unchecked Sendable {
                 for filter in left { l = filter.process(l) }
                 for filter in right { r = filter.process(r) }
             }
+            gain = Self.limited(max(abs(l), abs(r)), gain: gain, release: release)
+            l *= gain
+            r *= gain
             a[frame * stride] = Mixer.safe(l)
             b[frame * stride] = Mixer.safe(r)
         }
@@ -206,22 +232,37 @@ final class HubSoundShaper: @unchecked Sendable {
 
     private func mono(_ a: UnsafeMutablePointer<Float>, frames: Int) {
         guard hearingOn else { return }
+        let release = limiterRelease
+        var gain = limiterGain
+        defer { limiterGain = gain }
         for frame in 0..<frames {
             var x = a[frame]
             for filter in both { x = filter.process(x) }
+            gain = Self.limited(abs(x), gain: gain, release: release)
+            x *= gain
             a[frame] = Mixer.safe(x)
         }
     }
 
     // MARK: On a player item
 
-    /// The sound track of what is to be played and how many channels it has, nil when
-    /// the player has none to give (a station sent in pieces) or it can't be read.
-    static func soundTrack(of asset: AVAsset) async -> (track: AVAssetTrack, channels: Int)? {
-        guard let track = try? await asset.loadTracks(withMediaType: .audio).first else { return nil }
-        let formats = (try? await track.load(.formatDescriptions)) ?? []
-        let channels = formats.first.flatMap { CMAudioFormatDescriptionGetStreamBasicDescription($0)?.pointee.mChannelsPerFrame }
-        return (track, Int(channels ?? 2))
+    enum TrackLookup {
+        case found(AVAssetTrack)
+        /// It loaded, and has no sound track to give (a station sent in pieces).
+        case none
+        /// It could not be loaded: there may be nothing to play at all, which the player
+        /// says itself.
+        case failed
+    }
+
+    /// The sound track of what is to be played.
+    static func soundTrack(of asset: AVAsset) async -> TrackLookup {
+        do {
+            guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return .none }
+            return .found(track)
+        } catch {
+            return .failed
+        }
     }
 
     /// A mix for a player item or a file reader that sends the track's sound through
@@ -250,7 +291,10 @@ final class HubSoundShaper: @unchecked Sendable {
             },
             unprepare: { _ in },
             process: { tap, frames, _, buffers, framesOut, flagsOut in
-                guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flagsOut, nil, framesOut) == noErr else { return }
+                guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flagsOut, nil, framesOut) == noErr else {
+                    framesOut.pointee = 0
+                    return
+                }
                 Unmanaged<HubSoundShaper>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
                     .process(UnsafeMutableAudioBufferListPointer(buffers), frames: framesOut.pointee)
             })

@@ -533,7 +533,7 @@ struct SettingsView: View {
                 .disabled(!hasAPIKey)
             }
             Toggle(String(localized: "Allow sending pictures of the screen for image descriptions"), isOn: $preferences.allowImageUpload)
-            Text(String(localized: "Only the item under the VoiceOver cursor is sent, and only when you ask for a description."))
+            Text(String(localized: "Only the item under the VoiceOver cursor is sent (the whole screen when VoiceOver is off, the front window for a video, a camera picture for money), and only when you ask."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

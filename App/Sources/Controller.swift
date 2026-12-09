@@ -70,6 +70,14 @@ final class Controller {
         update()
         if preferences.captionsOn { Captions.show() }
         if preferences.focusFrameOn { FocusFrame.show() }
+        // A mute is kept across restarts, and was kept without a word: muted after
+        // Monday's call, nobody heard you in Tuesday's. Said once the Mac has settled.
+        if AudioSystem.isMicMuted {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                guard AudioSystem.isMicMuted else { return }
+                Announcer.say(String(localized: "Your microphone is still muted from last time. Use Mute Microphone to turn it on."))
+            }
+        }
     }
 
     // MARK: - Engine
@@ -116,7 +124,8 @@ final class Controller {
         KeyMap.update(custom: preferences.customKeys, userCommands: preferences.userCommands)
         Announcer.useSystemVoice = speechSilenced
         AudioHub.shared.applyMix(othersGain: activeSide == nil ? 1 : gains.others, quiet: quietAll)
-        SpeechHistory.shared.update(enabled: preferences.speechHistory)
+        // (Captions show what speech history hears, so it runs while they are on.)
+        SpeechHistory.shared.update(enabled: preferences.speechHistory || Captions.isShowing)
         KeepAudioAwake.update(enabled: preferences.keepAudioAwake)
         SystemEvents.updateClock()
         SensorWatch.update()
@@ -683,7 +692,10 @@ final class Controller {
                 switch result {
                 case .muted:
                     Tones.play(.micMuted)
-                    Announcer.say(String(localized: "Microphone muted"))
+                    // Every microphone is muted, the one voice commands listen on included.
+                    Announcer.say(preferences.voiceCommand
+                                  ? String(localized: "Microphone muted. Voice commands can't hear you until it is on again.")
+                                  : String(localized: "Microphone muted"))
                 case .unmuted:
                     Tones.play(.micOn)
                     Announcer.say(String(localized: "Microphone on, using \(using)"))

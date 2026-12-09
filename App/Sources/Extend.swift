@@ -152,10 +152,11 @@ enum SettingsTransfer {
         "voiceCommandGuard", "progressTones", "indentTones",
     ]
 
-    /// Settings about the user rather than the app: their hearing, the sites and apps they use,
+    /// Settings about the user rather than the app: their hearing (the profile, and what
+    /// one-ear mode and the ear balance say of it), the sites and apps they use,
     /// their labels and markers, their scripts. In their own export, never in a bug report.
     static let personalKeys: Set<String> = [
-        "hearingLeft", "hearingRight", "sitePresets", "appPresets", "appRules", "callApps", "customLabels", "placeMarkers",
+        "hearingLeft", "hearingRight", "hearingProfileOn", "oneEar", "earBalance", "sitePresets", "appPresets", "appRules", "callApps", "customLabels", "placeMarkers",
         // A device's address, and names the user typed.
         "speechDeviceUID", "presets",
         "newsFeeds", "userCommands", "lessonsDone", "lessonsMissed", "lessonSchedule", "lessonChallengeBest", "typingBest",
@@ -184,8 +185,33 @@ enum SettingsTransfer {
             // Switching to the AI in the cloud sends window text there.
             return (value as? String) == AIProvider.claude.rawValue && (current as? String) != AIProvider.claude.rawValue
         }
-        guard let barred = notByFile[key], let wanted = value as? Bool else { return false }
-        return wanted == barred && (current as? Bool ?? !barred) != barred
+        guard let barred = notByFile[key], let wanted = readAsBool(value) else { return false }
+        return wanted == barred && (current.flatMap(readAsBool) ?? !barred) != barred
+    }
+
+    /// A value as the settings will read it when they ask for yes or no. A file need not
+    /// write a yes as a true: the text "YES" or the number 2 is read as yes all the same,
+    /// and until the audit of 9 December 2026 a file that wrote it so got past `isHeld`,
+    /// which only knew a true when it saw one. Nil for what is never a yes or a no.
+    static func readAsBool(_ value: Any) -> Bool? {
+        if let number = value as? NSNumber { return number.doubleValue != 0 }
+        if let text = value as? String { return (text as NSString).boolValue }
+        return nil
+    }
+
+    /// A file's presets with the volume limit kept: no preset in them turns the limit off,
+    /// or sets it louder than it is now. (A preset is applied by itself when its app comes
+    /// to the front, without the "Keep this sound setting?" question: a file's preset with
+    /// the limit off, set as the preset for all other apps, took the limit away at the next
+    /// switch of app.) Only while the limit is on; nil when the value isn't a list of presets.
+    static func presetsKeepingLimit(_ value: Any, limitOn: Bool, level: Int) -> Data? {
+        guard let data = value as? Data, var presets = JSONDecoder().decodeList(Preset.self, from: data) else { return nil }
+        guard limitOn else { return data }
+        for index in presets.indices {
+            presets[index].volumeLimitLevel = presets[index].volumeLimit ? min(presets[index].volumeLimitLevel, level) : level
+            presets[index].volumeLimit = true
+        }
+        return try? JSONEncoder().encode(presets)
     }
 
     /// Applies settings from a file; returns how many were applied, and how many were left
@@ -194,7 +220,18 @@ enum SettingsTransfer {
     static func importData(_ data: Data, into defaults: UserDefaults = .standard) throws -> (applied: Int, held: Int) {
         guard let settings = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               settings["formatVersion"] != nil else { throw CocoaError(.fileReadCorruptFile) }
-        let portable = settings.filter { portableKeys.contains($0.key) }
+        var portable = settings.filter { portableKeys.contains($0.key) }
+        // What only the user may choose is written as a plain yes or no, or not at all.
+        for key in notByFile.keys {
+            guard let value = portable[key] else { continue }
+            portable[key] = readAsBool(value)
+        }
+        if let presets = portable["presets"] {
+            // The limit as it will be after this import: the file can't turn it off.
+            let limitOn = defaults.object(forKey: "volumeLimit").flatMap(readAsBool) ?? false
+            let level = defaults.object(forKey: "volumeLimitLevel") as? Int ?? -6
+            portable["presets"] = presetsKeepingLimit(presets, limitOn: limitOn, level: level)
+        }
         let held = portable.filter { isHeld($0.key, $0.value, current: defaults.object(forKey: $0.key)) }
         let applied = portable.filter { held[$0.key] == nil }
         for (key, value) in applied { defaults.set(value, forKey: key) }

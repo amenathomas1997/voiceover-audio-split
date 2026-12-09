@@ -601,16 +601,29 @@ final class Splitter: @unchecked Sendable {
         teardown()
     }
 
+    /// Whether a bundle ID (or the start of one) from the settings can stand as a rule: it
+    /// names something. An empty one, or one that is only a first part such as "com.",
+    /// would match nearly every app on the Mac.
+    static func isUsableRule(_ bundleID: String) -> Bool {
+        bundleID.split(separator: ".", omittingEmptySubsequences: true).count >= 2
+    }
+
     private func plan() -> Plan {
         let processes = audioProcesses()
         var apps: [String: Set<AudioObjectID>] = [:]
         // A process in two apps' taps would be heard twice: the first rule that matches it wins.
         var claimed = Set<AudioObjectID>()
+        // Never tap our own output (tones, the mix itself): that would feed back or go
+        // silent. Kept out of every tap, the apps' and the calls' included: rules match by
+        // the start of a bundle ID, and a settings file with a rule or a call app as short
+        // as "com." matched this app and VoiceOver too.
+        let me = Set(processes.filter { $0.pid == getpid() }.map(\.object))
+        let speech = Set(processes.filter(isSpeechProcess).map(\.object))
         // Leave room for the speech, other-sounds and calls taps.
-        for bundleID in configuration.appRuleIDs.prefix(Mixer.maxSources - 3) {
+        for bundleID in configuration.appRuleIDs.filter(Self.isUsableRule).prefix(Mixer.maxSources - 3) {
             let appPIDs = pids(of: bundleID)
-            let matches = Set(processes.filter { belongs($0, to: bundleID, appPIDs: appPIDs) && !isSpeechProcess($0) }.map(\.object))
-                .subtracting(claimed)
+            let matches = Set(processes.filter { belongs($0, to: bundleID, appPIDs: appPIDs) }.map(\.object))
+                .subtracting(claimed).subtracting(me).subtracting(speech)
             if !matches.isEmpty { apps[bundleID] = matches }
             claimed.formUnion(matches)
         }
@@ -621,14 +634,11 @@ final class Splitter: @unchecked Sendable {
             configuration.callAppPrefixes.contains { app.bundleIdentifier?.hasPrefix($0) == true }
         }.map(\.processIdentifier))
         var calls = Set(processes.filter { candidate in
-            configuration.callAppPrefixes.contains { belongs(candidate, to: $0, appPIDs: callPIDs) }
-        }.map(\.object)).subtracting(inApps)
-        let speech = Set(processes.filter(isSpeechProcess).map(\.object))
+            configuration.callAppPrefixes.filter(Self.isUsableRule).contains { belongs(candidate, to: $0, appPIDs: callPIDs) }
+        }.map(\.object)).subtracting(inApps).subtracting(me).subtracting(speech)
         // Calls set to go with speech get their own tap, so silencing VoiceOver doesn't silence the call.
         if configuration.callMode == .split { calls = [] }
 
-        // Never tap our own output (tones, the mix itself): that would feed back.
-        let me = Set(processes.filter { $0.pid == getpid() }.map(\.object))
         let excluded = speech.union(me).union(calls).union(inApps)
 
         var output = defaultOutputDevice()

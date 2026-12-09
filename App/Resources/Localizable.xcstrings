@@ -28644,6 +28644,28 @@
         }
       }
     },
+    "Microphone muted. Voice commands can't hear you until it is on again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofon stummgeschaltet. Sprachbefehle können dich nicht hören, bis es wieder an ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micrófono silenciado. Los comandos de voz no pueden oírte hasta que lo actives de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro coupé. Les commandes vocales ne peuvent pas vous entendre tant qu'il n'est pas réactivé."
+          }
+        }
+      }
+    },
     "Microphone on, using %@" : {
       "localizations" : {
         "de" : {
@@ -33322,24 +33344,24 @@
         }
       }
     },
-    "Only the item under the VoiceOver cursor is sent, and only when you ask for a description." : {
+    "Only the item under the VoiceOver cursor is sent (the whole screen when VoiceOver is off, the front window for a video, a camera picture for money), and only when you ask." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur das Objekt unter dem VoiceOver-Cursor wird gesendet, und nur, wenn du um eine Beschreibung bittest."
+            "value" : "Nur das Objekt unter dem VoiceOver-Cursor wird gesendet (der ganze Bildschirm, wenn VoiceOver aus ist, das vorderste Fenster bei einem Video, ein Kamerabild bei Geld), und nur, wenn du darum bittest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo se envía el ítem bajo el cursor de VoiceOver, y solo cuando pides una descripción."
+            "value" : "Solo se envía el ítem bajo el cursor de VoiceOver (toda la pantalla si VoiceOver está desactivado, la ventana en primer plano para un video, una imagen de la cámara para el dinero), y solo cuando lo pides."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seul l'élément sous le curseur VoiceOver est envoyé, et seulement quand vous demandez une description."
+            "value" : "Seul l'élément sous le curseur VoiceOver est envoyé (tout l'écran si VoiceOver est désactivé, la fenêtre au premier plan pour une vidéo, une image de la caméra pour l'argent), et seulement quand vous le demandez."
           }
         }
       }
@@ -41622,24 +41644,24 @@
         }
       }
     },
-    "Say Audio Split, then a command. For example: %@. You can also say find, or go to, and the name of a control, and I'll take you there; that uses Do It for Me, which sends the control names to Anthropic. And Launch VoiceOver training works on its own." : {
+    "Say Audio Split, then a command. For example: %@. You can also say find, or go to, and the name of a control, and I'll take you there; that uses Do It for Me, which sends the names of the controls and the text shown in the window to Anthropic. And Launch VoiceOver training works on its own." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sag Audio Split und dann einen Befehl. Zum Beispiel: %@. Du kannst auch „finde“ oder „gehe zu“ und den Namen eines Bedienelements sagen, und ich bringe dich dorthin; dafür wird „Mach es für mich“ verwendet, das die Namen der Bedienelemente an Anthropic sendet. Und „VoiceOver-Training starten“ funktioniert auch allein."
+            "value" : "Sag Audio Split und dann einen Befehl. Zum Beispiel: %@. Du kannst auch „finde“ oder „gehe zu“ und den Namen eines Bedienelements sagen, und ich bringe dich dorthin; dafür wird „Mach es für mich“ verwendet, das die Namen der Bedienelemente und den im Fenster gezeigten Text an Anthropic sendet. Und „VoiceOver-Training starten“ funktioniert auch allein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di Audio Split y luego un comando. Por ejemplo: %@. También puedes decir busca, o ve a, y el nombre de un control, y te llevaré allí; eso usa Hazlo por mí, que envía los nombres de los controles a Anthropic. Y Abrir entrenamiento de VoiceOver funciona por sí solo."
+            "value" : "Di Audio Split y luego un comando. Por ejemplo: %@. También puedes decir busca, o ve a, y el nombre de un control, y te llevaré allí; eso usa Hazlo por mí, que envía a Anthropic los nombres de los controles y el texto que muestra la ventana. Y Abrir entrenamiento de VoiceOver funciona por sí solo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dites Audio Split, puis une commande. Par exemple : %@. Vous pouvez aussi dire trouve, ou va à, suivi du nom d'un élément, et je vous y emmène ; cela utilise Fais-le pour moi, qui envoie les noms des éléments à Anthropic. Et Lancer la formation VoiceOver fonctionne seul."
+            "value" : "Dites Audio Split, puis une commande. Par exemple : %@. Vous pouvez aussi dire trouve, ou va à, suivi du nom d'un élément, et je vous y emmène ; cela utilise Fais-le pour moi, qui envoie à Anthropic les noms des éléments et le texte affiché dans la fenêtre. Et Lancer la formation VoiceOver fonctionne seul."
           }
         }
       }
@@ -52001,24 +52023,24 @@
         }
       }
     },
-    "To describe an image, a picture of the item under your VoiceOver cursor is sent to Anthropic. Only that picture is sent, and only when you ask. You can turn this off in Settings." : {
+    "To describe an image, a picture of the item under your VoiceOver cursor is sent to Anthropic. With VoiceOver off, it is a picture of the whole screen. Describing a video sends a picture of the front window, and identifying money a camera picture. A picture is sent only when you ask. You can turn this off in Settings." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um ein Bild zu beschreiben, wird ein Bild des Objekts unter deinem VoiceOver-Cursor an Anthropic gesendet. Nur dieses Bild wird gesendet, und nur, wenn du darum bittest. Du kannst das in den Einstellungen ausschalten."
+            "value" : "Um ein Bild zu beschreiben, wird ein Bild des Objekts unter deinem VoiceOver-Cursor an Anthropic gesendet. Ist VoiceOver aus, ist es ein Bild des ganzen Bildschirms. Beim Beschreiben eines Videos wird ein Bild des vordersten Fensters gesendet, beim Erkennen von Geld ein Kamerabild. Ein Bild wird nur gesendet, wenn du darum bittest. Du kannst das in den Einstellungen ausschalten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para describir una imagen, se envía a Anthropic una imagen del ítem bajo tu cursor de VoiceOver. Solo se envía esa imagen, y solo cuando lo pides. Puedes desactivarlo en Ajustes."
+            "value" : "Para describir una imagen, se envía a Anthropic una imagen del ítem bajo tu cursor de VoiceOver. Con VoiceOver desactivado, es una imagen de toda la pantalla. Describir un video envía una imagen de la ventana en primer plano, e identificar dinero una imagen de la cámara. Solo se envía una imagen cuando lo pides. Puedes desactivarlo en Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour décrire une image, une image de l'élément sous votre curseur VoiceOver est envoyée à Anthropic. Seule cette image est envoyée, et seulement quand vous le demandez. Vous pouvez désactiver cette option dans les réglages."
+            "value" : "Pour décrire une image, une image de l'élément sous votre curseur VoiceOver est envoyée à Anthropic. Si VoiceOver est désactivé, c'est une image de tout l'écran. Décrire une vidéo envoie une image de la fenêtre au premier plan, et identifier de l'argent une image de la caméra. Une image n'est envoyée que lorsque vous le demandez. Vous pouvez désactiver cette option dans les réglages."
           }
         }
       }
@@ -57437,6 +57459,28 @@
         }
       }
     },
+    "VoiceOver's cursor couldn't be found, so no picture was taken and nothing was sent. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der VoiceOver-Cursor wurde nicht gefunden, daher wurde kein Bild aufgenommen und nichts gesendet. Versuche es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo encontrar el cursor de VoiceOver, así que no se tomó ninguna imagen y no se envió nada. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le curseur VoiceOver est introuvable : aucune image n'a été prise et rien n'a été envoyé. Réessayez dans un instant."
+          }
+        }
+      }
+    },
     "Volume" : {
       "localizations" : {
         "de" : {
@@ -60133,6 +60177,28 @@
         }
       }
     },
+    "Your microphone is muted, so I can't hear a command. Unmute it first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Mikrofon ist stummgeschaltet, daher kann ich keinen Befehl hören. Hebe die Stummschaltung zuerst auf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu micrófono está silenciado, así que no puedo oír ningún comando. Activa el sonido primero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre micro est coupé, je ne peux donc pas entendre de commande. Réactivez-le d'abord."
+          }
+        }
+      }
+    },
     "Your microphone is muted. Unmute it first, then check again." : {
       "localizations" : {
         "de" : {
@@ -60151,6 +60217,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre micro est coupé. Réactivez-le d'abord, puis vérifiez de nouveau."
+          }
+        }
+      }
+    },
+    "Your microphone is still muted from last time. Use Mute Microphone to turn it on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Mikrofon ist noch vom letzten Mal stummgeschaltet. Verwende „Mikrofon stummschalten“, um es einzuschalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu micrófono sigue silenciado desde la última vez. Usa Silenciar micrófono para activarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre micro est toujours coupé depuis la dernière fois. Utilisez Couper le micro pour le réactiver."
           }
         }
       }

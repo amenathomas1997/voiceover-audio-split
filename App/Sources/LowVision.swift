@@ -32,8 +32,10 @@ enum Captions {
 
     static func show() {
         guard panel == nil, let screen = NSScreen.main else { return }
-        // Captions come from speech history, so make sure it is on.
-        Preferences.shared.speechHistory = true
+        // Captions come from speech history, so it runs while they show. The user's own
+        // "Keep speech history" is left as they set it: trying captions once used to
+        // switch it on for good, without a word.
+        SpeechHistory.shared.update(enabled: true)
         let width = screen.visibleFrame.width * 0.9
         let frame = NSRect(x: screen.visibleFrame.midX - width / 2, y: screen.visibleFrame.minY + 20,
                            width: width, height: 240)
@@ -46,6 +48,7 @@ enum Captions {
     static func hide() {
         panel?.orderOut(nil)
         panel = nil
+        SpeechHistory.shared.update(enabled: Preferences.shared.speechHistory)
     }
 }
 

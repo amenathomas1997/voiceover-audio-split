@@ -178,6 +178,14 @@ enum AudioSystem {
         set { UserDefaults.standard.set(newValue, forKey: "savedMicVolumes") }
     }
 
+    /// Microphones we muted by their mute switch, so that one unplugged while muted, and
+    /// plugged in again after the unmuting, is given its sound back too. (macOS remembers
+    /// a device's switch, and nothing in System Settings shows or changes it.)
+    private static var switchedOff: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "mutedMicSwitches") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "mutedMicSwitches") }
+    }
+
     nonisolated(unsafe) private static var watchingInputs = false
 
     private static func defaultInputDevice() -> AudioDeviceID {
@@ -221,10 +229,13 @@ enum AudioSystem {
                     if isMicMuted { _ = inputDevices().map { setMuted($0, true) } }
                     // A microphone turned down while muted, and unplugged before unmuting, comes back at its volume.
                     else {
-                        let saved = savedVolumes
-                        // Nothing was turned down, so there is nothing to look for: most changes end here.
-                        guard !saved.isEmpty else { return }
-                        for device in inputDevices() where saved[deviceUID(device)] != nil { _ = setMuted(device, false) }
+                        let saved = savedVolumes, switched = switchedOff
+                        // Nothing was turned down or off, so there is nothing to look for: most changes end here.
+                        guard !saved.isEmpty || !switched.isEmpty else { return }
+                        for device in inputDevices() {
+                            let uid = deviceUID(device)
+                            if saved[uid] != nil || switched.contains(uid) { _ = setMuted(device, false) }
+                        }
                     }
                 }
             }
@@ -236,10 +247,34 @@ enum AudioSystem {
     /// Mutes or unmutes every microphone. On the devices queue.
     static func toggleMicrophone() -> MicResult {
         let muting = !isMicMuted
-        let results = inputDevices().map { setMuted($0, muting) }
-        guard results.contains(true) else { return .unsupported }
-        isMicMuted = muting
-        return muting ? .muted : .unmuted
+        let inUse = defaultInputDevice()
+        let results = inputDevices().map { (device: $0, done: setMuted($0, muting)) }
+        let outcome = micOutcome(muting: muting, results: results.map { (inUse: $0.device == inUse, done: $0.done) })
+        switch outcome {
+        case .muted: isMicMuted = true
+        case .unmuted: isMicMuted = false
+        case .unsupported:
+            // Not muted where it counts: the ones that did take it are given back, so no
+            // microphone is left off behind an app that says nothing is muted.
+            if muting { for result in results where result.done { _ = setMuted(result.device, false) } }
+        }
+        return outcome
+    }
+
+    /// What a round of muting or unmuting came to. `results` has one entry for each real
+    /// microphone: whether it is the one in use, and whether it took the change.
+    ///
+    /// "Muted" is said only when the microphone in use was muted. (Until the audit of
+    /// 9 December 2026 it was said when any microphone was: in a call on a USB microphone
+    /// with no mute of its own, the built-in one took the mute, the app said "Microphone
+    /// muted", and the call went on hearing everything.) Unmuting always ends the muted
+    /// state, whatever is plugged in at that moment: with the lid closed and only such a
+    /// USB microphone there, the app used to stay "muted" for good.
+    static func micOutcome(muting: Bool, results: [(inUse: Bool, done: Bool)]) -> MicResult {
+        guard muting else { return .unmuted }
+        guard results.contains(where: \.done) else { return .unsupported }
+        if results.contains(where: { $0.inUse && !$0.done }) { return .unsupported }
+        return .muted
     }
 
     /// Mutes or unmutes one microphone, by its mute switch or, if it has none, by
@@ -251,7 +286,14 @@ enum AudioSystem {
         if AudioObjectHasProperty(device, &muteAddr),
            AudioObjectIsPropertySettable(device, &muteAddr, &settable) == noErr, settable.boolValue {
             var value: UInt32 = muted ? 1 : 0
-            return AudioObjectSetPropertyData(device, &muteAddr, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value) == noErr
+            let done = AudioObjectSetPropertyData(device, &muteAddr, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value) == noErr
+            if done {
+                let uid = deviceUID(device)
+                var switched = switchedOff.filter { $0 != uid }
+                if muted { switched.append(uid) }
+                if switched != switchedOff { switchedOff = switched }
+            }
+            return done
         }
 
         var volumeAddr = address(kAudioDevicePropertyVolumeScalar, scope: kAudioObjectPropertyScopeInput)

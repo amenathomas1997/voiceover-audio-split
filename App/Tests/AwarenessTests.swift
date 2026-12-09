@@ -159,6 +159,8 @@ final class AppActionTests: XCTestCase {
         XCTAssertEqual(name("progress bar tones"), "Progress bar tones")
         // Opening a link acts for you: not by voice alone while a call plays through speakers.
         XCTAssertEqual(VoiceCommands.match("join my meeting", in: VoiceCommands.all)?.guarded, true)
-        XCTAssertEqual(VoiceCommands.match("what's next", in: VoiceCommands.all)?.guarded, false)
+        // Since the audit of 9 December 2026 so is "what's next": it reads your calendar
+        // aloud into the call, and said twice it opened the meeting link all the same.
+        XCTAssertEqual(VoiceCommands.match("what's next", in: VoiceCommands.all)?.guarded, true)
     }
 }

@@ -149,16 +149,37 @@ enum Claude {
 enum ScreenPicture {
     struct Failure: Error { let message: String }
 
+    /// Whether a picture that leaves the Mac may be taken with the cursor as found: with
+    /// VoiceOver on, only when its cursor was found and is large enough to be an item.
+    /// With VoiceOver off there is no cursor, and the picture is of the whole screen, as
+    /// the consent text says.
+    static func maySend(cursor: CGRect?, voiceOverOn: Bool) -> Bool {
+        guard voiceOverOn else { return true }
+        guard let cursor else { return false }
+        return cursor.width >= 8 && cursor.height >= 8
+    }
+
     /// A PNG of the item under the VoiceOver cursor, or of the main screen if
     /// VoiceOver isn't available.
-    static func underVoiceOverCursor() async throws -> Data {
+    ///
+    /// `leavesTheMac` is for a picture that goes to the AI in the cloud. The user agreed
+    /// to send "the item under your VoiceOver cursor". Until the audit of 9 December 2026
+    /// a cursor that couldn't be found (VoiceOver resting from the app's questions, which
+    /// with speech history on is most of the time, or refusing AppleScript) widened the
+    /// picture to the whole display, every window on it, and that was sent in its place
+    /// with the words "It is what my VoiceOver cursor is on". Now VoiceOver is asked
+    /// whatever it was asked lately, and with no cursor nothing is taken and nothing sent.
+    static func underVoiceOverCursor(leavesTheMac: Bool = false) async throws -> Data {
         let content: SCShareableContent
         do {
             content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         } catch {
             throw Failure(message: String(localized: "Allow screen recording for VoiceOver Audio Split in System Settings, Privacy and Security, Screen and System Audio Recording. Then try again."))
         }
-        let cursor = await Task.detached { VoiceOverText.cursorBounds() }.value
+        let cursor = await Task.detached { leavesTheMac ? VoiceOverText.cursorBoundsNow() : VoiceOverText.cursorBounds() }.value
+        if leavesTheMac, !maySend(cursor: cursor, voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled) {
+            throw Failure(message: String(localized: "VoiceOver's cursor couldn't be found, so no picture was taken and nothing was sent. Try again in a moment."))
+        }
         // VoiceOver reports top-left based screen coordinates, like ScreenCaptureKit.
         let display = content.displays.first { cursor.map($0.frame.intersects) ?? false }
             ?? content.displays.first { $0.displayID == CGMainDisplayID() } ?? content.displays.first
@@ -372,7 +393,7 @@ final class AssistantModel: ObservableObject {
                 let request: String
                 switch target {
                 case .voiceOverCursor:
-                    png = try await ScreenPicture.underVoiceOverCursor()
+                    png = try await ScreenPicture.underVoiceOverCursor(leavesTheMac: !AI.usesOnDevice)
                     request = String(localized: "Describe this. It is what my VoiceOver cursor is on.")
                     turns.append(AssistantTurn(fromUser: true, text: String(localized: "Describe the item under the VoiceOver cursor.")))
                 case .video:
@@ -453,7 +474,7 @@ struct AssistantView: View {
             }
             if model.waitingForImageConsent {
                 Section(String(localized: "Allow image descriptions?")) {
-                    Text(String(localized: "To describe an image, a picture of the item under your VoiceOver cursor is sent to Anthropic. Only that picture is sent, and only when you ask. You can turn this off in Settings."))
+                    Text(String(localized: "To describe an image, a picture of the item under your VoiceOver cursor is sent to Anthropic. With VoiceOver off, it is a picture of the whole screen. Describing a video sends a picture of the front window, and identifying money a camera picture. A picture is sent only when you ask. You can turn this off in Settings."))
                     Button(String(localized: "Allow")) {
                         preferences.allowImageUpload = true
                         model.waitingForImageConsent = false

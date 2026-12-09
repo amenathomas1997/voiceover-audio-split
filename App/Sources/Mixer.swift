@@ -150,14 +150,14 @@ enum Mixer {
         hearingRate = sampleRate
         let bands = HearingProfile.frequencies.count
         let next = 1 - hearingBank
+        // The filters reach into each other's bands, so each is set to less than its
+        // band's boost: see HearingProfile.filters.
+        let filters = [left, right].map { HearingProfile.filters(for: $0, sampleRate: sampleRate) }
         for pair in 0..<2 {
-            for (ear, gains) in [left, right].enumerated() {
-                for (band, frequency) in HearingProfile.frequencies.enumerated() {
-                    let gain = band < gains.count ? gains[band] : 0
-                    // Keep each band under the Nyquist frequency of slow devices (AirPods in a call).
-                    let safe = min(frequency, sampleRate * 0.45)
+            for ear in 0..<2 {
+                for (band, filter) in filters[ear].enumerated() {
                     hearingFilters[((next * 2 + pair) * 2 + ear) * bands + band]
-                        .setPeaking(frequency: safe, gainDB: gain, q: 1.2, sampleRate: sampleRate)
+                        .setPeaking(frequency: filter.frequency, gainDB: filter.gain, q: HearingProfile.q, sampleRate: sampleRate)
                 }
             }
         }

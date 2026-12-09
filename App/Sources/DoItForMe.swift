@@ -3,8 +3,9 @@
 // one asked for. The VoiceOver cursor is moved there, so the user stays in charge.
 // Pressing always needs a confirmation first, and Claude is told never to choose
 // pressing for anything that sends, buys, posts or deletes.
-// Only the names and roles of the front window's controls are sent, and only when asked;
-// what has been typed into a field is left out.
+// The names and roles of the front window's controls are sent, and the text the window
+// shows (static text, cells, headings are listed by their text), only when asked; what
+// has been typed into a field is left out.
 
 import AppKit
 import SwiftUI

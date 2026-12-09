@@ -24,6 +24,63 @@ enum HearingProfile {
         valid(losses).map { min(maxGain, max(0, ($0 - 20) / 2)) }
     }
 
+    // MARK: The filters
+
+    /// How wide each band's filter is.
+    static let q = 1.2
+
+    /// What a peaking filter set to `gainDB` at `centre` does at `frequency`, in dB (the
+    /// same filter as `Biquad.setPeaking`, worked out instead of run).
+    static func peakingResponse(at frequency: Double, centre: Double, gainDB: Double, sampleRate: Double) -> Double {
+        guard gainDB != 0, sampleRate > 0 else { return 0 }
+        let a = pow(10, gainDB / 40)
+        let w0 = 2 * Double.pi * centre / sampleRate
+        let alpha = sin(w0) / (2 * q)
+        let a0 = 1 + alpha / a
+        let b0 = (1 + alpha * a) / a0, b1 = -2 * cos(w0) / a0, b2 = (1 - alpha * a) / a0
+        let a1 = -2 * cos(w0) / a0, a2 = (1 - alpha / a) / a0
+        let w = 2 * Double.pi * frequency / sampleRate
+        let above = b0 * b0 + b1 * b1 + b2 * b2 + 2 * (b0 * b1 + b1 * b2) * cos(w) + 2 * b0 * b2 * cos(2 * w)
+        let below = 1 + a1 * a1 + a2 * a2 + 2 * (a1 + a1 * a2) * cos(w) + 2 * a2 * cos(2 * w)
+        guard above > 0, below > 0 else { return 0 }
+        return 10 * log10(above / below)
+    }
+
+    /// What all the filters together do at `frequency`, in dB.
+    static func response(at frequency: Double, of filters: [(frequency: Double, gain: Double)], sampleRate: Double) -> Double {
+        filters.reduce(0) { $0 + peakingResponse(at: frequency, centre: $1.frequency, gainDB: $1.gain, sampleRate: sampleRate) }
+    }
+
+    /// The filters to set so that together they give the boosts asked for, band by band.
+    ///
+    /// The six filters are an octave apart and each one reaches into its neighbours: a
+    /// filter set to 25 dB still gives about 8 dB an octave away and nearly 3 dB two
+    /// octaves away. Set each to its own band's boost, as was done until the audit of
+    /// 9 December 2026, and a profile asking for 25 dB in every band gave about 47 dB in
+    /// the middle, far past the limit that is there to protect what hearing is left. So
+    /// each filter is set to less (or, beside a much louder neighbour, to a cut), worked
+    /// out so that the sum at each band's own frequency is what was asked for.
+    ///
+    /// A device too slow for the upper bands (a headset in call mode carries nothing above
+    /// 4 kHz) has them moved down to what it can carry; two bands that land on the same
+    /// frequency there would simply add up, so only the first of them is kept.
+    static func filters(for boosts: [Double], sampleRate: Double) -> [(frequency: Double, gain: Double)] {
+        let centres = frequencies.map { min($0, sampleRate * 0.45) }
+        let targets = frequencies.indices.map { $0 < boosts.count ? min(maxGain, max(0, boosts[$0])) : 0 }
+        let kept = centres.indices.map { index in !centres[..<index].contains(centres[index]) }
+        var gains = centres.indices.map { kept[$0] ? targets[$0] : 0 }
+        guard sampleRate > 0, targets.contains(where: { $0 > 0 }) else { return Array(zip(centres, gains)).map { ($0, $1) } }
+        // Each round sets every filter to what its band still lacks, with the others as
+        // they stand; a few dozen rounds settle it.
+        for _ in 0..<60 {
+            for band in centres.indices where kept[band] {
+                let now = response(at: centres[band], of: Array(zip(centres, gains)).map { ($0, $1) }, sampleRate: sampleRate)
+                gains[band] = min(maxGain, max(-maxGain, gains[band] + (targets[band] - now)))
+            }
+        }
+        return Array(zip(centres, gains)).map { ($0, $1) }
+    }
+
     /// "500 Hz", "2 kHz".
     static func name(_ frequency: Double) -> String {
         frequency >= 1000 ? String(localized: "\(Int(frequency / 1000)) kHz") : String(localized: "\(Int(frequency)) Hz")

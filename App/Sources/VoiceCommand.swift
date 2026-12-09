@@ -74,6 +74,10 @@ final class VoiceCommand {
 
     /// Push-to-talk: listen for one command, without the wake word.
     func listenOnce() {
+        // Mute Microphone mutes every microphone, this one included: nothing would be heard.
+        if AudioSystem.isMicMuted {
+            return Announcer.say(String(localized: "Your microphone is muted, so I can't hear a command. Unmute it first."))
+        }
         oneShotUntil = Date().addingTimeInterval(8)
         // A tone only: spoken words could be heard as the command.
         Tones.play(.status)
@@ -757,7 +761,11 @@ enum VoiceGuard {
     /// headphones counts as loudspeakers, which is the careful way to be wrong.
     static func isHeadphones(name: String, transport: UInt32, dataSource: UInt32) -> Bool {
         let name = name.lowercased()
-        if ["speak", "lautsprecher", "altavo", "haut-parleur", "soundbar", "homepod"].contains(where: name.contains) { return false }
+        // Loudspeakers that don't say so: the lines of Bluetooth speakers most often met.
+        // (Everything else on Bluetooth is taken for headphones, further down.)
+        if ["speak", "lautsprecher", "altavo", "haut-parleur", "soundbar", "homepod",
+            "flip", "charge", "xtreme", "boombox", "partybox", "soundlink", "boom", "sonos", "srs-", "soundcore",
+            "emberton", "stanmore", "kilburn", "acton", "woburn", "echo"].contains(where: name.contains) { return false }
         if ["headphone", "headset", "airpods", "earbud", "earpods", "earphone", "buds",
             "kopfhörer", "auricular", "casque", "écouteur"].contains(where: name.contains) { return true }
         switch transport {

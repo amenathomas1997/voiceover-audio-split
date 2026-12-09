@@ -26,6 +26,7 @@
 		2512DB4E3ABD3D5821517BC3 /* Readers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 165F1A73BF2EF3A425305B99 /* Readers.swift */; };
 		267AC65A86C0AAB2A17B55DE /* Pictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E42206995DD72A878D9262C2 /* Pictures.swift */; };
 		269348370431DB47D1C43D57 /* Announcer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 143EEC48CDDA1B2D057D775C /* Announcer.swift */; };
+		2C1D8F603B524A92A13F59C3 /* DecemberAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E088CC7E928DE97E3A8C513 /* DecemberAuditTests.swift */; };
 		2C91D4461C89722C9B5D2612 /* SpeechTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C2756EF9F338EDC6F94254 /* SpeechTools.swift */; };
 		2CEE7D82566DA7C7A6364698 /* Splitter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51294BFC7A2A2C6B104F15D /* Splitter.swift */; };
 		2EE11FFF9F33F75F019A4076 /* DocumentCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CBD1A894976E0AE7B73EDB7 /* DocumentCheck.swift */; };
@@ -188,6 +189,7 @@
 		86869C904A7EDF0B72C0C829 /* DoItForMe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoItForMe.swift; sourceTree = "<group>"; };
 		8AF5566ED95C3A033E1F1067 /* ObjectFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectFinder.swift; sourceTree = "<group>"; };
 		8B0319CE8C826762A1D1CDD2 /* Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Diagnostics.swift; sourceTree = "<group>"; };
+		8E088CC7E928DE97E3A8C513 /* DecemberAuditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecemberAuditTests.swift; sourceTree = "<group>"; };
 		905B1780D992BFE37282A51D /* VoiceOverAudioSplitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VoiceOverAudioSplitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		93973F619FCA512E09CC7499 /* lou_translateString.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = lou_translateString.c; sourceTree = "<group>"; };
 		9743335D5D6442AD1AAE8B11 /* LessonsExtra.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonsExtra.swift; sourceTree = "<group>"; };
@@ -346,6 +348,7 @@
 				B27B5E2185E81A6810622AA5 /* AwarenessTests.swift */,
 				2B337487B15203F3A63CBCA8 /* BrailleGrade2Tests.swift */,
 				82695415ABA7CC0C5E7836C9 /* CameraToolsTests.swift */,
+				8E088CC7E928DE97E3A8C513 /* DecemberAuditTests.swift */,
 				1B27A540F5EA9C5AAFF7FD51 /* EverydayToolsTests.swift */,
 				13BDE36BD45602ABB03D1F50 /* HearingAndCaptionsTests.swift */,
 				D2F6FE09441DC029642CBB2C /* LeftoverFixTests.swift */,
@@ -499,6 +502,7 @@
 				9306B7980B9A04DA51D9DA73 /* AwarenessTests.swift in Sources */,
 				54B2617C61FE5A00ACD0360D /* BrailleGrade2Tests.swift in Sources */,
 				616589B13089F35F986D0F7E /* CameraToolsTests.swift in Sources */,
+				2C1D8F603B524A92A13F59C3 /* DecemberAuditTests.swift in Sources */,
 				966F2C57B13EEF74A83B3CB9 /* EverydayToolsTests.swift in Sources */,
 				029B9C3C70C777063C0625EA /* HearingAndCaptionsTests.swift in Sources */,
 				91AEFD5CFCB7C027BD2CC6DC /* LeftoverFixTests.swift in Sources */,
@@ -687,7 +691,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612090020;
+				CURRENT_PROJECT_VERSION = 202612091214;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -795,7 +799,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612090020;
+				CURRENT_PROJECT_VERSION = 202612091214;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_NS_ASSERTIONS = NO;

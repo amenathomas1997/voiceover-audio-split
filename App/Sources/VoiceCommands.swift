@@ -17,7 +17,8 @@ struct VoiceAction {
     /// me" beside "mute me", isn't named twice).
     var listed = true
     /// Reveals you or acts for you (unmuting, the camera, recording, leaving, pressing
-    /// things): not taken by voice alone while a call plays through the speakers.
+    /// things, and reading aloud what is on your screen, in your calendar or among your
+    /// reminders): not taken by voice alone while a call plays through the speakers.
     var guarded = false
     let perform: () -> Void
 }
@@ -189,7 +190,8 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Read the window"),
                         phrases: phrases("read the window|read the screen|read this window|read shared screen",
-                                         String(localized: "read the window|read the screen", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "read the window|read the screen", comment: "Voice command phrases, separated by |")),
+                        guarded: true) {
                 controller.run(.readWindow)
             },
             // Sound
@@ -287,15 +289,17 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Raise my hand"),
                         phrases: phrases("raise my hand|raise hand",
-                                         String(localized: "raise my hand", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "raise my hand", comment: "Voice command phrases, separated by |")),
+                        guarded: true) {
                 MeetingHelpers.setHand(true)
             },
             VoiceAction(name: String(localized: "Raise my hand"),
                         phrases: phrases("lower my hand|lower hand",
-                                         String(localized: "lower my hand", comment: "Voice command phrases, separated by |")), listed: false) {
+                                         String(localized: "lower my hand", comment: "Voice command phrases, separated by |")), listed: false,
+                        guarded: true) {
                 MeetingHelpers.setHand(false)
             },
-            VoiceAction(name: String(localized: "Raise my hand"), phrases: phrases("toggle hand|toggle my hand", ""), listed: false) {
+            VoiceAction(name: String(localized: "Raise my hand"), phrases: phrases("toggle hand|toggle my hand", ""), listed: false, guarded: true) {
                 MeetingHelpers.toggleHand()
             },
             VoiceAction(name: String(localized: "Who's talking?"),
@@ -358,13 +362,15 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Describe images automatically"),
                         phrases: phrases("describe images automatically|automatic image descriptions|auto describe",
-                                         String(localized: "describe images automatically", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "describe images automatically", comment: "Voice command phrases, separated by |")),
+                        guarded: true) {
                 controller.toggleAutoDescribe()
             },
             // Everyday tools
             VoiceAction(name: String(localized: "My timers and reminders"),
                         phrases: phrases("what timers are set|list reminders|my reminders|list timers|my timers",
-                                         String(localized: "my reminders|my timers", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "my reminders|my timers", comment: "Voice command phrases, separated by |")),
+                        guarded: true) {
                 Reminders.shared.speakList()
             },
             VoiceAction(name: String(localized: "Cancel the timer"),
@@ -406,12 +412,14 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Screen OCR"),
                         phrases: phrases("screen ocr|screen o c r|ocr|ocr the screen|ocr the window|recognize the screen|recognise the screen|recognize the window|navigate the screen|click text on the screen",
-                                         String(localized: "screen ocr|recognize the screen", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "screen ocr|recognize the screen", comment: "Voice command phrases, separated by |")),
+                        guarded: true) {
                 MainActor.assumeIsolated { ScreenOCR.shared.capture(thenNavigate: true) }
             },
             VoiceAction(name: String(localized: "Screen OCR of the whole screen"),
                         phrases: phrases("ocr the whole screen|screen ocr whole screen|recognize the whole screen|recognise the whole screen",
-                                         String(localized: "ocr the whole screen", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "ocr the whole screen", comment: "Voice command phrases, separated by |")),
+                        guarded: true) {
                 MainActor.assumeIsolated { ScreenOCR.shared.capture(wholeScreen: true, thenNavigate: true) }
             },
             VoiceAction(name: String(localized: "Watch this window"),
@@ -421,7 +429,8 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "What's next?"),
                         phrases: phrases("what's next|whats next|what is next|next meeting|my next meeting|what's on my calendar|next event",
-                                         String(localized: "what's next|next meeting", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "what's next|next meeting", comment: "Voice command phrases, separated by |")),
+                        guarded: true) {
                 MainActor.assumeIsolated { Agenda.whatsNext() }
             },
             VoiceAction(name: String(localized: "Join my meeting"),
@@ -532,7 +541,7 @@ enum VoiceCommands {
 
     static func whatCanISay() -> String {
         let names = all.filter(\.listed).map(\.name)
-        return String(localized: "Say Audio Split, then a command. For example: \(ListFormatter.localizedString(byJoining: names)). You can also say find, or go to, and the name of a control, and I'll take you there; that uses Do It for Me, which sends the control names to Anthropic. And Launch VoiceOver training works on its own.")
+        return String(localized: "Say Audio Split, then a command. For example: \(ListFormatter.localizedString(byJoining: names)). You can also say find, or go to, and the name of a control, and I'll take you there; that uses Do It for Me, which sends the names of the controls and the text shown in the window to Anthropic. And Launch VoiceOver training works on its own.")
     }
 }
 

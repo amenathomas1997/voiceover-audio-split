@@ -107,6 +107,27 @@ enum AppleScriptRunner {
         min(longestWait, last.map { $0 * 2 } ?? firstWait)
     }
 
+    /// What the log says of a script that failed: the error's number and, for the common
+    /// ones, what it means. Never AppleScript's own message: that message quotes the script,
+    /// and the script that fails most is `output "…"`, which holds the words the app was
+    /// about to say. (Found in the audit of 9 December 2026: while VoiceOver refused
+    /// scripts, every announcement was written to the log in full, what was copied and
+    /// what was on the clipboard included, and the log goes into the diagnostics report.)
+    static func logLine(forError number: Int?) -> String {
+        guard let number else { return "AppleScript failed, with no error number." }
+        let meaning: String
+        switch number {
+        case notUnderstood: meaning = ": the other app didn't understand it (for VoiceOver: its AppleScript setting is off, or it was started at the lock screen)"
+        case -1743: meaning = ": macOS doesn't allow this app to control the other one (Automation)"
+        case -600: meaning = ": the other app isn't running"
+        case -609: meaning = ": the connection to the other app broke"
+        case -1728: meaning = ": the other app couldn't find what was asked for"
+        case -128: meaning = ": cancelled"
+        default: meaning = ""
+        }
+        return "AppleScript failed: error \(number)\(meaning)."
+    }
+
     /// The script inside AppleScript's own time limit.
     static func limited(_ source: String) -> String {
         "with timeout of \(timeoutSeconds) seconds\n\(source)\nend timeout"
@@ -123,6 +144,8 @@ enum AppleScriptRunner {
     }
 
     /// Runs a script and returns its text result, or nil on failure. Don't call from the main thread.
+    /// A failure is logged by its number only (see `logLine`), never with the script or
+    /// AppleScript's message, either of which may hold the user's words.
     /// `target` names the app the script talks to: one that doesn't answer within the time
     /// limit isn't asked again for a while, so the scripts queued behind it fail at once
     /// instead of each waiting its turn to time out.
@@ -164,7 +187,7 @@ enum AppleScriptRunner {
                     rest(target, until: Date().addingTimeInterval(restSeconds))
                     log("AppleScript: \(target) didn't answer in \(timeoutSeconds) seconds; leaving it alone for \(Int(restSeconds)).")
                 } else if logErrors {
-                    log("AppleScript failed: \(error[NSAppleScript.errorMessage] ?? error)")
+                    log(logLine(forError: error[NSAppleScript.errorNumber] as? Int))
                 }
                 return nil
             }
@@ -214,6 +237,18 @@ enum VoiceOverText {
             return cursorMemory.withLock { $0.recall(at: ProcessInfo.processInfo.systemUptime, within: cursorStaleAfter) } ?? nil
         }
         let answer = bounds
+        cursorMemory.withLock { $0.remember(answer, at: ProcessInfo.processInfo.systemUptime) }
+        return answer
+    }
+
+    /// Where the VoiceOver cursor is, asked now, whatever VoiceOver was asked lately: for a
+    /// command the user pressed whose answer must not be a guess. (`cursorBounds` gives
+    /// nil while VoiceOver rests from this app's questions, and speech history alone puts
+    /// it to rest most of the time.) Not for anything that repeats.
+    static func cursorBoundsNow() -> CGRect? {
+        let began = Sparing.clock
+        let answer = askCursorBounds()
+        Sparing.asked(bundleID, from: began)
         cursorMemory.withLock { $0.remember(answer, at: ProcessInfo.processInfo.systemUptime) }
         return answer
     }

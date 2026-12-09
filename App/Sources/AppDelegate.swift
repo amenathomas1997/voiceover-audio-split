@@ -458,8 +458,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 // With --wired it opens the first USB microphone instead (a headset's on its
                 // USB receiver); with --long it listens for twelve seconds, time to say a sentence.
-                VoiceCommand.checkOpening(seconds: CommandLine.arguments.contains("--long") ? 12 : 4,
-                                          wired: CommandLine.arguments.contains("--wired")) { NSApp.terminate(nil) }
+                let seconds: TimeInterval = CommandLine.arguments.contains("--long") ? 12 : 4
+                let wired = CommandLine.arguments.contains("--wired")
+                guard CommandLine.arguments.contains("--cue") else {
+                    return VoiceCommand.checkOpening(seconds: seconds, wired: wired) { NSApp.terminate(nil) }
+                }
+                // With --cue the Mac's own voice says when to speak and when the check is
+                // over, for whoever runs it without looking at a clock. (The Mac's own
+                // voice, not VoiceOver: this copy has no permission to ask VoiceOver, and
+                // must not put that question on the screen.) The microphone is opened once
+                // the cue has been said, so the cue is not what gets measured.
+                let cue = "Microphone check, \(wired ? "the headset's microphone" : "the Mac's own microphone"). "
+                    + "Say: Audio Split, what time is it. Keep saying it until you hear: done."
+                Announcer.sayWithSystemVoice(cue)
+                DispatchQueue.main.asyncAfter(deadline: .now() + Announcer.speakingSeconds(cue) + 1) {
+                    VoiceCommand.checkOpening(seconds: seconds, wired: wired) {
+                        Announcer.sayWithSystemVoice("Done.")
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { NSApp.terminate(nil) }
+                    }
+                }
             }
             if CommandLine.arguments.contains("--ask"), AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
                 AVCaptureDevice.requestAccess(for: .audio) { _ in DispatchQueue.main.async { run() } }

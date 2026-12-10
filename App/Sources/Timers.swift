@@ -901,10 +901,17 @@ struct RemindersView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField(String(localized: "New timer or reminder, for example: remind me in 20 minutes to check the oven"),
-                      text: $request)
+            // The field shows its short name and the example stands under it. As one phrase
+            // inside the field, the example ran past the field's edge in every language and
+            // was cut off in the middle of a word. VoiceOver hears the name and the example
+            // together as the field's name, as before.
+            TextField(String(localized: "New timer or reminder"), text: $request)
+                .accessibilityLabel(String(localized: "New timer or reminder, for example: remind me in 20 minutes to check the oven"))
                 .focused($fieldFocused)
                 .onSubmit(add)
+            Text(String(localized: "For example: remind me in 20 minutes to check the oven."))
+                .helpText()
+                .accessibilityHidden(true)
             if !problem.isEmpty { Text(problem) }
             if reminders.pending.isEmpty {
                 Text(String(localized: "No timers or reminders."))

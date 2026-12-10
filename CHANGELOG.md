@@ -1,5 +1,27 @@
 # Changelog
 
+## Next
+
+Not released yet. On the evening of 9 December 2026, after 1.4.8 was out, the app's windows were looked at for the first time. Pictures of them were made in English, German, French and Spanish without showing them on the screen, and every picture was looked through. VoiceOver reads a name in full even where the screen cuts it short, so nothing below could have been heard. It could only be seen.
+
+- **Button names that were cut short on the screen are whole.** A row of buttons shared out what room there was, and each name ended in three dots. Such a row now goes on to a second line.
+  - In the Audio Hub, Back 30 Seconds and Forward 30 Seconds were cut short in every language, English too. In German both read "30 Sekund…", so a sighted person could not tell them apart.
+  - In Settings, under General, Permissions, each button stood beside its explanation. In German, French and Spanish the button's name was cut short. In French the button for system audio recording and the one for screen recording differed only in their last visible letter. Each button now stands under its explanation, and the explanation has the whole width.
+  - In the lessons window, all six student buttons were cut short in German, and the export buttons in French and Spanish.
+  - In Translate, the button Use Item Under VoiceOver Cursor was cut short in German.
+  - The same was done for the rows of buttons in Screen OCR, Scan and Read, Scan to Accessible PDF, Compare Text, the lesson being taken, the lesson files and Your Commands in Settings. Their names are as long together. The first three of these windows could not be pictured, so there the change rests on the length of the names alone.
+- **The Doc Reader's controls fit in every language.** In French and German the two rows of controls were wider than the window at its smallest, and were cut off at both edges: "Lire" showed as "ire". The Save menu read "Enreg…" in French and "Guar…" in Spanish. In Spanish the reading speed slider had 28 points left to move in, because its name took the rest. The controls now take as many rows as their names need, the two menus are as wide as their names, and the slider keeps its length whatever it is called. The Audio Hub's volume slider is made the same way.
+- **Choices that were cut short in a menu are written out.** In the lessons window, How are you learning? showed its choice cut off after a few words in every language. The Mode choice in VoiceOver Practice did the same in French. Both are now radio buttons with their words in full. In Settings, the menu Choose an open app read "Geöffnete Ap…" in German in three places; the Add button now stands under the menu and the menu has room.
+- **The example in the Timers and Reminders field is no longer cut off.** The field held its name and an example as one phrase, which ran past the field's edge in every language and stopped in the middle of a word. The field now shows its short name, and the example stands under it. VoiceOver hears the name and the example together as the field's name, as before.
+- **Words that were left in English, or that differed from place to place.**
+  - "FaceTime and phone calls", in the list of call apps, is translated, also in a list that was kept from an earlier version.
+  - In German the timer example was the English one inside a German sentence. It is now "erinnere mich in 20 Minuten an den Ofen", which the app understands; a test types the example of each language.
+  - In German the Audio Hub's search field said "radio durchsuchen", with the noun in small letters. It says "Radio durchsuchen".
+  - In German the Doc Reader's Display menu is called "Darstellung".
+  - In Spanish the Everyday Tools menu had three names in three places. It is "Herramientas cotidianas" everywhere. Five phrases said "este Mac" and three said "auriculares" where the rest of the app says "esta Mac" and "audífonos".
+  - In English the Setup Guide's button is "Open Accessibility Settings", written as it is everywhere else.
+- **For whoever works on the app: pictures of the windows.** `PicturesForTheEye`, in the tests, draws Settings in its nine categories and sixteen other windows into pictures without showing them: nothing comes on the screen, nothing is said, and macOS is asked for nothing. The tests are skipped unless asked for, and the top of the file says how to run them in a language. The pictures cannot show Increase Contrast, the keyboard's focus ring, menus, or the Settings sidebar as it is on the screen. `WrappingRow` and `NamedSlider`, in Helpers.swift, are the row that wraps and the slider that keeps its length.
+
 ## 1.4.8, build 202612091602, 9 December 2026
 
 Out on 9 December 2026 at 4:19 in the afternoon as the GitHub release v1.4.8, which is what the website's download and Check for Updates offer, and, as build 202612091626, uploaded to App Store Connect ten minutes later: submitted for App Review at 4:34, where it took the place of 1.4.7 (two days in the queue, no reviewer yet), and given at once to the internal Team group on TestFlight. At 4:39 it was added to the Public beta group, with a note for testers about answers from the menu, the Audio Hub's hearing settings and the fixes from the audit. It waits there for Apple's beta review, and until that passes the public TestFlight link gives 1.4.7.

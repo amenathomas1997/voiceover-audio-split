@@ -272,7 +272,7 @@ struct ScanView: View {
                             Announcer.say(String(localized: "Copied"))
                         }
                     }
-                    HStack {
+                    WrappingRow {
                         Button(String(localized: "Save as Text…")) { TextExport.save(reader.text, as: .text) }
                         Button(String(localized: "Save as Word…")) { TextExport.save(reader.text, as: .word) }
                         Button(String(localized: "Open in Doc Reader")) {

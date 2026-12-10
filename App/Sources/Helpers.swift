@@ -111,6 +111,89 @@ extension View {
         font(.callout)
     }
 }
+
+/// Controls side by side that go on to a further row when there is no room for all of them
+/// in one. A row of buttons in an `HStack` shares out what room there is, and each name is
+/// cut short with three dots. Pictures of the windows showed it on 9 December 2026: in
+/// German the Audio Hub's "30 Sekunden zurück" and "30 Sekunden vor" both read "30 Sekund…",
+/// and in French the Doc Reader's rows ran past both edges of the window. VoiceOver read
+/// every name in full all along, so only looking could find it. The controls keep the
+/// order they are written in, for the eye and for VoiceOver alike.
+struct WrappingRow: SwiftUI.Layout {   // (The app's own `Layout` is the sound layout.)
+    var spacing: CGFloat = 8
+    var rowSpacing: CGFloat = 8
+
+    /// Which controls go on which row: as many as fit, and at least one.
+    static func rows(widths: [CGFloat], available: CGFloat, spacing: CGFloat) -> [[Int]] {
+        var rows: [[Int]] = [], used: CGFloat = 0
+        for (index, width) in widths.enumerated() {
+            if let last = rows.indices.last, used + spacing + width <= available {
+                rows[last].append(index)
+                used += spacing + width
+            } else {
+                rows.append([index])
+                used = width
+            }
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let placed = place(subviews, available: proposal.width ?? .infinity)
+        return CGSize(width: placed.map(\.frame.maxX).max() ?? 0, height: placed.map(\.frame.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for item in place(subviews, available: bounds.width) {
+            subviews[item.index].place(at: CGPoint(x: bounds.minX + item.frame.minX, y: bounds.minY + item.frame.minY),
+                                       proposal: ProposedViewSize(item.frame.size))
+        }
+    }
+
+    /// Where each control goes, measured from the top left corner. A control wider than
+    /// the room there is has a row to itself, and is told how much room that is.
+    private func place(_ subviews: Subviews, available: CGFloat) -> [(index: Int, frame: CGRect)] {
+        let sizes = subviews.map { subview -> CGSize in
+            let ideal = subview.sizeThatFits(.unspecified)
+            return ideal.width <= available ? ideal : subview.sizeThatFits(ProposedViewSize(width: available, height: nil))
+        }
+        var placed: [(index: Int, frame: CGRect)] = [], y: CGFloat = 0
+        for row in Self.rows(widths: sizes.map(\.width), available: available, spacing: spacing) {
+            let height = row.map { sizes[$0].height }.max() ?? 0
+            var x: CGFloat = 0
+            for index in row {
+                let size = sizes[index]
+                placed.append((index, CGRect(x: x, y: y + (height - size.height) / 2, width: size.width, height: size.height)))
+                x += size.width + spacing
+            }
+            y += height + rowSpacing
+        }
+        return placed
+    }
+}
+
+/// A slider with its name before it, with room for the name as it is written and a fixed
+/// length for the slider. (Given one width for the two together, "Velocidad de lectura"
+/// left the Doc Reader's slider 28 points to move in.) The name is the slider's own, shown
+/// by the slider itself, so VoiceOver is told what it always was.
+struct NamedSlider<Value: BinaryFloatingPoint>: View where Value.Stride: BinaryFloatingPoint {
+    let name: String
+    @Binding var value: Value
+    let range: ClosedRange<Value>
+    var length: CGFloat = 110
+
+    var body: some View {
+        Slider(value: $value, in: range) { Text(name) }
+            .frame(width: NamedSliderWidth.of(name: name, length: length))
+    }
+}
+
+enum NamedSliderWidth {
+    /// The name as wide as it is written, a gap, and the slider's length.
+    static func of(name: String, length: CGFloat) -> CGFloat {
+        ceil((name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width) + 8 + length
+    }
+}
 import CoreAudio
 import SwiftUI
 

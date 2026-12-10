@@ -530,7 +530,7 @@ struct ScreenOCRView: View {
             }
             .frame(minHeight: 240)
             .accessibilityLabel(String(localized: "Recognized lines"))
-            HStack {
+            WrappingRow {
                 Button(String(localized: "Capture Window")) { model.capture(wholeScreen: false, thenNavigate: false) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.busy)

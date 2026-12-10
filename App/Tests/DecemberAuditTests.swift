@@ -1,4 +1,6 @@
+import AppKit
 import CoreAudio
+import SwiftUI
 import XCTest
 @testable import VoiceOverAudioSplit
 
@@ -1283,5 +1285,122 @@ final class DecemberAuditAccessTests: XCTestCase {
         XCTAssertEqual(Set(FrameColor.allCases.map(\.title)).count, FrameColor.allCases.count)
         XCTAssertTrue(TypingTrainer.wordsAreInAnotherLanguage(app: "de"))
         XCTAssertFalse(TypingTrainer.wordsAreInAnotherLanguage(app: "en"))
+    }
+}
+
+/// What pictures of the windows showed on 9 December 2026 (`PicturesForTheEye`): names cut
+/// short on the screen that VoiceOver read in full, so that only looking could find them.
+final class DecemberAuditByEyeTests: XCTestCase {
+    /// A row of controls goes on to a further row before any name is squeezed.
+    func testARowOfControlsGoesOnToAFurtherRow() {
+        XCTAssertEqual(WrappingRow.rows(widths: [100, 100, 100], available: 316, spacing: 8), [[0, 1, 2]])
+        // One point short: the last one goes below.
+        XCTAssertEqual(WrappingRow.rows(widths: [100, 100, 100], available: 315, spacing: 8), [[0, 1], [2]])
+        // A control wider than the room there is still has a row.
+        XCTAssertEqual(WrappingRow.rows(widths: [400, 50, 50], available: 300, spacing: 8), [[0], [1, 2]])
+        XCTAssertEqual(WrappingRow.rows(widths: [], available: 300, spacing: 8), [])
+        // Asked what width it would like, with no limit: one row.
+        XCTAssertEqual(WrappingRow.rows(widths: [100, 100], available: .infinity, spacing: 8), [[0, 1]])
+    }
+
+    /// Laid out for real, off the screen: the German names of the three student buttons,
+    /// which were each cut to "Lernende Person hinzufü…" in a row 540 points wide.
+    func testButtonsWithLongNamesStandOnTwoRowsAtTheirFullWidth() {
+        let names = ["Lernende Person hinzufügen …", "Lernende Person umbenennen …", "Lernende Person entfernen …"]
+        func height(in width: CGFloat) -> CGFloat {
+            NSHostingView(rootView: WrappingRow { ForEach(names, id: \.self) { name in Button(name) {} } }
+                .frame(width: width, alignment: .leading)).fittingSize.height
+        }
+        let one = NSHostingView(rootView: Button(names[0]) {}.fixedSize()).fittingSize
+        XCTAssertGreaterThan(one.width, 150)
+        // Room for all three: one row.
+        XCTAssertEqual(height(in: one.width * 3 + 60), one.height, accuracy: 1)
+        // Room for two: two rows, and for one: three.
+        XCTAssertEqual(height(in: one.width * 2 + 30), one.height * 2 + 8, accuracy: 2)
+        XCTAssertEqual(height(in: one.width + 10), one.height * 3 + 16, accuracy: 3)
+    }
+
+    /// The example shown under the timer field can be typed as it stands, in each language.
+    /// (German showed the English example inside a German sentence.)
+    func testTheExampleUnderTheTimerFieldIsUnderstoodInEachLanguage() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 10))!
+        let examples = ["remind me in 20 minutes to check the oven": "check the oven",
+                        "recuérdame en 20 minutos revisar el horno": "revisar el horno",
+                        "rappelle-moi dans 20 minutes de vérifier le four": "vérifier le four",
+                        "erinnere mich in 20 Minuten an den Ofen": "den Ofen"]
+        for (example, message) in examples {
+            let reminder = ReminderParser.parse(example, now: now, calendar: calendar)
+            XCTAssertEqual(reminder?.due, now.addingTimeInterval(1200), example)
+            XCTAssertEqual(reminder?.message, message, example)
+        }
+    }
+
+    /// "Search radio" in English, "Radio durchsuchen" in German: a German noun keeps its capital.
+    func testASourcesNameKeepsItsCapitalInGerman() {
+        XCTAssertEqual(AudioHubView.withinAPhrase("Radio", language: "en"), "radio")
+        XCTAssertEqual(AudioHubView.withinAPhrase("Livres audio", language: "fr"), "livres audio")
+        XCTAssertEqual(AudioHubView.withinAPhrase("Hörbücher", language: "de"), "Hörbücher")
+    }
+
+    /// The call entry that is words, "FaceTime and phone calls", is given in the app's
+    /// language even from a list that was kept in English; a name the user chose is kept.
+    func testTheCallEntryThatIsWordsIsNotKeptInEnglish() {
+        let kept = [CallApp(name: "FaceTime and phone calls", bundleID: "com.apple.avconferenced"),
+                    CallApp(name: "Zoom", bundleID: "us.zoom")]
+        let shown = CallApp.inTheAppsLanguage(kept)
+        XCTAssertEqual(shown.map(\.bundleID), kept.map(\.bundleID))
+        XCTAssertEqual(shown[0].name, String(localized: "FaceTime and phone calls"))
+        XCTAssertEqual(shown[1].name, "Zoom")
+        let renamed = [CallApp(name: "Phone", bundleID: "com.apple.avconferenced")]
+        XCTAssertEqual(CallApp.inTheAppsLanguage(renamed), renamed)
+        XCTAssertTrue(CallApp.defaults.contains { $0.bundleID == "com.apple.avconferenced" })
+    }
+
+    /// A slider has the same length whatever its name: the name's width is added to it.
+    func testASlidersLengthDoesNotDependOnItsName() {
+        let short = NamedSliderWidth.of(name: "Volume", length: 110)
+        let long = NamedSliderWidth.of(name: "Velocidad de lectura", length: 110)
+        XCTAssertGreaterThan(long, short + 40)
+        XCTAssertGreaterThan(short, 110 + 8 + 30)
+        XCTAssertEqual(NamedSliderWidth.of(name: "", length: 110), 118)
+    }
+
+    /// The timer field's name for VoiceOver still holds the example, and the example that
+    /// stands under the field for the eye is not read a second time. Only where VoiceOver
+    /// is on, as it is on the developer's Mac: SwiftUI builds what VoiceOver reads only
+    /// once something asks for it (see `SettingsSidebarTests`).
+    func testTheTimerFieldStillSaysItsExampleAndOnlyOnce() throws {
+        try XCTSkipUnless(NSWorkspace.shared.isVoiceOverEnabled, "VoiceOver is off, so the view says nothing about itself")
+        let said = spoken(by: RemindersView())
+        let name = String(localized: "New timer or reminder, for example: remind me in 20 minutes to check the oven")
+        XCTAssertEqual(said.filter { $0.role == .textField }.map(\.label), [name])
+        let example = String(localized: "For example: remind me in 20 minutes to check the oven.")
+        XCTAssertFalse(said.contains { $0.role == .staticText && $0.value == example })
+    }
+
+    /// What VoiceOver would find in a view: each thing's kind, name and words. The view is
+    /// in a window that is never shown. (Text fields and texts are found this way; buttons
+    /// and sliders are not, in a view that is off the screen.)
+    private func spoken(by view: some View) -> [(role: NSAccessibility.Role?, label: String, value: String)] {
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        host.layoutSubtreeIfNeeded()
+        var found: [(role: NSAccessibility.Role?, label: String, value: String)] = []
+        func collect(_ element: Any, depth: Int) {
+            guard depth < 14, let item = element as? NSAccessibilityProtocol else { return }
+            found.append((item.accessibilityRole(), item.accessibilityLabel() ?? "", item.accessibilityValue() as? String ?? ""))
+            for child in item.accessibilityChildren() ?? [] { collect(child, depth: depth + 1) }
+        }
+        // Asked twice: the first question is what makes SwiftUI build its answer.
+        collect(host, depth: 0)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        found = []
+        collect(host, depth: 0)
+        return found
     }
 }

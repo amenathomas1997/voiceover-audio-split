@@ -183,6 +183,8 @@ struct PracticeView: View {
                     Text(String(localized: "Learn: hear the keys with each task")).tag(true)
                     Text(String(localized: "Quiz: hear only the task, and keep score")).tag(false)
                 }
+                // Both choices written out: in a menu, French showed half of the chosen one.
+                .pickerStyle(.radioGroup)
                 .disabled(model.running)
                 if model.running {
                     Button(String(localized: "Stop Practice")) { model.stop() }

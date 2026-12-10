@@ -638,7 +638,7 @@ struct PDFScanView: View {
             Section {
                 Text(model.status)
                 Text(String(localized: "Pages scanned: \(model.pages.count)"))
-                HStack {
+                WrappingRow {
                     Button(model.pages.isEmpty ? String(localized: "Scan Page") : String(localized: "Next Page")) { model.scanPage() }
                         .disabled(model.scanning)
                         .keyboardShortcut(.defaultAction)

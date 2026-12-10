@@ -302,7 +302,7 @@ private struct TranslateContent: View {
             }
             Section(String(localized: "Text to translate")) {
                 TextField(String(localized: "Text"), text: $model.source, axis: .vertical)
-                HStack {
+                WrappingRow {
                     Button(String(localized: "Use Clipboard")) { model.loadClipboard() }
                     Button(String(localized: "Use Item Under VoiceOver Cursor")) { model.loadVoiceOverItem() }
                     Button(String(localized: "Translate")) { model.translate() }

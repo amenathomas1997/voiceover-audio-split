@@ -790,14 +790,14 @@ struct StudentsSection: View {
             Picker(String(localized: "Student"), selection: Binding(get: { progress.currentID }, set: choose)) {
                 ForEach(progress.students) { Text($0.name).tag($0.id) }
             }
-            HStack {
+            WrappingRow {
                 Button(String(localized: "Add Student…")) { name = ""; naming = .adding }
                 Button(String(localized: "Rename Student…")) { name = progress.current.name; naming = .renaming }
                 Button(String(localized: "Remove Student…")) { removing = true }
                     .disabled(progress.currentID == LessonProgress.meID)
             }
             Text(String(localized: "\(progress.sessions.count) sessions in \(progress.current.name)'s report"))
-            HStack {
+            WrappingRow {
                 Button(String(localized: "Export Report as Text…")) { tell(progress.exportWithPanel(csv: false)) }
                 Button(String(localized: "Export Report as CSV…")) { tell(progress.exportWithPanel(csv: true)) }
                 Button(String(localized: "Copy Student's Report")) {
@@ -880,7 +880,7 @@ struct CustomLessonsSection: View {
                 }
             }
             ForEach(lessons.unreadable, id: \.self) { Text(String(localized: "Can't read \($0)")) }
-            HStack {
+            WrappingRow {
                 Button(String(localized: "Import a Lesson…")) { lessons.importWithPanel { tell($0) } }
                 Button(String(localized: "Save a Sample Lesson File…")) { tell(CustomLessons.saveSampleWithPanel()) }
             }

@@ -211,13 +211,16 @@ struct PermissionsSection: View {
                 .onAppear { model.start() }
                 .onDisappear { model.stop() }
             ForEach(Permission.allCases) { permission in
-                HStack(alignment: .firstTextBaseline) {
+                // The button under the words, not beside them. Beside them, in German, French
+                // and Spanish the button's name was cut short ("Ouvrir les réglages
+                // Enregistrement a…" stood for system audio and, with a "d", for the screen),
+                // and the words were pressed into half the width.
+                VStack(alignment: .leading, spacing: 6) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(localized: "\(permission.title): \(Self.describe(model.statuses[permission]))"))
                         Text(permission.purpose).helpText()
                     }
                     .accessibilityElement(children: .combine)
-                    Spacer()
                     // One button whose name and action change. (Two buttons, one replacing
                     // the other, took the keyboard's place away when the answer came.)
                     let asks = model.statuses[permission] == .notAsked && permission.canAsk

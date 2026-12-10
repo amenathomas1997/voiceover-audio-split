@@ -97,6 +97,7 @@
 		C5B5CF706A10AABC9A5E12EA /* LessonsExtra.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9743335D5D6442AD1AAE8B11 /* LessonsExtra.swift */; };
 		C6F2976B9D3CE9435CFB686D /* HubSoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D635F255ABFF18C1256EBBEA /* HubSoundTests.swift */; };
 		CDCEDF8AEAFF64EF1008BA4E /* MeetingHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6FCEAD93336156E19E05748 /* MeetingHelpers.swift */; };
+		D32966B1300F5F8AF1D367C9 /* PicturesForTheEye.swift in Sources */ = {isa = PBXBuildFile; fileRef = C82E0A5758B33BE20E8FC932 /* PicturesForTheEye.swift */; };
 		D89170B4CCBFA1F16381320F /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = C852C0F40A20291624C9ADE7 /* Preferences.swift */; };
 		DE4ADDE76F036EC0BCC5F5BC /* VoiceCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D86BBD852ABAB656676F57 /* VoiceCommands.swift */; };
 		E23ABF60C137767A1BD60600 /* LowVision.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12C566C892F028DB4224A4B4 /* LowVision.swift */; };
@@ -212,6 +213,7 @@
 		C514D1E13AD783DC9C6BBC87 /* config.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = config.h; sourceTree = "<group>"; };
 		C582188861437AAA8323B9E8 /* BridgingHeader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BridgingHeader.h; sourceTree = "<group>"; };
 		C7214CFBC7E24540688094FC /* VoiceOverAudioSplit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VoiceOverAudioSplit.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C82E0A5758B33BE20E8FC932 /* PicturesForTheEye.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicturesForTheEye.swift; sourceTree = "<group>"; };
 		C852C0F40A20291624C9ADE7 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
 		CA728567279ED2291D3D3A50 /* Watchdog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Watchdog.swift; sourceTree = "<group>"; };
 		CC87B6B853059399CDAD0BFE /* VoiceOverAudioSplit.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VoiceOverAudioSplit.entitlements; sourceTree = "<group>"; };
@@ -361,6 +363,7 @@
 				DE9C752C304C17A2D36E1B09 /* LessonsExtraTests.swift */,
 				57E60AE325830BBA9CD22B23 /* LogicTests.swift */,
 				EB801A5DFF2869EE2218A6C1 /* MeetingHelpersTests.swift */,
+				C82E0A5758B33BE20E8FC932 /* PicturesForTheEye.swift */,
 				EE6914439D7E36E1A81DF4D1 /* PicturesTests.swift */,
 				1601062720FEDF5A0A270648 /* QuietTestRun.swift */,
 				2DE659D81B360C6A1AB5C247 /* SettingsTests.swift */,
@@ -516,6 +519,7 @@
 				C0A1CC698A6A2BA7AD8F863F /* LessonsExtraTests.swift in Sources */,
 				997555B7B4206628D4863F44 /* LogicTests.swift in Sources */,
 				52E2AE8DC0DF3B2B0435E8C0 /* MeetingHelpersTests.swift in Sources */,
+				D32966B1300F5F8AF1D367C9 /* PicturesForTheEye.swift in Sources */,
 				0697980EA9AE5E34D0EAA22C /* PicturesTests.swift in Sources */,
 				7C7389CF0C6BEDCE431767C3 /* QuietTestRun.swift in Sources */,
 				4726A9B75F8E6F47A34CD136 /* SettingsTests.swift in Sources */,
@@ -699,7 +703,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612091640;
+				CURRENT_PROJECT_VERSION = 202612091800;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -807,7 +811,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 202612091640;
+				CURRENT_PROJECT_VERSION = 202612091800;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 9G2D7CDZ5D;
 				ENABLE_NS_ASSERTIONS = NO;

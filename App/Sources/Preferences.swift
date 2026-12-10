@@ -70,12 +70,22 @@ struct CallApp: Codable, Hashable, Identifiable {
         CallApp(name: String(localized: "Zoom"), bundleID: "us.zoom"),
         CallApp(name: "Microsoft Teams", bundleID: "com.microsoft.teams"),
         CallApp(name: "FaceTime", bundleID: "com.apple.FaceTime"),
-        CallApp(name: "FaceTime and phone calls", bundleID: "com.apple.avconferenced"),
+        CallApp(name: String(localized: "FaceTime and phone calls"), bundleID: "com.apple.avconferenced"),
         CallApp(name: "Slack", bundleID: "com.tinyspeck.slackmacgap"),
         CallApp(name: "Discord", bundleID: "com.hnc.Discord"),
         CallApp(name: "Webex", bundleID: "Cisco-Systems.Spark"),
         CallApp(name: "Skype", bundleID: "com.skype"),
     ]
+
+    /// The one default whose name is words and not an app's own name. A list kept from
+    /// before those words were translated holds them in English: they are given in the
+    /// app's language. A name the user chose is left as it is.
+    static func inTheAppsLanguage(_ apps: [CallApp]) -> [CallApp] {
+        apps.map { app in
+            app.bundleID == "com.apple.avconferenced" && app.name == "FaceTime and phone calls"
+                ? CallApp(name: String(localized: "FaceTime and phone calls"), bundleID: app.bundleID) : app
+        }
+    }
 }
 
 /// Which ear an app plays in.
@@ -447,7 +457,7 @@ final class Preferences: ObservableObject {
         speechDeviceUID = store.string(forKey: "speechDeviceUID") ?? ""
         callMode = CallMode(rawValue: store.string(forKey: "callMode") ?? "") ?? .split
         callApps = store.data(forKey: "callApps").flatMap { JSONDecoder().decodeList(CallApp.self, from: $0) }
-            ?? CallApp.defaults
+            .map(CallApp.inTheAppsLanguage) ?? CallApp.defaults
         playTones = store.bool(forKey: "playTones")
         modifier = ShortcutModifier(rawValue: store.string(forKey: "modifier") ?? "") ?? .option
         balanceStep = store.integer(forKey: "balanceStep")

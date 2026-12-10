@@ -346,7 +346,8 @@ struct SettingsView: View {
                     }
                 }
             }
-            HStack {
+            // The button under the menu: side by side, German had room for "Geöffnete Ap…" only.
+            VStack(alignment: .leading) {
                 Picker(String(localized: "Add sound settings for an app"), selection: $ruleAppToAdd) {
                     Text(String(localized: "Choose an open app")).tag("")
                     ForEach(openApps.filter { app in preferences.rule(for: app.bundleID) == nil }, id: \.bundleID) {
@@ -405,7 +406,7 @@ struct SettingsView: View {
                     Button(String(localized: "Remove \(appName(bundleID))")) { preferences.appPresets[bundleID] = nil; Announcer.say(String(localized: "Removed")) }
                 }
             }
-            HStack {
+            VStack(alignment: .leading) {
                 Picker(String(localized: "Add a preset for an app"), selection: $presetAppToAdd) {
                     Text(String(localized: "Choose an open app")).tag("")
                     ForEach(openApps.filter { preferences.appPresets[$0.bundleID] == nil }, id: \.bundleID) {
@@ -468,7 +469,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            HStack {
+            VStack(alignment: .leading) {
                 Picker(String(localized: "Add a call app"), selection: $appToAdd) {
                     Text(String(localized: "Choose an open app")).tag("")
                     ForEach(addableApps, id: \.bundleID) { Text($0.name).tag($0.bundleID) }

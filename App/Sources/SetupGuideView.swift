@@ -31,7 +31,7 @@ struct SetupGuideView: View {
                      : String(localized: "Not allowed yet. Open Accessibility settings and turn on VoiceOver Audio Split."))
                 // The button stays when the step is done: it used to vanish from under
                 // the keyboard, a second after the permission was given.
-                Button(String(localized: "Open Accessibility settings")) {
+                Button(String(localized: "Open Accessibility Settings")) {
                     // Asking first puts VoiceOver Audio Split in the list, ready to turn on.
                     Permission.accessibility.ask { NSWorkspace.shared.open(Permission.accessibility.settingsURL) }
                 }

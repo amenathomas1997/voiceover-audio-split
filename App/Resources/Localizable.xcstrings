@@ -7515,7 +7515,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hay una llamada sonando por los altavoces, así que no lo hice: alguien de la llamada podría haberlo dicho. Pulsa antes la tecla de Escuchar un comando de voz, o usa auriculares."
+            "value" : "Hay una llamada sonando por los altavoces, así que no lo hice: alguien de la llamada podría haberlo dicho. Pulsa antes la tecla de Escuchar un comando de voz, o usa audífonos."
           }
         },
         "fr" : {
@@ -16435,7 +16435,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El braille contraído no está disponible en este Mac, así que el archivo está sin contraer."
+            "value" : "El braille contraído no está disponible en esta Mac, así que el archivo está sin contraer."
           }
         },
         "fr" : {
@@ -18815,7 +18815,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Display"
+            "value" : "Darstellung"
           }
         },
         "es" : {
@@ -20145,7 +20145,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Herramientas de todos los días"
+            "value" : "Herramientas cotidianas"
           }
         },
         "fr" : {
@@ -20416,6 +20416,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Visage détecté. Veuillez %@."
+          }
+        }
+      }
+    },
+    "FaceTime and phone calls" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FaceTime und Telefonanrufe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FaceTime y llamadas telefónicas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FaceTime et appels téléphoniques"
           }
         }
       }
@@ -21170,6 +21192,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Par exemple : VoiceOver ne lit plus les résultats de recherche dans Safari"
+          }
+        }
+      }
+    },
+    "For example: remind me in 20 minutes to check the oven." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Beispiel: erinnere mich in 20 Minuten an den Ofen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por ejemplo: recuérdame en 20 minutos revisar el horno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par exemple : rappelle-moi dans 20 minutes de vérifier le four."
           }
         }
       }
@@ -23639,7 +23683,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I: describir la imagen bajo el cursor de VoiceOver. A: preguntar al asistente. Usan la IA de este Mac (macOS 27 con Apple Intelligence) o Claude con tu clave de API de Anthropic en Ajustes."
+            "value" : "I: describir la imagen bajo el cursor de VoiceOver. A: preguntar al asistente. Usan la IA de esta Mac (macOS 27 con Apple Intelligence) o Claude con tu clave de API de Anthropic en Ajustes."
           }
         },
         "fr" : {
@@ -30960,12 +31004,34 @@
         }
       }
     },
+    "New timer or reminder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Timer oder neue Erinnerung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo temporizador o recordatorio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau minuteur ou rappel"
+          }
+        }
+      }
+    },
     "New timer or reminder, for example: remind me in 20 minutes to check the oven" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neuer Timer oder neue Erinnerung, zum Beispiel: remind me in 20 minutes to check the oven"
+            "value" : "Neuer Timer oder neue Erinnerung, zum Beispiel: erinnere mich in 20 Minuten an den Ofen"
           }
         },
         "es" : {
@@ -34549,28 +34615,6 @@
       }
     },
     "Open Accessibility Settings" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bedienungshilfen-Einstellungen öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir los ajustes de Accesibilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir les réglages d'Accessibilité"
-          }
-        }
-      }
-    },
-    "Open Accessibility settings" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40183,7 +40227,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grabar la pantalla, en Herramientas diarias, empieza y termina con un solo comando; asígnale una tecla en Teclas de comandos. Las grabaciones, con el sonido de la Mac y VoiceOver, se guardan en Películas, VoiceOver Audio Split Recordings, y nunca se envían a ningún sitio."
+            "value" : "Grabar la pantalla, en Herramientas cotidianas, empieza y termina con un solo comando; asígnale una tecla en Teclas de comandos. Las grabaciones, con el sonido de la Mac y VoiceOver, se guardan en Películas, VoiceOver Audio Split Recordings, y nunca se envían a ningún sitio."
           }
         },
         "fr" : {
@@ -51656,7 +51700,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El progreso de las lecciones que había en el archivo no se importó, porque este Mac tiene más de un estudiante."
+            "value" : "El progreso de las lecciones que había en el archivo no se importó, porque esta Mac tiene más de un estudiante."
           }
         },
         "fr" : {
@@ -52428,7 +52472,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La salida de sonido cambió, así que la prueba de audición se detuvo y no se guardó nada. Empiézala de nuevo cuando tus auriculares estén conectados."
+            "value" : "La salida de sonido cambió, así que la prueba de audición se detuvo y no se guardó nada. Empiézala de nuevo cuando tus audífonos estén conectados."
           }
         },
         "fr" : {
@@ -52522,7 +52566,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El texto se reconoce en este Mac. Al hacer clic en una línea se pulsa el ratón donde está ese texto en la app."
+            "value" : "El texto se reconoce en esta Mac. Al hacer clic en una línea se pulsa el ratón donde está ese texto en la app."
           }
         },
         "fr" : {
@@ -53320,7 +53364,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La dirección de este Mac es %@."
+            "value" : "La dirección de esta Mac es %@."
           }
         },
         "fr" : {
@@ -61138,7 +61182,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con una llamada por los altavoces, el micrófono también oye a las demás personas. Mientras sea así, activar el micrófono, encender la cámara, grabar, salir, cambiar la salida y Buscar no se hacen solo con la voz. Pulsar antes la tecla de Escuchar un comando de voz sigue funcionando, y los auriculares también."
+            "value" : "Con una llamada por los altavoces, el micrófono también oye a las demás personas. Mientras sea así, activar el micrófono, encender la cámara, grabar, salir, cambiar la salida y Buscar no se hacen solo con la voz. Pulsar antes la tecla de Escuchar un comando de voz sigue funcionando, y los audífonos también."
           }
         },
         "fr" : {

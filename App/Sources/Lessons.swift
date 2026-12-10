@@ -1935,6 +1935,8 @@ struct LessonsView: View {
                     Picker(String(localized: "How are you learning?"), selection: $preferences.lessonMode) {
                         ForEach(LessonMode.allCases) { Text($0.title).tag($0.rawValue) }
                     }
+                    // Every choice written out: in a menu, each one was cut short after a few words.
+                    .pickerStyle(.radioGroup)
                     Toggle(String(localized: "Steer lessons with single letters and numbers"), isOn: $preferences.lessonLetterKeys)
                         .accessibilityHint(String(localized: "R repeats, B goes back, H gives a hint, S skips, and 1 to 4 answer. Turn this off if stray keys or dictation steer a lesson by mistake; the buttons do the same."))
                     if !runner.score.isEmpty { Text(runner.text) }
@@ -1986,7 +1988,7 @@ struct LessonsView: View {
                         Button(String(localized: "Say It Again")) { runner.repeatCurrent() }
                         Button(String(localized: "Go Back")) { runner.back() }
                     }
-                    HStack {
+                    WrappingRow {
                         Button(String(localized: "Give a Hint")) { runner.giveHint() }
                         Button(String(localized: "Skip This Step")) { runner.skipStep() }
                         Button(String(localized: "Stop Lesson")) { runner.stop() }

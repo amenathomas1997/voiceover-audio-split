@@ -94,7 +94,7 @@ struct UserCommandsSection: View {
                 }
                 .disabled(scriptToAdd.isEmpty)
             }
-            HStack {
+            WrappingRow {
                 Button(String(localized: "Open Scripts Folder")) { UserCommands.openScriptsFolder() }
                 Button(String(localized: "Refresh Script List")) { scripts = UserCommands.availableScripts() }
             }

@@ -186,7 +186,7 @@ struct CompareView: View {
         Form {
             Section {
                 Text(model.status)
-                HStack {
+                WrappingRow {
                     Button(String(localized: "Save Original")) { model.saveOriginal() }
                     Button(String(localized: "Compare With Clipboard")) { model.compare() }
                         .keyboardShortcut(.defaultAction)

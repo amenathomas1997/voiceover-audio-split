@@ -478,6 +478,12 @@ final class AudioHub: ObservableObject {
 }
 
 struct AudioHubView: View {
+    /// A source's name inside a phrase, as in "Search radio": in small letters, except in
+    /// German, where a noun keeps its capital ("Radio durchsuchen", not "radio durchsuchen").
+    static func withinAPhrase(_ name: String, language: String = Bundle.main.preferredLocalizations.first ?? "en") -> String {
+        language.hasPrefix("de") ? name : name.lowercased()
+    }
+
     @ObservedObject var hub = AudioHub.shared
     @ObservedObject var preferences = Preferences.shared
     @State private var query = ""
@@ -492,7 +498,7 @@ struct AudioHubView: View {
             }
             .pickerStyle(.segmented)
             HStack {
-                TextField(hub.source == .news ? String(localized: "Filter headlines (optional)") : String(localized: "Search \(hub.source.title.lowercased())"),
+                TextField(hub.source == .news ? String(localized: "Filter headlines (optional)") : String(localized: "Search \(Self.withinAPhrase(hub.source.title))"),
                           text: $query)
                     .focused($queryFocused)
                     .onSubmit { hub.search(query) }
@@ -509,14 +515,14 @@ struct AudioHubView: View {
                 return .handled
             }
             .accessibilityLabel(String(localized: "Results. Press Return to open or play."))
-            HStack {
+            WrappingRow {
                 Button(String(localized: "Open or Play")) { openSelection() }.disabled(selection == nil)
                 Button(hub.playing ? String(localized: "Pause") : String(localized: "Play")) { hub.togglePlay() }
                     .disabled(hub.nowPlaying == nil)
                 Button(String(localized: "Back 30 Seconds")) { hub.skip(seconds: -30) }.disabled(hub.nowPlaying == nil)
                 Button(String(localized: "Forward 30 Seconds")) { hub.skip(seconds: 30) }.disabled(hub.nowPlaying == nil)
                 Button(String(localized: "Stop")) { hub.stop() }.disabled(hub.nowPlaying == nil)
-                Slider(value: $hub.volume, in: 0...1) { Text(String(localized: "Volume")) }.frame(width: 140)
+                NamedSlider(name: String(localized: "Volume"), value: $hub.volume, range: 0...1)
             }
             if let title = hub.nowPlaying { Text(String(localized: "Now playing: \(title)")) }
             if let note = hub.soundNote { Text(note).helpText() }

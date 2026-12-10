@@ -325,27 +325,17 @@ struct DocReaderView: View {
         .onDisappear { model.stop() }
     }
 
-    /// One row when the window is wide enough for every name, else two. (In one row the
-    /// ten controls need about 1100 points; in a narrower window their names were cut to
-    /// a few letters.)
+    /// As many rows as the names need. (In one row the ten controls need about 1100 points
+    /// in English; in a narrower window their names were cut to a few letters. Two fixed
+    /// rows were enough in English only: in French and German each row was wider than the
+    /// window at its smallest, and was cut off at both edges.) The reading controls stay
+    /// together and so do the others, as long as each group has room in a row of its own.
     private var controls: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                readingControls
-                Spacer()
-                fileControls
-            }
-            VStack(alignment: .leading) {
-                HStack {
-                    readingControls
-                    Spacer(minLength: 0)
-                }
-                HStack {
-                    fileControls
-                    Spacer(minLength: 0)
-                }
-            }
+        WrappingRow {
+            WrappingRow { readingControls }
+            WrappingRow { fileControls }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var readingControls: some View {
@@ -376,7 +366,8 @@ struct DocReaderView: View {
                 Button(String(localized: "Save as Text…")) { TextExport.save(model.text, as: .text, name: String(localized: "Document")) }
                 Button(String(localized: "Save as Word…")) { TextExport.save(model.text, as: .word, name: String(localized: "Document")) }
             }
-            .frame(width: 80)
+            // As wide as its name: at 80 points French read "Enreg…" and Spanish "Guar…".
+            .fixedSize()
             .disabled(model.text.isEmpty)
             Menu(String(localized: "Display")) {
                 Picker(String(localized: "Colors"), selection: $preferences.readingTheme) {
@@ -385,9 +376,8 @@ struct DocReaderView: View {
                 Stepper(String(localized: "Text size: \(preferences.readerFontSize)"), value: $preferences.readerFontSize, in: 14...96, step: 4)
                 Stepper(String(localized: "Line spacing: \(preferences.readerLineSpacing)"), value: $preferences.readerLineSpacing, in: 0...40, step: 2)
             }
-            .frame(width: 100)
-            Slider(value: $preferences.readerRate, in: 0.1...0.9) { Text(String(localized: "Reading speed")) }
-                .frame(width: 160)
+            .fixedSize()
+            NamedSlider(name: String(localized: "Reading speed"), value: $preferences.readerRate, range: 0.1...0.9)
         }
     }
 

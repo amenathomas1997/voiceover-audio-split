@@ -21,6 +21,7 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] Right Option + D switches output, and it stays switched (try with AirPods in).
 - [ ] Right Option + X mutes and unmutes the microphone. Check it in a call app.
 - [ ] During a Zoom, Teams or FaceTime call, call audio follows the Calls setting.
+- [ ] With a wireless headset, its own microphone chosen in Zoom, and the split on: a few seconds into a meeting the app says that the headset's microphone is in use and what to do. Turn the split off and on: it says it again, once. What's On mentions it. Then choose the Mac's microphone in Zoom: the split is heard, and nothing more is said of it.
 
 ## Keys and help
 

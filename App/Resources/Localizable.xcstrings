@@ -22632,6 +22632,28 @@
         }
       }
     },
+    "Headset microphone in use, so both ears may sound the same" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Headset-Mikrofon in Gebrauch, beide Ohren klingen daher vielleicht gleich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micrófono de los audífonos en uso, así que ambos oídos pueden sonar igual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro du casque en cours d'utilisation, les deux oreilles peuvent donc entendre le même son"
+          }
+        }
+      }
+    },
     "Hear It" : {
       "localizations" : {
         "de" : {
@@ -29054,6 +29076,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gérer les étiquettes…"
+          }
+        }
+      }
+    },
+    "Many wireless headsets play the same sound in both ears while an app uses their microphone, so the split can't be heard in a call. To keep it, choose another microphone in the call app, such as the one in your Mac, and keep the headset as its speaker." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viele kabellose Headsets geben auf beiden Ohren dasselbe wieder, solange eine App ihr Mikrofon verwendet. Die Tonaufteilung ist dann in einem Anruf nicht zu hören. Damit sie bleibt, wähle in der Anruf-App ein anderes Mikrofon, zum Beispiel das in deinem Mac, und behalte das Headset als Lautsprecher."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muchos audífonos inalámbricos reproducen lo mismo en ambos oídos mientras una app usa su micrófono, así que la división de sonido no se oye en una llamada. Para conservarla, elige otro micrófono en la app de llamadas, como el de tu Mac, y deja los audífonos como altavoz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beaucoup de casques sans fil diffusent le même son dans les deux oreilles tant qu'une app utilise leur micro : la séparation du son ne s'entend alors pas pendant un appel. Pour la garder, choisissez un autre micro dans l'app d'appel, comme celui de votre Mac, et gardez le casque comme haut-parleur."
           }
         }
       }
@@ -43350,6 +43394,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annoncer la fin d'un téléchargement"
+          }
+        }
+      }
+    },
+    "Say when a headset's microphone may stop the split" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansagen, wenn das Mikrofon eines Headsets die Tonaufteilung aufheben kann"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisar cuando el micrófono de los audífonos pueda anular la división de sonido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annoncer quand le micro d'un casque peut annuler la séparation du son"
           }
         }
       }
@@ -58591,6 +58657,28 @@
         }
       }
     },
+    "Voice commands are listening on your headset's microphone. Many wireless headsets then play the same sound in both ears, so you may not hear the split. To hear it, turn voice commands off in Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sprachbefehle hören über das Mikrofon deines Headsets zu. Viele kabellose Headsets geben dann auf beiden Ohren dasselbe wieder, deshalb hörst du die Tonaufteilung vielleicht nicht. Damit du sie hörst, schalte die Sprachbefehle in den Einstellungen aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los comandos de voz escuchan por el micrófono de tus audífonos. Muchos audífonos inalámbricos reproducen entonces lo mismo en ambos oídos, así que es posible que no oigas la división de sonido. Para oírla, desactiva los comandos de voz en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les commandes vocales écoutent par le micro de votre casque. Beaucoup de casques sans fil diffusent alors le même son dans les deux oreilles : vous n'entendez peut-être pas la séparation du son. Pour l'entendre, désactivez les commandes vocales dans les Réglages."
+          }
+        }
+      }
+    },
     "Voice commands couldn't start the microphone, so they're off for now. The rest of the app works as usual. Try turning voice commands on again in Settings." : {
       "localizations" : {
         "de" : {
@@ -62433,6 +62521,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre visage est centré et bien cadré."
+          }
+        }
+      }
+    },
+    "Your headset's microphone is in use by %@. Many wireless headsets then play the same sound in both ears, so you may not hear the split. To hear it, choose another microphone in that app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Mikrofon deines Headsets wird gerade verwendet von: %@. Viele kabellose Headsets geben dann auf beiden Ohren dasselbe wieder, deshalb hörst du die Tonaufteilung vielleicht nicht. Damit du sie hörst, wähle in dieser App ein anderes Mikrofon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El micrófono de tus audífonos está en uso por %@. Muchos audífonos inalámbricos reproducen entonces lo mismo en ambos oídos, así que es posible que no oigas la división de sonido. Para oírla, elige otro micrófono en esa app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le micro de votre casque est utilisé par %@. Beaucoup de casques sans fil diffusent alors le même son dans les deux oreilles : vous n'entendez peut-être pas la séparation du son. Pour l'entendre, choisissez un autre micro dans cette app."
           }
         }
       }

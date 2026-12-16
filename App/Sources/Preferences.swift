@@ -378,6 +378,8 @@ final class Preferences: ObservableObject {
     /// Say when another app turns the camera or microphone on or off.
     @Published var announceCamera: Bool { didSet { save(announceCamera, "announceCamera") } }
     @Published var announceMicrophone: Bool { didSet { save(announceMicrophone, "announceMicrophone") } }
+    /// Say when a headset's own microphone is in use, which can end the split.
+    @Published var announceHeadsetMicrophone: Bool { didSet { save(announceHeadsetMicrophone, "announceHeadsetMicrophone") } }
     @Published var customLabels: [CustomLabel] { didSet { save(try? JSONEncoder().encode(customLabels), "customLabels") } }
     @Published var placeMarkers: [PlaceMarker] { didSet { save(try? JSONEncoder().encode(placeMarkers), "placeMarkers") } }
     /// The typing trainer's best words per minute, by lesson.
@@ -448,7 +450,7 @@ final class Preferences: ObservableObject {
             "keepAudioAwake": false, "announceDownloads": true, "announceDevices": true,
             "announceNetwork": true, "announceBattery": true, "announceLock": false, "clockInterval": 0,
             "beepsWhenSilenced": true, "announceClipboard": false, "translateTarget": "es", "preferIPhoneCamera": true,
-            "announceCamera": true, "announceMicrophone": true,
+            "announceCamera": true, "announceMicrophone": true, "announceHeadsetMicrophone": true,
         ])
         layout = Layout(rawValue: store.string(forKey: "layout") ?? "") ?? .opposite
         stereoOthers = store.bool(forKey: "stereoOthers")
@@ -503,6 +505,7 @@ final class Preferences: ObservableObject {
         preferIPhoneCamera = store.bool(forKey: "preferIPhoneCamera")
         announceCamera = store.bool(forKey: "announceCamera")
         announceMicrophone = store.bool(forKey: "announceMicrophone")
+        announceHeadsetMicrophone = store.bool(forKey: "announceHeadsetMicrophone")
         customLabels = store.data(forKey: "customLabels").flatMap { JSONDecoder().decodeList(CustomLabel.self, from: $0) } ?? []
         typingBest = store.dictionary(forKey: "typingBest") as? [String: Int] ?? [:]
         typingSound = store.string(forKey: "typingSound") ?? TypingSound.click.rawValue

@@ -146,7 +146,7 @@ enum SettingsTransfer {
         "newsFeeds", "keepAudioAwake", "sitePresets", "announceDownloads", "announceDevices", "announceNetwork",
         "announceBattery", "announceLock", "clockInterval", "userCommands", "beepsWhenSilenced",
         "announceClipboard", "translateTarget", "preferIPhoneCamera", "balance", "lastSide",
-        "announceCamera", "announceMicrophone", "customLabels", "placeMarkers", "typingBest", "typingSound", "lessonsDone", "lessonsMissed", "lessonSchedule", "lessonChallengeBest", "lessonMode",
+        "announceCamera", "announceMicrophone", "announceHeadsetMicrophone", "customLabels", "placeMarkers", "typingBest", "typingSound", "lessonsDone", "lessonsMissed", "lessonSchedule", "lessonChallengeBest", "lessonMode",
         "practiceLearnMode", "typingSayEachKey", "lessonLetterKeys", "checkForUpdates", "showSpokenWords", "captionsAtTop",
         "hearingProfileOn", "hearingLeft", "hearingRight", "confirmSoundChanges", "aiProvider", "autoDescribeImages", "recordMicrophone",
         "meetingChatAnnounce", "clipboardHistory", "reminderNotifications", "brailleGrade", "objectFinderCameraFacesYou",

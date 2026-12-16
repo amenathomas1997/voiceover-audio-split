@@ -60,6 +60,9 @@ final class Controller {
         NotificationCenter.default.addObserver(forName: Splitter.failed, object: nil, queue: .main) { [weak self] _ in
             self?.sayCouldNotStart(evenIfJustSaid: false)
         }
+        NotificationCenter.default.addObserver(forName: AudioSystem.headsetMicrophoneTaken, object: nil, queue: .main) { [weak self] _ in
+            self?.sayHeadsetMicrophoneTaken()
+        }
         watchFrontApp()
         AudioSystem.start()
         SystemStatus.start()
@@ -181,24 +184,66 @@ final class Controller {
     func setSide(_ side: Side?) {
         activeSide = side
         if let side { lastSide = side } else { log("Split off.") }
+        // The answer goes by the picture there is. Should it be out of date, what is missing
+        // from the answer follows by itself (`sayHeadsetMicrophoneTaken`).
+        if side != nil { AudioSystem.refresh() }
         update()
         // A split that couldn't start is tried again before anything is said of it. It
         // used to be announced as on, with its tone, at every press, and never tried again.
         guard side != nil, let splitter, splitter.couldNotStart else {
             Tones.play(tone(for: side))
-            return Announcer.say(describeSplit())
+            return Announcer.say(withHeadsetNotice(describeSplit()))
         }
         splitter.retry { [weak self] runs in
             guard let self else { return }
             guard runs else { return self.sayCouldNotStart(evenIfJustSaid: true) }
             Tones.play(self.tone(for: self.activeSide))
-            Announcer.say(self.describeSplit())
+            Announcer.say(self.withHeadsetNotice(self.describeSplit()))
         }
     }
 
     /// Pressing the side that is already active turns the split off.
     func toggle(_ side: Side) {
         setSide(activeSide == side ? nil : side)
+    }
+
+    // MARK: - A headset whose microphone is in use
+
+    private var headsetNotices = HeadsetMicrophone.Notices()
+
+    /// Who has the headset's microphone open, when that can spoil the split being heard now:
+    /// the split is on, running, and plays both its sides in the same headset. From the
+    /// picture of the devices kept for the main thread.
+    private var headsetMicrophoneInTheWay: HeadsetMicrophone.Use? {
+        guard preferences.announceHeadsetMicrophone, activeSide != nil, speechDeviceName == nil,
+              splitter?.couldNotStart != true else { return nil }
+        return AudioSystem.known.headsetMicrophone
+    }
+
+    private func headsetNotice(asked: Bool) -> String? {
+        guard let use = headsetMicrophoneInTheWay,
+              let text = HeadsetMicrophone.explanation(of: use, voiceCommandsOn: preferences.voiceCommand),
+              headsetNotices.allow(asked: asked) else { return nil }
+        return text
+    }
+
+    /// "Speech left, other sounds right", and why it may not be heard that way.
+    private func withHeadsetNotice(_ message: String) -> String {
+        [message, headsetNotice(asked: true)].compactMap { $0 }.joined(separator: ". ")
+    }
+
+    /// Another app has just opened the headset's microphone while the split is on: a call
+    /// began, and the split that was there a moment ago is gone. Said a few seconds on, once
+    /// nothing else is being said: "zoom.us is using the microphone" (see `SensorWatch`)
+    /// comes at the same moment, and whichever is said second cuts the first one off.
+    private func sayHeadsetMicrophoneTaken(tries: Int = 3, after delay: TimeInterval = 3) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.headsetMicrophoneInTheWay != nil else { return }
+            let busy = Announcer.speakingUntil.timeIntervalSinceNow
+            if busy > 0, tries > 0 { return self.sayHeadsetMicrophoneTaken(tries: tries - 1, after: busy + 0.5) }
+            guard let text = self.headsetNotice(asked: false) else { return }
+            Announcer.say(text)
+        }
     }
 
     // MARK: - Descriptions
@@ -243,6 +288,9 @@ final class Controller {
     func announceStatus() {
         var parts = [describeSplit()]
         if activeSide != nil {
+            if let use = headsetMicrophoneInTheWay, HeadsetMicrophone.explanation(of: use, voiceCommandsOn: preferences.voiceCommand) != nil {
+                parts.append(String(localized: "Headset microphone in use, so both ears may sound the same"))
+            }
             parts.append(Self.describe(balance: balance))
             if preferences.ducking { parts.append(String(localized: "Other sounds lower while VoiceOver speaks")) }
         }
@@ -265,13 +313,14 @@ final class Controller {
         balance = clamp(balance + delta)
         log("Balance \(balance) dB.")
         var message = Self.describe(balance: balance)
-        if activeSide == nil {
+        let turnsOn = activeSide == nil
+        if turnsOn {
             activeSide = lastSide
             message = describeSplit() + ". " + message
         }
         update()
         Tones.play(delta > 0 ? .louder : .quieter)
-        Announcer.say(message)
+        Announcer.say(turnsOn ? withHeadsetNotice(message) : message)
     }
 
     func resetBalance() {

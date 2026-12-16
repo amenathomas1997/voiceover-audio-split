@@ -88,9 +88,10 @@ func readValue<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObj
 }
 
 func readArray<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                                   scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,
                                    of _: T.Type) -> [T] {
     MainThreadRule.check("reading the sound system")
-    var addr = address(selector)
+    var addr = address(selector, scope: scope)
     var size: UInt32 = 0
     guard AudioObjectGetPropertyDataSize(object, &addr, 0, nil, &size) == noErr, size > 0 else { return [] }
     let count = Int(size) / MemoryLayout<T>.stride

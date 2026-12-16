@@ -483,6 +483,9 @@ struct SettingsView: View {
                 .disabled(appToAdd.isEmpty)
             }
             Button(String(localized: "Restore default call apps…")) { restoring = .callApps }
+            Toggle(String(localized: "Say when a headset's microphone may stop the split"), isOn: $preferences.announceHeadsetMicrophone)
+            Text(String(localized: "Many wireless headsets play the same sound in both ears while an app uses their microphone, so the split can't be heard in a call. To keep it, choose another microphone in the call app, such as the one in your Mac, and keep the headset as its speaker."))
+                .helpText()
             Toggle(String(localized: "Read new meeting chat messages as they arrive"), isOn: Binding(
                 get: { MeetingHelpers.chatAnnounceEnabled }, set: { MeetingHelpers.chatAnnounceEnabled = $0 }))
             Text(String(localized: "Call captions and the meeting commands, such as Am I Muted and Raise My Hand, are in the menu under Calls and Meetings. Captions are recognized on your Mac and never recorded or sent."))

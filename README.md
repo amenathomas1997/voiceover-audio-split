@@ -262,6 +262,8 @@ Settings, under Permissions, shows each permission's state. For one the app hasn
 
 **AirPods automatic switching:** when AirPods are in your ears and an app such as Zoom is using audio, macOS can take the sound back to the AirPods a second or two after you switch away. For 20 seconds after you press D, the app puts your choice back, up to eight times. If macOS keeps taking it back, VoiceOver explains how to stop it. In System Settings, open your AirPods and set "Connect to This Mac" to "When Last Connected to This Mac".
 
+**Wireless headsets in a call:** many wireless headsets play the same sound in both ears while an app uses their microphone, so the split can't be heard in a meeting. This comes from the headset, and the Mac can't change it. Choose another microphone in the call app, such as the one in your Mac, and keep the headset as its speaker. The app says so when it notices it, both when you turn the split on and when a call begins with the split on. (Settings, under Calls, turns that off.)
+
 **Microphone mute covers every microphone,** because automatic switching can change the active one at any moment. A microphone that connects or becomes active while you're muted is muted straight away. Muting also lasts through a restart of the app.
 
 Capturing audio only runs when something needs it: the split, quiet mode, an app setting, or a clarity or hearing feature. The rest of the time the Mac's sound is untouched. Device switching, microphone mute and "what's playing" never need capture.
@@ -275,7 +277,7 @@ The app remembers everything between restarts, except quiet mode, which always e
 - `App/Sources/Preferences.swift` holds every setting from the Settings window.
 - `App/Sources/Splitter.swift` captures the audio, using Core Audio process taps.
 - `App/Sources/Mixer.swift` routes each captured sound to each ear or device, and processes it in real time: ducking, speech clarity, leveling, the one-ear mix, ear balance and the volume limit.
-- `App/Sources/AudioSystem.swift` handles output device switching, the microphone mute and "what's playing".
+- `App/Sources/AudioSystem.swift` handles output device switching, the microphone mute and "what's playing". `App/Sources/HeadsetMicrophone.swift` notices a headset whose own microphone is in use, which can end the split.
 - `App/Sources/SpeechTools.swift` has speech history, Read Item and Say Clipboard. It also sends every AppleScript request to VoiceOver through one queue, because NSAppleScript isn't safe to use from several threads at once.
 - `App/Sources/Commands.swift` lists every command, its default key, and the keys it can move to. `App/Sources/Hotkeys.swift` turns key presses into commands.
 - `App/Sources/Assistant.swift` has the Claude client, the API key in the Keychain, the screen capture, and the Assistant window. `App/Sources/Research.swift` is Research It. `App/Sources/SystemStatus.swift` has system status and the Text Analyzer.

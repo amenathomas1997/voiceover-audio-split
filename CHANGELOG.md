@@ -2,7 +2,20 @@
 
 ## Next
 
-Not released yet. On the evening of 9 December 2026, after 1.4.8 was out, the app's windows were looked at for the first time. Pictures of them were made in English, German, French and Spanish without showing them on the screen, and every picture was looked through. VoiceOver reads a name in full even where the screen cuts it short, so nothing below could have been heard. It could only be seen.
+Not released yet.
+
+On 16 December 2026 the developer reported that the split never worked with a new headset, a Logitech Zone Vibe Wireless. Every try had been made in a Zoom meeting, and Zoom had the headset's own microphone open all that time. The split ran without a break from 1:56 to 2:42 in the afternoon; Zoom let go of the microphone at 2:40, and from then on the split was heard. With its microphone in use the headset changes to its mode for talking and plays the same sound in both ears. It goes on telling the Mac that it plays two channels, so the app had no way to notice from the sound alone, and said "Speech left, other sounds right" as if all were well.
+
+- **The app says when a headset's microphone stands in the way of the split.** The Mac can't undo it, but another microphone can: with the Mac's own chosen in the call app, and the headset kept as its speaker, the headset has no reason to change.
+  - Turning the split on while another app has the headset's microphone open adds to the answer which app it is, that many wireless headsets then play the same sound in both ears, and that choosing another microphone in that app helps. Someone who presses the keys back and forth hears it once in half an hour, not at every press.
+  - With the split on when a call begins, the same is said by itself a few seconds later, once nothing else is being said.
+  - What's On says in short that the headset's microphone is in use.
+  - On a Mac with no microphone but the headset's, it is the app's own voice commands that hold it open. The app says that too.
+  - It is about Bluetooth headphones that are down to one channel, and headsets with a USB receiver. A USB headset on a wire can't be told from the latter, so the words say "may", and Settings, under Calls, has a switch to turn it off: Say When a Headset's Microphone May Stop the Split.
+  - Nothing is recorded or opened for this. macOS tells any app which apps have a microphone open.
+- **FaceTime is called by its name** when it starts or stops using the microphone. The part of macOS that carries its sound has no name of its own, so "com.apple.avconferenced" could be said instead.
+
+On the evening of 9 December 2026, after 1.4.8 was out, the app's windows were looked at for the first time. Pictures of them were made in English, German, French and Spanish without showing them on the screen, and every picture was looked through. VoiceOver reads a name in full even where the screen cuts it short, so nothing below could have been heard. It could only be seen.
 
 - **Button names that were cut short on the screen are whole.** A row of buttons shared out what room there was, and each name ended in three dots. Such a row now goes on to a second line.
   - In the Audio Hub, Back 30 Seconds and Forward 30 Seconds were cut short in every language, English too. In German both read "30 Sekund…", so a sighted person could not tell them apart.

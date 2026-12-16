@@ -54,6 +54,9 @@ enum SensorWatch {
         if apps != micApps {
             let started = apps.subtracting(micApps).sorted(), stopped = micApps.subtracting(apps).sorted()
             micApps = apps
+            // A headset that is sound and microphone in one device doesn't say when its
+            // microphone comes on or goes off (see HeadsetMicrophone): this does.
+            AudioSystem.refresh()
             if preferences.announceMicrophone {
                 messages += started.map { String(localized: "\($0) is using the microphone") }
                 messages += stopped.map { String(localized: "\($0) stopped using the microphone") }
@@ -112,7 +115,9 @@ enum SensorWatch {
     }
 
     /// The app's name; helper processes (com.google.Chrome.helper) are named after their app.
-    private static func appName(pid: pid_t, bundleID: String?) -> String {
+    static func appName(pid: pid_t, bundleID: String?) -> String {
+        // FaceTime's sound goes through a part of macOS with no name of its own.
+        if bundleID == "com.apple.avconferenced" { return String(localized: "FaceTime and phone calls") }
         if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular, let name = app.localizedName {
             return name
         }

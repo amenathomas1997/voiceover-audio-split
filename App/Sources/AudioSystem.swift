@@ -42,7 +42,13 @@ enum AudioSystem {
         /// How the output in use is connected, its channels and its rate (never its name).
         var outputKind = "unknown"
         var inputName = "Microphone"
+        /// Who has the microphone of the headset in use open, if it is one and anyone has.
+        var headsetMicrophone: HeadsetMicrophone.Use?
     }
+
+    /// Posted on the main thread when another app has opened the microphone of the headset
+    /// in use, which can end the split: see `HeadsetMicrophone`.
+    static let headsetMicrophoneTaken = Notification.Name("VoiceOverAudioSplit.headsetMicrophoneTaken")
 
     private static let knownDevices = OSAllocatedUnfairLock<Known>(uncheckedState: Known())
     static var known: Known { knownDevices.withLockUnchecked { $0 } }
@@ -59,10 +65,51 @@ enum AudioSystem {
     /// Takes the picture. On the devices queue.
     @discardableResult
     private static func look() -> Known {
-        let fresh = Known(outputs: outputDevices(), outputKind: kind(of: defaultOutputDevice()),
-                          inputName: readString(defaultInputDevice(), kAudioObjectPropertyName) ?? "Microphone")
-        knownDevices.withLockUnchecked { $0 = fresh }
+        let output = defaultOutputDevice()
+        let headset = HeadsetMicrophone.look(at: output)
+        let fresh = Known(outputs: outputDevices(),
+                          outputKind: kind(of: output) + (headset.use == nil ? "" : ", the headset's own microphone in use"),
+                          inputName: readString(defaultInputDevice(), kAudioObjectPropertyName) ?? "Microphone",
+                          headsetMicrophone: headset.use)
+        let before = knownDevices.withLockUnchecked { known in
+            defer { known = fresh }
+            return known.headsetMicrophone
+        }
+        guard watchingInputs else { return fresh }
+        listen(to: headset.microphones)
+        if before != headset.use {
+            // (How many apps, and not which: the log may be sent with a report.)
+            log(headset.use.map { "The headset's own microphone is in use by \($0.apps.count) other app(s)\($0.thisApp ? " and by this one" : "")." }
+                ?? "The headset's own microphone is free again.")
+        }
+        // What was on already when the app started is not news.
+        if lookedBefore, HeadsetMicrophone.isNews(before: before, now: headset.use) {
+            DispatchQueue.main.async { NotificationCenter.default.post(name: headsetMicrophoneTaken, object: nil) }
+        }
+        lookedBefore = true
         return fresh
+    }
+
+    /// The headset's microphones being listened to for coming on and going off. Set and
+    /// used on the devices queue.
+    nonisolated(unsafe) private static var headsetListeners: (microphones: [AudioDeviceID], tokens: [AudioListeners.Token]) = ([], [])
+    nonisolated(unsafe) private static var lookedBefore = false
+
+    /// macOS says when a microphone comes on or goes off, so there is nothing to look for
+    /// in between. On the devices queue.
+    private static func listen(to microphones: [AudioDeviceID]) {
+        guard microphones != headsetListeners.microphones else { return }
+        headsetListeners.tokens.forEach(AudioListeners.remove)
+        headsetListeners = (microphones, microphones.compactMap { microphone in
+            AudioListeners.add(microphone, address(kAudioDevicePropertyDeviceIsRunningSomewhere)) {
+                queue.async {
+                    lookSoon()
+                    // Once more a little later: who has it open, and how many channels a
+                    // Bluetooth headset is left with, can follow a moment after.
+                    queue.asyncAfter(deadline: .now() + 2) { look() }
+                }
+            }
+        })
     }
 
     /// Devices change in bursts (a headset connecting fires several changes in a second):

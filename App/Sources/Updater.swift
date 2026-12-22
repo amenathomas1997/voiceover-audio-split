@@ -69,6 +69,17 @@ enum UpdateCheck {
         return newBuild > ourBuild
     }
 
+    /// How long "Later" puts updates off. The offer comes unasked and takes the front, and
+    /// up to 1.4.8 it was back the next day, every day.
+    static let laterLasts: TimeInterval = 7 * 24 * 3600
+
+    /// Whether "Later" was chosen less than a week ago. Only offers made unasked are put
+    /// off: Check for Updates always answers. (A time still to come is from a clock that
+    /// was wrong, and puts nothing off.)
+    static func isPutOff(at later: TimeInterval, now: TimeInterval = Date().timeIntervalSince1970) -> Bool {
+        now >= later && now - later < laterLasts
+    }
+
     private static func numbers(_ version: String) -> [Int] {
         version.split(separator: ".").map { Int($0.prefix { $0.isNumber }) ?? 0 }
     }
@@ -175,7 +186,8 @@ final class Updater {
     private(set) var busy = false
     private var timer: Timer?
 
-    /// Checks once a day while automatic checks are on, starting soon after launch.
+    /// Checks once a day while automatic checks are on, starting soon after launch, but not
+    /// for a week after "Later".
     func startAutomaticChecks() {
         guard !UpdateCheck.isStoreCopy else { return }
         timer?.invalidate()
@@ -187,7 +199,7 @@ final class Updater {
 
     private func checkIfDue() {
         let preferences = Preferences.shared
-        guard preferences.checkForUpdates, preferences.finishedSetup,
+        guard preferences.checkForUpdates, preferences.finishedSetup, !UpdateCheck.isPutOff(at: preferences.updateLater),
               Date().timeIntervalSince1970 - preferences.lastUpdateCheck > 20 * 3600 else { return }
         check(userInitiated: false)
     }
@@ -270,6 +282,7 @@ final class Updater {
         }
         switch alert.runModal() {
         case .alertFirstButtonReturn: install(release)
+        case .alertSecondButtonReturn: Preferences.shared.updateLater = Date().timeIntervalSince1970
         case .alertThirdButtonReturn: Preferences.shared.skippedUpdate = release.version + (release.build ?? "")
         default: break
         }

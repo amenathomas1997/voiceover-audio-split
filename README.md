@@ -240,7 +240,7 @@ Settings opens on General, and after that on the category it was closed on. What
 - **Backup and diagnostics**, and **About** (version, license, source code, privacy policy).
 
 **Setup guide:** opens on first launch, and later from the menu. It walks through the permissions one at a time and checks each one:
-1. Accessibility, for the shortcuts.
+1. Accessibility, for the shortcuts. macOS asks for this by itself only once, the first time the app opens. If it is still missing after that, the app says so when it starts, at most once a day, and tells you where to turn it on.
 2. System audio recording, for the split. The guide has a button that turns the split on to trigger the request.
 3. VoiceOver's "Allow VoiceOver to be controlled with AppleScript" setting. It's in VoiceOver Utility (VO F8), not in System Settings: in the General category, press VO F, type AppleScript and press Return to reach the checkbox, then VO Space to check it. A test button then says exactly what's missing: VoiceOver is off, the Mac hasn't allowed the app to control VoiceOver, or the checkbox is off.
 4. Camera and microphone. macOS only lists an app on those pages of System Settings after the app has asked, so the guide has buttons that ask; choose Allow.
@@ -279,7 +279,7 @@ The app remembers everything between restarts, except quiet mode, which always e
 - `App/Sources/Mixer.swift` routes each captured sound to each ear or device, and processes it in real time: ducking, speech clarity, leveling, the one-ear mix, ear balance and the volume limit.
 - `App/Sources/AudioSystem.swift` handles output device switching, the microphone mute and "what's playing". `App/Sources/HeadsetMicrophone.swift` notices a headset whose own microphone is in use, which can end the split.
 - `App/Sources/SpeechTools.swift` has speech history, Read Item and Say Clipboard. It also sends every AppleScript request to VoiceOver through one queue, because NSAppleScript isn't safe to use from several threads at once.
-- `App/Sources/Commands.swift` lists every command, its default key, and the keys it can move to. `App/Sources/Hotkeys.swift` turns key presses into commands.
+- `App/Sources/Commands.swift` lists every command, its default key, and the keys it can move to. `App/Sources/Hotkeys.swift` turns key presses into commands, and `App/Sources/KeysAtLaunch.swift` decides whether macOS is made to ask for the permission they need.
 - `App/Sources/Assistant.swift` has the Claude client, the API key in the Keychain, the screen capture, and the Assistant window. `App/Sources/Research.swift` is Research It. `App/Sources/SystemStatus.swift` has system status and the Text Analyzer.
 - `App/Sources/Sensors.swift` (camera and microphone alerts), `App/Sources/AXTools.swift` (reading other apps' controls), `App/Sources/Labels.swift` (custom labels and place markers), `App/Sources/DoItForMe.swift`, `App/Sources/DocumentCheck.swift`, `App/Sources/Braille.swift`, `App/Sources/Readers.swift` (barcode, medicine label and money readers), `App/Sources/Lessons.swift` (VoiceOver Lessons), `App/Sources/Practice.swift` and `App/Sources/TypingTrainer.swift`.
 - `App/Sources/Palette.swift` (command palette, input help, tutorial), `App/Sources/Extend.swift` (your commands, settings export and import), `App/Sources/Extras.swift` (beeps, clipboard announcements, audio mouse, translation) and `App/Sources/Diagnostics.swift`.
@@ -328,7 +328,7 @@ To build without uploading anything, run `App/release.sh`. The package goes to `
 
 **Download:** the newest signed and notarized installer is always at [releases/latest](https://github.com/amenathomas1997/voiceover-audio-split/releases/latest/download/VoiceOver-Audio-Split.pkg). Open it and follow its steps.
 
-**Updates:** copies installed this way check GitHub once a day for a newer version (turn this off in Settings, under Updates). You can also choose **Check for Updates** in the menu or the command palette, or say "Audio Split, check for updates". It tells you what's new and asks before downloading; the download is checked against the checksum GitHub publishes, and it must be signed with Full Circle AT's Developer ID and notarized by Apple; then Apple's Installer opens. The app closes while it installs and opens again afterwards. Copies from TestFlight or the App Store get their updates there.
+**Updates:** copies installed this way check GitHub once a day for a newer version (turn this off in Settings, under Updates). If you choose Later, it doesn't ask again for a week. You can also choose **Check for Updates** in the menu or the command palette, or say "Audio Split, check for updates". It tells you what's new and asks before downloading; the download is checked against the checksum GitHub publishes, and it must be signed with Full Circle AT's Developer ID and notarized by Apple; then Apple's Installer opens. The app closes while it installs and opens again afterwards. Copies from TestFlight or the App Store get their updates there.
 
 **Publishing a release:** `NOTARY_PROFILE=VoiceOverAudioSplit ./build.sh publish` builds, notarizes and publishes the installer as a GitHub release (see docs/RELEASE.md).
 

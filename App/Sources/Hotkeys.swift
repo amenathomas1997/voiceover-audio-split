@@ -188,13 +188,9 @@ enum Hotkeys {
 
     nonisolated(unsafe) private static var started = false
 
-    /// Asks for Accessibility permission if needed, then listens on a thread of its own,
-    /// which keeps trying until the permission is granted. Call on the main thread.
-    static func start(askingForPermission: Bool = true) {
-        if askingForPermission {
-            let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-            _ = AXIsProcessTrustedWithOptions([promptKey: true] as CFDictionary)
-        }
+    /// Listens on a thread of its own, which waits for as long as macOS doesn't allow it.
+    /// Asks for nothing itself: see KeysAtLaunch.swift. Call on the main thread.
+    static func start() {
         guard !started else { return }
         started = true
         let thread = Thread { run() }
@@ -344,6 +340,9 @@ enum Hotkeys {
     /// Makes the listener on the calling thread, which must be the key thread.
     private static func installTap() -> Bool {
         guard tap == nil else { return true }
+        // Not tried before macOS allows it. It can't work then, and it was tried every two
+        // seconds, which might make macOS ask by itself.
+        guard isTrusted else { return false }
         let mask = CGEventMask(1 << CGEventType.keyDown.rawValue) | CGEventMask(1 << CGEventType.keyUp.rawValue)
         // Listen at the hardware level, ahead of other listeners: VoiceOver also
         // reads keys there, and in places where its Quick Nav letter keys are on it

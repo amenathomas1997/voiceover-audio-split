@@ -4,6 +4,13 @@
 
 Not released yet.
 
+On 22 December 2026 the developer passed on that a user keeps getting random system dialogs. Which dialog that person sees is not known yet. Two in the app came back by themselves, and both are put right whatever the answer is.
+
+- **macOS no longer asks for the Accessibility permission at every start.** While the permission was missing, its question came up each time the app started: at every login, after every update, and when the app started itself again. macOS now asks once. After that the app says in words that its keyboard shortcuts are off and where to turn them on, at most once a day, a few seconds after it starts.
+  - Another kind of copy is asked about once more. A copy from TestFlight is signed differently from one from the App Store or GitHub, and what was allowed for one may not count for another, though System Settings goes on showing it as on. The spoken words therefore also say to turn it off and on again.
+  - The app no longer tries every two seconds to listen for its keys while macOS doesn't allow it. It waits for the permission, and begins by itself once it is there.
+- **Later means a week.** In copies from GitHub, the offer of an update came back the next day after Later, every day, in front of whatever was being done. It now stays away for a week. Check for Updates still answers at once, and Skip This Version is as it was.
+
 On 16 December 2026 the developer reported that the split never worked with a new headset, a Logitech Zone Vibe Wireless. Every try had been made in a Zoom meeting, and Zoom had the headset's own microphone open all that time. The split ran without a break from 1:56 to 2:42 in the afternoon; Zoom let go of the microphone at 2:40, and from then on the split was heard. With its microphone in use the headset changes to its mode for talking and plays the same sound in both ears. It goes on telling the Mac that it plays two channels, so the app had no way to notice from the sound alone, and said "Speech left, other sounds right" as if all were well.
 
 - **The app says when a headset's microphone stands in the way of the split.** The Mac can't undo it, but another microphone can: with the Mac's own chosen in the call app, and the headset kept as its speaker, the headset has no reason to change.

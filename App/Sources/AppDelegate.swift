@@ -541,7 +541,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // them: first with the main thread free, then with it held for three seconds. Logs
         // how long each took to arrive. Needs Accessibility permission for this copy.
         if CommandLine.arguments.contains("--check-keys") {
-            Hotkeys.start(askingForPermission: false)
+            Hotkeys.start()
             DispatchQueue.global(qos: .userInitiated).async {
                 var waited = 0.0
                 while !Hotkeys.isListening && waited < 8 {
@@ -857,6 +857,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         KeyboardLayout.watch() // Keys are named as this keyboard has them.
         Diagnostics.readLastWords()
         Hotkeys.start()
+        Hotkeys.KeysPermission.atLaunch()
         Away.start()
         controller.restore()
         Watchdog.reportRestart()

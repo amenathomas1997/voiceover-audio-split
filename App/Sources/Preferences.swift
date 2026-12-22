@@ -429,6 +429,13 @@ final class Preferences: ObservableObject {
     var skippedUpdate: String { didSet { save(skippedUpdate, "skippedUpdate") } }
     /// When updates were last checked, in seconds since 1970.
     var lastUpdateCheck: Double { didSet { save(lastUpdateCheck, "lastUpdateCheck") } }
+    /// When "Later" was last chosen for an update, in seconds since 1970.
+    var updateLater: Double { didSet { save(updateLater, "updateLater") } }
+    /// The copy of the app macOS was last made to ask about, for the keyboard shortcuts:
+    /// see KeysAtLaunch.swift.
+    var keysAskedFor: String { didSet { save(keysAskedFor, "keysAskedFor") } }
+    /// When that was last asked, or said in words, in seconds since 1970.
+    var keysReminded: Double { didSet { save(keysReminded, "keysReminded") } }
 
     /// The presets to start with: the saved list, even an empty one, or the defaults when
     /// none was saved or it can't be read.
@@ -532,6 +539,9 @@ final class Preferences: ObservableObject {
         hearingRight = HearingProfile.valid(store.array(forKey: "hearingRight") as? [Double])
         skippedUpdate = store.string(forKey: "skippedUpdate") ?? ""
         lastUpdateCheck = store.double(forKey: "lastUpdateCheck")
+        updateLater = store.double(forKey: "updateLater")
+        keysAskedFor = store.string(forKey: "keysAskedFor") ?? ""
+        keysReminded = store.double(forKey: "keysReminded")
         placeMarkers = store.data(forKey: "placeMarkers").flatMap { JSONDecoder().decodeList(PlaceMarker.self, from: $0) } ?? []
         sitePresets = store.dictionary(forKey: "sitePresets") as? [String: String] ?? [:]
         // The defaults when nothing was saved. A saved list with nothing in it is the

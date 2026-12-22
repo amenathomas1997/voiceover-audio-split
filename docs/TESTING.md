@@ -11,6 +11,7 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] First launch: the setup guide opens and VoiceOver reads every step.
 - [ ] Accessibility, system audio recording, and Automation for VoiceOver can each be allowed from the guide.
 - [ ] Settings > About shows the version you were sent.
+- [ ] The keys refused: in System Settings, Privacy & Security, Accessibility, turn VoiceOver Audio Split off. Quit the app and open it three times. macOS may put up its question at the first of these, and at no later one. The next day, some seconds after it starts, the app says that its keyboard shortcuts are off and where to turn them on, and says nothing of it if started again. Turn it on: the shortcuts work within a few seconds, without starting the app again.
 - [ ] Settings > Permissions shows each permission as allowed or not, and each button opens the right page of System Settings. Turning one on there updates the list within a few seconds.
 
 ## Split and sound
@@ -52,6 +53,7 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] With Caps Lock switched on for capitals, lesson keys (Return, R, B, H, S) still work.
 - [ ] Copy and paste (Command C, V) work in the Assistant and Settings text fields.
 - [ ] Check for Updates (menu) says "You have the latest version" on the newest build. With an older installed build, it offers the update, downloads it, and Installer opens; after installing, the app opens again.
+- [ ] A copy from GitHub, older than the newest: when it offers the update by itself, choose Later. It isn't offered again the next day, and Check for Updates still offers it.
 - [ ] Check a Word document with a picture and no headings, and a scanned PDF: the problems are listed with fixes.
 - [ ] Save some text as braille and open the .brf file on a notetaker or braille display.
 - [ ] Read a QR code (for example a Wi-Fi code) and a food barcode. Read a medicine bottle while turning it.

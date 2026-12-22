@@ -655,7 +655,7 @@ struct SettingsView: View {
         Section(String(localized: "Updates")) {
             Toggle(String(localized: "Check for updates automatically"), isOn: $preferences.checkForUpdates)
             Button(String(localized: "Check for Updates Now")) { Updater.shared.check(userInitiated: true) }
-            Text(String(localized: "Once a day, the app asks GitHub whether a newer version is out; nothing about you is sent. If there is one, it asks before downloading. The installer is checked, then opens in Apple's Installer."))
+            Text(String(localized: "Once a day, the app asks GitHub whether a newer version is out; nothing about you is sent. If there is one, it asks before downloading. The installer is checked, then opens in Apple's Installer. If you choose Later, it doesn't ask again for a week."))
                 .helpText()
         }
     }

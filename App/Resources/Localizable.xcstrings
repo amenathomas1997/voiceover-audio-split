@@ -34372,24 +34372,24 @@
         }
       }
     },
-    "Once a day, the app asks GitHub whether a newer version is out; nothing about you is sent. If there is one, it asks before downloading. The installer is checked, then opens in Apple's Installer." : {
+    "Once a day, the app asks GitHub whether a newer version is out; nothing about you is sent. If there is one, it asks before downloading. The installer is checked, then opens in Apple's Installer. If you choose Later, it doesn't ask again for a week." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Einmal am Tag fragt die App bei GitHub nach, ob es eine neuere Version gibt; dabei wird nichts über dich gesendet. Wenn es eine gibt, fragt sie, bevor sie sie lädt. Das Installationspaket wird geprüft und dann im Installationsprogramm von Apple geöffnet."
+            "value" : "Einmal am Tag fragt die App bei GitHub nach, ob es eine neuere Version gibt; dabei wird nichts über dich gesendet. Wenn es eine gibt, fragt sie, bevor sie sie lädt. Das Installationspaket wird geprüft und dann im Installationsprogramm von Apple geöffnet. Wenn du „Später“ wählst, fragt sie eine Woche lang nicht wieder."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una vez al día, la app pregunta a GitHub si hay una versión más reciente; no se envía nada sobre ti. Si la hay, te pregunta antes de descargarla. El instalador se comprueba y luego se abre en el Instalador de Apple."
+            "value" : "Una vez al día, la app pregunta a GitHub si hay una versión más reciente; no se envía nada sobre ti. Si la hay, te pregunta antes de descargarla. El instalador se comprueba y luego se abre en el Instalador de Apple. Si eliges Más tarde, no vuelve a preguntarte hasta dentro de una semana."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une fois par jour, l'app demande à GitHub si une version plus récente est sortie ; rien ne vous concernant n'est envoyé. S'il y en a une, elle vous demande avant de la télécharger. Le programme d'installation est vérifié, puis s'ouvre dans le Programme d'installation d'Apple."
+            "value" : "Une fois par jour, l'app demande à GitHub si une version plus récente est sortie ; rien ne vous concernant n'est envoyé. S'il y en a une, elle vous demande avant de la télécharger. Le programme d'installation est vérifié, puis s'ouvre dans le Programme d'installation d'Apple. Si vous choisissez Plus tard, elle ne vous le redemande pas avant une semaine."
           }
         }
       }
@@ -51491,6 +51491,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La touche est %@, et non %@."
+          }
+        }
+      }
+    },
+    "The keyboard shortcuts of VoiceOver Audio Split are off, because macOS doesn't allow them. Open System Settings, Privacy and Security, Accessibility, and turn on VoiceOver Audio Split. If it is already on, turn it off and on again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tastaturkurzbefehle von VoiceOver Audio Split sind aus, weil macOS sie nicht erlaubt. Öffne „Systemeinstellungen“ > „Datenschutz & Sicherheit“ > „Bedienungshilfen“ und schalte VoiceOver Audio Split ein. Ist es dort schon eingeschaltet, schalte es aus und wieder ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los atajos de teclado de VoiceOver Audio Split están desactivados porque macOS no los permite. Abre Ajustes del Sistema, Privacidad y seguridad, Accesibilidad, y activa VoiceOver Audio Split. Si ya está activado, desactívalo y vuelve a activarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les raccourcis clavier de VoiceOver Audio Split sont désactivés, car macOS ne les autorise pas. Ouvrez Réglages Système, Confidentialité et sécurité, Accessibilité, et activez VoiceOver Audio Split. S'il est déjà activé, désactivez-le puis réactivez-le."
           }
         }
       }

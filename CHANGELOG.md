@@ -2,7 +2,7 @@
 
 ## Next
 
-Not released yet: on TestFlight for the developer alone first, who tries it on their own photos before anyone else gets it.
+Descriptions of pictures no longer make up words that are not in the photo, and what you can do with a picture is said in a few words instead of after every photo.
 
 On 28 December 2026, minutes after 1.4.10 came out, the developer reported that it said random things in place of the picture's description: the keys and actions, and descriptions of things that are not in the photo.
 
@@ -14,6 +14,8 @@ On 28 December 2026, minutes after 1.4.10 came out, the developer reported that 
   - Just before speaking it asks VoiceOver where the cursor is, and says nothing if it has moved on. What it knew before could be a third of a second old.
 - **The same picture gets the same words.** The model picked among its words by chance, and is now asked for the likeliest ones.
 - **For whoever works on the app:** the log notes the size of the picture taken and how bright and dark it is, whether it changed, and whether the cursor had moved on. Never what is on it or what was said.
+
+The developer tried this on their own photos with VoiceOver before it was released, and it worked. The faster start of the text recognition came after that, from what the log of that try showed, and was tested without VoiceOver. The longer description that comes with a key still has the model read writing itself, so there it can still get small print wrong.
 
 ## 1.4.10, build 202612281511, 28 December 2026
 

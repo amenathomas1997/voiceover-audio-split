@@ -2,7 +2,7 @@
 
 ## 1.4.11, build 202612281637, 28 December 2026
 
-Out on 28 December 2026 at 4:40 in the afternoon as the GitHub release v1.4.11, which is what the website's download and Check for Updates offer: an hour and twenty-three minutes after 1.4.10, whose picture descriptions it puts right. GitHub had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281636 it was uploaded to App Store Connect the same afternoon for the internal Team group on TestFlight. It is not in the Public beta group and not in App Review (see 1.4.9 below).
+Out on 28 December 2026 at 4:40 in the afternoon as the GitHub release v1.4.11, which is what the website's download and Check for Updates offer: an hour and twenty-three minutes after 1.4.10, whose picture descriptions it puts right. GitHub had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281636 it was uploaded to App Store Connect the same afternoon for the internal Team group on TestFlight, and at 4:42 it was added to the Public beta group with a note for testers about the picture descriptions, where it waits for Apple's beta review. It is not in App Review (see 1.4.9 below).
 
 Descriptions of pictures no longer make up words that are not in the photo, and what you can do with a picture is said in a few words instead of after every photo.
 
@@ -21,7 +21,7 @@ The developer tried this on their own photos with VoiceOver before it was releas
 
 ## 1.4.10, build 202612281511, 28 December 2026
 
-Out on 28 December 2026 at 3:17 in the afternoon as the GitHub release v1.4.10, which is what the website's download and Check for Updates offer: eleven minutes after 1.4.9, because the developer asked for the faster picture descriptions to go out as well. GitHub still had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281517 it was uploaded to App Store Connect the same afternoon, given at once to the internal Team group on TestFlight, and added to the Public beta group with a note for testers about the picture descriptions; there it waits for Apple's beta review behind 1.4.9. It is not in App Review (see 1.4.9 below).
+Out on 28 December 2026 at 3:17 in the afternoon as the GitHub release v1.4.10, which is what the website's download and Check for Updates offer: eleven minutes after 1.4.9, because the developer asked for the faster picture descriptions to go out as well. GitHub still had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281517 it was uploaded to App Store Connect the same afternoon, given at once to the internal Team group on TestFlight, and added to the Public beta group with a note for testers about the picture descriptions; there it was taken out of Apple's beta review at 4:43, before anyone had it, since 1.4.11 replaces it. It is not in App Review (see 1.4.9 below).
 
 Pictures are described as soon as VoiceOver lands on them, what you can do with the picture is said after the description, and the question for the Downloads folder says what it is for.
 

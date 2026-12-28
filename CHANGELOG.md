@@ -2,6 +2,22 @@
 
 ## Next
 
+Not released yet.
+
+On 28 December 2026 the developer asked for automatic image descriptions to come much sooner, and to be followed by what can be done with the picture.
+
+- **Pictures are described as soon as VoiceOver lands on them.** With Describe Images Automatically on, the app waited until the cursor had rested for a second, and only then took the picture and asked the Mac's own model. On the developer's Mac the words came 2.3 to 2.8 seconds after landing. The work now begins at once, and nothing is said before half a second has passed, so moving on quickly through a page stays quiet. From the parts measured, an ordinary photo should take a little over a second. A picture full of text takes longer, because the model reads it out. This was measured in parts and tested, but not yet heard with VoiceOver.
+  - A picture can still be sliding or fading in when it is taken. The app looks a second time while the model works, and asks again if the picture has changed.
+  - When the cursor leaves a picture, the question about it is now really taken back. The model used to go on with it, and the next picture waited behind it.
+  - The size of the picture made no difference to the speed, so it was left as it was.
+  - A description may now come while VoiceOver is still reading a very long name, and it cuts that off.
+- **After the description, what you can do with the picture.** Only what that picture has is named: VO Space if it can be pressed, VO Shift M if it has a menu, VO Command Space if it has actions of its own, and which, and the app's own key for a longer description. A switch in Settings, After an Automatic Description, Say What You Can Do with the Picture, turns this off.
+- **The question for the Downloads folder says what it is for.** The app had given macOS no reason, so the question came without one. App Review pointed this out when it rejected 1.4.8. The reason is there now, with an example, in all four languages.
+
+## 1.4.9, build 202612281435, 28 December 2026
+
+Out on 28 December 2026 at 3:06 in the afternoon as the GitHub release v1.4.9, which is what the website's download and Check for Updates offer. GitHub had no Mac free to run its own checks that day, so every one of their steps was run on the developer's Mac, on clean copies, and passed; the developer chose to publish without waiting longer. As build 202612281436 it was uploaded to App Store Connect the same afternoon, given at once to the internal Team group on TestFlight, and added to the Public beta group, where it waits for Apple's beta review; until that passes, the public TestFlight link gives 1.4.8. It is not in App Review: Apple rejected 1.4.8 on 23 December, and 1.4.9 has the same exception Apple objects to (see docs/RELEASE.md, section 10).
+
 VoiceOver no longer announces a "system dialog" that isn't there, two dialogs no longer come back by themselves, the app says when a headset's microphone stands in the way of the split, and names that were cut short on the screen are whole.
 
 On 22 December 2026 the developer passed on that a user keeps getting random system dialogs. On 28 December that person's own words followed: a system dialog as soon as the app is opened, probably since a key was pressed. "System dialog" is what VoiceOver calls one kind of floating panel, and the app draws four things in such panels: the large-print captions, the call captions, the focus frame, and the words of its announcements on the screen.

@@ -2,7 +2,7 @@
 
 ## Next
 
-Not released yet.
+VoiceOver no longer announces a "system dialog" that isn't there, two dialogs no longer come back by themselves, the app says when a headset's microphone stands in the way of the split, and names that were cut short on the screen are whole.
 
 On 22 December 2026 the developer passed on that a user keeps getting random system dialogs. On 28 December that person's own words followed: a system dialog as soon as the app is opened, probably since a key was pressed. "System dialog" is what VoiceOver calls one kind of floating panel, and the app draws four things in such panels: the large-print captions, the call captions, the focus frame, and the words of its announcements on the screen.
 

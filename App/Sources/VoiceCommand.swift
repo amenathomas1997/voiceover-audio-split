@@ -610,10 +610,16 @@ final class VoiceCommand {
 
     /// Whether a pause-complete phrase answers a question: true for yes, false for no, nil
     /// for anything else. A short, clear answer: "yes", "no", "yes please". Not both (the
-    /// question's own "say yes or no"), and not a sentence.
+    /// question's own "say yes or no"), and not a sentence. With a "not" in it, it is never
+    /// a yes: "don't do it" holds "do it", and left the meeting.
     static func answer(in text: String) -> Bool? {
-        guard VoiceCommands.normalize(text).split(separator: " ").count <= 4 else { return nil }
-        let yes = VoiceCommands.says(text, any: VoiceCommands.yes), no = VoiceCommands.says(text, any: VoiceCommands.no)
+        let words = VoiceCommands.normalize(text).replacingOccurrences(of: "don t", with: "dont")
+        guard words.split(separator: " ").count <= 4 else { return nil }
+        let yes = VoiceCommands.says(words, any: VoiceCommands.yes), no = VoiceCommands.says(words, any: VoiceCommands.no)
+        if VoiceCommands.says(words, any: VoiceCommands.not) {
+            // "Kein Problem", "pas de problème": not a no either.
+            return VoiceCommands.says(words, any: ["problem", "problems", "probleme", "problema"]) ? nil : false
+        }
         return yes == no ? nil : yes
     }
 
@@ -715,6 +721,10 @@ final class VoiceCommand {
         }
         guard let action = VoiceCommands.match(command, in: VoiceCommands.all) else {
             Tones.play(.quieter)
+            if VoiceCommands.wasHeldBack(command, in: VoiceCommands.all) {
+                log("Voice command: a question or a don't, so nothing was changed.")
+                return Announcer.say(String(localized: "That sounded like a question, or like a don't, so nothing was changed."))
+            }
             return Announcer.say(String(localized: "Sorry, I didn't catch that."))
         }
         // Only which command ran is logged, never what was said.

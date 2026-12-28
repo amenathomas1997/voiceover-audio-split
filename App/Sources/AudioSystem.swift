@@ -267,13 +267,19 @@ enum AudioSystem {
             guard !watchingInputs else { return }
             watchingInputs = true
             look()
-            if isMicMuted { _ = inputDevices().map { setMuted($0, true) } }
+            if isMicMuted { muteAll() }
             // A microphone that appears or becomes active while muted gets muted too.
             for selector in [kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDevices] {
                 var addr = address(selector)
                 AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, queue) { _, _ in
                     lookSoon()
-                    if isMicMuted { _ = inputDevices().map { setMuted($0, true) } }
+                    if isMicMuted {
+                        let known = liveNames.withLock { $0 }
+                        muteAll()
+                        // One that can't be muted, plugged in while the app says you are muted.
+                        let new = liveNames.withLock { $0 }.filter { !known.contains($0) }
+                        if !new.isEmpty { DispatchQueue.main.async { NotificationCenter.default.post(name: microphoneStayedLive, object: new) } }
+                    }
                     // A microphone turned down while muted, and unplugged before unmuting, comes back at its volume.
                     else {
                         let saved = savedVolumes, switched = switchedOff
@@ -296,6 +302,7 @@ enum AudioSystem {
         let muting = !isMicMuted
         let inUse = defaultInputDevice()
         let results = inputDevices().map { (device: $0, done: setMuted($0, muting)) }
+        remember(results, muting: muting)
         let outcome = micOutcome(muting: muting, results: results.map { (inUse: $0.device == inUse, done: $0.done) })
         switch outcome {
         case .muted: isMicMuted = true
@@ -304,8 +311,48 @@ enum AudioSystem {
             // Not muted where it counts: the ones that did take it are given back, so no
             // microphone is left off behind an app that says nothing is muted.
             if muting { for result in results where result.done { _ = setMuted(result.device, false) } }
+            liveNames.withLock { $0 = [] }
         }
         return outcome
+    }
+
+    /// Posted on the main thread, with the names, when a microphone that can't be muted from
+    /// here turns up while the app is muted.
+    static let microphoneStayedLive = Notification.Name("VoiceOverAudioSplit.microphoneStayedLive")
+
+    private static let liveNames = OSAllocatedUnfairLock<[String]>(initialState: [])
+
+    /// The microphones that would not be muted and can still be heard while the app is
+    /// muted. Safe to ask on any thread. (Until the audit of 28 December 2026 what became
+    /// of each was thrown away, at launch and when one was plugged in, and in a call on a
+    /// USB microphone without a mute the menu and System Status went on saying "Microphone
+    /// muted".)
+    static var stillLive: [String] { isMicMuted ? liveNames.withLock { $0 } : [] }
+
+    /// Mutes every real microphone and remembers those that refused. On the devices queue.
+    private static func muteAll() {
+        remember(inputDevices().map { (device: $0, done: setMuted($0, true)) }, muting: true)
+    }
+
+    private static func remember(_ results: [(device: AudioDeviceID, done: Bool)], muting: Bool) {
+        let inUse = defaultInputDevice()
+        let names = muting ? results.filter { !$0.done && matters($0.device, inUse: inUse) }.map {
+            readString($0.device, kAudioObjectPropertyName) ?? deviceUID($0.device)
+        } : []
+        liveNames.withLock { $0 = names }
+    }
+
+    /// An iPhone nearby is listed as a microphone all day long: it counts once it is used.
+    private static func matters(_ device: AudioDeviceID, inUse: AudioDeviceID) -> Bool {
+        let transport = readValue(device, kAudioDevicePropertyTransportType, default: UInt32(0))
+        guard transport == kAudioDeviceTransportTypeContinuityCaptureWired || transport == kAudioDeviceTransportTypeContinuityCaptureWireless else { return true }
+        return device == inUse || readValue(device, kAudioDevicePropertyDeviceIsRunningSomewhere, default: UInt32(0)) != 0
+    }
+
+    /// "Microphone muted", with any that isn't.
+    static func mutedWords(stillLive names: [String]) -> String {
+        guard !names.isEmpty else { return String(localized: "Microphone muted") }
+        return String(localized: "Microphone muted, but not \(ListFormatter.localizedString(byJoining: names)): it can't be muted from here, and can still be heard")
     }
 
     /// What a round of muting or unmuting came to. `results` has one entry for each real

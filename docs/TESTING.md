@@ -105,7 +105,9 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] Meeting helpers, in a real Zoom and a real Teams meeting: Am I Muted gives the right answer; Mute or Unmute, Camera On or Off and Raise or Lower Hand work and say the new state; Who's Talking and Read the Chat say something sensible or that they can't tell; Leave the Meeting asks first. Please report the exact button names if any of these don't work: they're matched by name.
 - [ ] Hearing profile: the listening test plays tones in the correct ear, and Return records each one; with the profile on, the boosted frequencies sound clearer and nothing distorts.
 - [ ] Contracted braille: Save as Braille with "Contracted (grade 2)" makes a .brf file that reads correctly on an embosser or notetaker.
-- [ ] "Audio Split, set a timer for 1 minute": after a minute you hear the tones and the reminder, also after the Mac slept. "Remind me at (time) to (something)" works.
+- [ ] "Audio Split, set a timer for 1 minute": after a minute you hear the tones and the reminder, also after the Mac slept. "Remind me at (time) to (something)" works. "Remind me on Friday at 3 pm to call" is confirmed with Friday's date, "remind me every day at 9" is refused with the reason, and "cancel the reminder to call" cancels that one.
+- [ ] In a meeting with your camera off, say "Audio Split, is my camera on?": you hear "Your video is off", and it stays off. To "Leave the meeting?" say "don't do it": you hear "Cancelled".
+- [ ] Mute the microphone with the app, then plug in a USB microphone that has no mute of its own: you hear which one can still be heard, and System Status says so too
 - [ ] Clipboard history (turn it on in Settings, Everyday tools): copy three things, open Clipboard History, and copy the oldest back.
 - [ ] Switch to a Window: the list names every open window; typing filters it; Return brings that window to the front.
 - [ ] Object finder: "Audio Split, look for a cup" (or a person) gives left, ahead or right as you move the camera. "Look for the word exit" finds printed text.

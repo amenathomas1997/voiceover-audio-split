@@ -60,6 +60,13 @@ final class Controller {
         NotificationCenter.default.addObserver(forName: Splitter.failed, object: nil, queue: .main) { [weak self] _ in
             self?.sayCouldNotStart(evenIfJustSaid: false)
         }
+        NotificationCenter.default.addObserver(forName: AudioSystem.microphoneStayedLive, object: nil, queue: .main) { [weak self] note in
+            guard let names = note.object as? [String], AudioSystem.isMicMuted else { return }
+            log("A microphone that can't be muted turned up while muted.")
+            Tones.play(.micOn)
+            Announcer.say(AudioSystem.mutedWords(stillLive: names))
+            self?.onChange?()
+        }
         NotificationCenter.default.addObserver(forName: AudioSystem.headsetMicrophoneTaken, object: nil, queue: .main) { [weak self] _ in
             self?.sayHeadsetMicrophoneTaken()
         }
@@ -75,7 +82,9 @@ final class Controller {
         if AudioSystem.isMicMuted {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
                 guard AudioSystem.isMicMuted else { return }
-                Announcer.say(String(localized: "Your microphone is still muted from last time. Use Mute Microphone to turn it on."))
+                let live = AudioSystem.stillLive
+                Announcer.say(live.isEmpty ? String(localized: "Your microphone is still muted from last time. Use Mute Microphone to turn it on.")
+                                           : AudioSystem.mutedWords(stillLive: live))
             }
         }
     }
@@ -300,7 +309,7 @@ final class Controller {
         if preferences.clarity { parts.append(String(localized: "Speech clarity on")) }
         if preferences.leveler { parts.append(String(localized: "Loud media evened out")) }
         if preferences.volumeLimit { parts.append(String(localized: "Volume limit on")) }
-        if AudioSystem.isMicMuted { parts.append(String(localized: "Microphone muted")) }
+        if AudioSystem.isMicMuted { parts.append(AudioSystem.mutedWords(stillLive: AudioSystem.stillLive)) }
         Tones.play(.status)
         Announcer.say(parts.joined(separator: ". "))
     }
@@ -772,9 +781,12 @@ final class Controller {
         AudioSystem.queue.async {
             let result = AudioSystem.toggleMicrophone()
             log("Microphones: \(result).")
-            let using = AudioSystem.inputDeviceName
+            let using = AudioSystem.inputDeviceName, live = AudioSystem.stillLive
             DispatchQueue.main.async { [self] in
                 switch result {
+                case .muted where !live.isEmpty:
+                    Tones.play(.micMuted)
+                    Announcer.say(AudioSystem.mutedWords(stillLive: live))
                 case .muted:
                     Tones.play(.micMuted)
                     // Every microphone is muted, the one voice commands listen on included.

@@ -18562,6 +18562,28 @@
         }
       }
     },
+    "Describe the whole screen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibe den ganzen Bildschirm."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe toda la pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décrire tout l'écran."
+          }
+        }
+      }
+    },
     "Describe the window" : {
       "localizations" : {
         "de" : {
@@ -18580,6 +18602,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Décrire la fenêtre"
+          }
+        }
+      }
+    },
+    "Describe this. It is my whole screen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibe das hier. Es ist mein ganzer Bildschirm."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe esto. Es toda mi pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décrivez ceci. C'est tout mon écran."
           }
         }
       }
@@ -23556,6 +23600,50 @@
         }
       }
     },
+    "I couldn't find that reminder, so nothing was cancelled." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich konnte diese Erinnerung nicht finden, daher wurde nichts abgebrochen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No encontré ese recordatorio, así que no se canceló nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je n'ai pas trouvé ce rappel, donc rien n'a été annulé."
+          }
+        }
+      }
+    },
+    "I couldn't find that timer, so nothing was cancelled." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich konnte diesen Timer nicht finden, daher wurde nichts abgebrochen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No encontré ese temporizador, así que no se canceló nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je n'ai pas trouvé ce minuteur, donc rien n'a été annulé."
+          }
+        }
+      }
+    },
     "I couldn't find the Leave button in %@." : {
       "localizations" : {
         "de" : {
@@ -23618,6 +23706,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je n'ai pas trouvé le bouton du micro dans %@."
+          }
+        }
+      }
+    },
+    "I couldn't find the video button in %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich konnte die Videotaste in %@ nicht finden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pude encontrar el botón de video en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je n'ai pas trouvé le bouton de la vidéo dans %@."
           }
         }
       }
@@ -23706,6 +23816,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "J'ai trouvé le bouton du micro dans %@, mais je n'ai pas pu savoir si votre micro est coupé."
+          }
+        }
+      }
+    },
+    "I found the video button in %@, but couldn't tell whether your video is on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich habe die Videotaste in %@ gefunden, konnte aber nicht erkennen, ob dein Video ein ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontré el botón de video en %@, pero no pude saber si tu video está activado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J'ai trouvé le bouton de la vidéo dans %@, mais je n'ai pas pu savoir si votre vidéo est activée."
           }
         }
       }
@@ -25384,6 +25516,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Interagir avec un groupe, comme un tableau ou une zone web"
+          }
+        }
+      }
+    },
+    "Is my camera on?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist meine Kamera an?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Está encendida mi cámara?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ma caméra est-elle allumée ?"
           }
         }
       }
@@ -29936,6 +30090,28 @@
         }
       }
     },
+    "Microphone muted, but not %@: it can't be muted from here, and can still be heard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofon stummgeschaltet, aber nicht %@: Das geht von hier aus nicht, und es ist noch zu hören"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micrófono silenciado, pero no %@: no se puede silenciar desde aquí, y todavía se oye"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Micro coupé, mais pas %@ : impossible de le couper d'ici, et on l'entend encore"
+          }
+        }
+      }
+    },
     "Microphone muted. Voice commands can't hear you until it is on again." : {
       "localizations" : {
         "de" : {
@@ -30118,6 +30294,50 @@
         }
       }
     },
+    "Missed reminder, %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verpasste Erinnerung, %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te perdiste un recordatorio, %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rappel manqué, %@."
+          }
+        }
+      }
+    },
+    "Missed reminder, %@: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verpasste Erinnerung, %@: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te perdiste un recordatorio, %@: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rappel manqué, %@ : %@."
+          }
+        }
+      }
+    },
     "Missed something? VO Z says the last thing again, and VO Shift C copies it to the clipboard." : {
       "localizations" : {
         "de" : {
@@ -30180,6 +30400,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Minuteur manqué de %@, terminé à %@."
+          }
+        }
+      }
+    },
+    "Missed timer, which ended %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verpasster Timer, abgelaufen %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te perdiste un temporizador, que terminó %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuteur manqué, terminé %@."
+          }
+        }
+      }
+    },
+    "Missed timer, which ended %@: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verpasster Timer, abgelaufen %@: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te perdiste un temporizador, que terminó %@: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuteur manqué, terminé %@ : %@."
           }
         }
       }
@@ -32458,6 +32722,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun problème à parcourir"
+          }
+        }
+      }
+    },
+    "No reminder was set, because I didn't hear a time. For example: remind me tomorrow at 9 AM to call the doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde keine Erinnerung eingerichtet, weil ich keine Uhrzeit gehört habe. Zum Beispiel: Erinnere mich morgen um 9 Uhr an den Arzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se programó ningún recordatorio, porque no oí una hora. Por ejemplo: recuérdame mañana a las 9 llamar al médico."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun rappel n'a été programmé, car je n'ai pas entendu d'heure. Par exemple : rappelle-moi demain à 9 h d'appeler le médecin."
+          }
+        }
+      }
+    },
+    "No reminder was set, because I'm not sure which day you mean. Say a day of the week, or a date such as January 5." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde keine Erinnerung eingerichtet, weil nicht klar ist, welchen Tag du meinst. Nenne einen Wochentag oder ein Datum wie den 5. Januar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se programó ningún recordatorio, porque no sé qué día quieres decir. Di un día de la semana, o una fecha como el 5 de enero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun rappel n'a été programmé, car je ne sais pas de quel jour il s'agit. Dites un jour de la semaine, ou une date comme le 5 janvier."
+          }
+        }
+      }
+    },
+    "No reminder was set, because reminders can't repeat. Name one day, for example: remind me tomorrow at 9 AM." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde keine Erinnerung eingerichtet, weil Erinnerungen sich nicht wiederholen können. Nenne einen Tag, zum Beispiel: Erinnere mich morgen um 9 Uhr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se programó ningún recordatorio, porque los recordatorios no se pueden repetir. Di un solo día, por ejemplo: recuérdame mañana a las 9."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun rappel n'a été programmé, car les rappels ne peuvent pas se répéter. Dites un seul jour, par exemple : rappelle-moi demain à 9 h."
+          }
+        }
+      }
+    },
+    "No reminder was set, because that time has already passed today. Say a later time, or tomorrow." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde keine Erinnerung eingerichtet, weil diese Uhrzeit heute schon vorbei ist. Nenne eine spätere Uhrzeit oder morgen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se programó ningún recordatorio, porque esa hora ya pasó hoy. Di una hora más tarde, o mañana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun rappel n'a été programmé, car cette heure est déjà passée aujourd'hui. Dites une heure plus tardive, ou demain."
           }
         }
       }
@@ -39732,6 +40084,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lisez d'abord une fenêtre"
+          }
+        }
+      }
+    },
+    "Read again with another number: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch einmal mit einer anderen Zahl gelesen: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leído otra vez con otro número: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relu avec un autre nombre : %@"
           }
         }
       }
@@ -49703,6 +50077,28 @@
         }
       }
     },
+    "That sounded like a question, or like a don't, so nothing was changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das klang wie eine Frage oder wie ein Nein dazu, daher wurde nichts geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso sonó a pregunta, o a que no lo hiciera, así que no se cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela ressemblait à une question, ou à une demande de ne pas le faire : rien n'a été changé."
+          }
+        }
+      }
+    },
     "That was %@. Type %@. %@" : {
       "localizations" : {
         "de" : {
@@ -49875,6 +50271,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C'est la fin du cours. Bravo !"
+          }
+        }
+      }
+    },
+    "That's too far ahead, so nothing was set. A timer can be up to a week long, and a reminder up to a year ahead." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das liegt zu weit in der Zukunft, daher wurde nichts eingerichtet. Ein Timer kann bis zu einer Woche laufen, und eine Erinnerung kann bis zu einem Jahr vorausliegen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso es demasiado lejano, así que no se programó nada. Un temporizador puede durar hasta una semana, y un recordatorio puede ser hasta dentro de un año."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C'est trop loin, donc rien n'a été programmé. Un minuteur peut durer jusqu'à une semaine, et un rappel peut être prévu jusqu'à un an à l'avance."
           }
         }
       }
@@ -53363,6 +53781,28 @@
         }
       }
     },
+    "There's no reminder to cancel." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt keine Erinnerung zum Abbrechen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún recordatorio que cancelar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n'y a aucun rappel à annuler."
+          }
+        }
+      }
+    },
     "There's no sound change to undo." : {
       "localizations" : {
         "de" : {
@@ -53447,6 +53887,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il n'y a aucun texte à enregistrer"
+          }
+        }
+      }
+    },
+    "There's no timer to cancel." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt keinen Timer zum Abbrechen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún temporizador que cancelar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n'y a aucun minuteur à annuler."
           }
         }
       }
@@ -60071,6 +60533,28 @@
         }
       }
     },
+    "VoiceOver's cursor couldn't be found, so no picture was taken. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der VoiceOver-Cursor wurde nicht gefunden, daher wurde kein Bild aufgenommen. Versuche es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo encontrar el cursor de VoiceOver, así que no se tomó ninguna imagen. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le curseur VoiceOver est introuvable : aucune image n'a été prise. Réessayez dans un instant."
+          }
+        }
+      }
+    },
     "Volume" : {
       "localizations" : {
         "de" : {
@@ -65436,6 +65920,29 @@
         }
       }
     },
+    "is my camera on|camera status" : {
+      "comment" : "Voice command phrases, separated by |",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ist meine kamera an|ist die kamera an|ist mein video an|kamera status"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "está encendida mi cámara|está mi cámara encendida|está la cámara encendida|estado de la cámara"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ma caméra est elle allumée|est ce que ma caméra est allumée|la caméra est elle allumée|état de la caméra"
+          }
+        }
+      }
+    },
     "join my meeting|join the meeting" : {
       "comment" : "Voice command phrases, separated by |",
       "localizations" : {
@@ -68555,6 +69062,28 @@
         }
       }
     },
+    "today at %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "heute um %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hoy a las %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aujourd'hui à %@"
+          }
+        }
+      }
+    },
     "tomorrow at %@" : {
       "localizations" : {
         "de" : {
@@ -69497,6 +70026,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "jaune"
+          }
+        }
+      }
+    },
+    "yesterday at %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gestern um %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ayer a las %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hier à %@"
           }
         }
       }

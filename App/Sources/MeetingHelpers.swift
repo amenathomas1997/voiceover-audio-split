@@ -551,9 +551,10 @@ extension MeetingHelpers {
 
     // MARK: Entry points (call on the main thread; they return at once)
 
-    /// Says "You're muted" or "You're unmuted".
+    /// Says "You're muted" or "You're unmuted"; with no meeting open, how the Mac's own
+    /// microphone stands.
     static func sayMuteStatus() {
-        run { meeting in
+        run(withoutMeeting: { SystemStatus.microphone() }) { meeting in
             guard let found = meeting.find(.mute) else {
                 return say(String(localized: "I couldn't find the mute button in \(meeting.app.name)."))
             }
@@ -561,6 +562,19 @@ extension MeetingHelpers {
                 return say(String(localized: "I found the mute button in \(meeting.app.name), but couldn't tell whether you're muted."))
             }
             say((muted ? MuteState.muted : .unmuted).spoken)
+        }
+    }
+
+    /// Says whether your video is on in the meeting, and changes nothing.
+    static func sayVideoStatus() {
+        run { meeting in
+            guard let found = meeting.find(.video) else {
+                return say(String(localized: "I couldn't find the video button in \(meeting.app.name)."))
+            }
+            guard let on = found.state else {
+                return say(String(localized: "I found the video button in \(meeting.app.name), but couldn't tell whether your video is on."))
+            }
+            announce(.video, state: on, app: meeting.app)
         }
     }
 
@@ -817,7 +831,8 @@ extension MeetingHelpers {
     }
 
     /// Checks the permission, finds the meeting off the main thread, and runs `body` there.
-    private static func run(_ body: @escaping (Meeting) -> Void) {
+    /// `withoutMeeting` is what to say when none is open, if there is something better than that.
+    private static func run(withoutMeeting: (() -> String)? = nil, _ body: @escaping (Meeting) -> Void) {
         start()
         guard Hotkeys.isTrusted else {
             return Announcer.say(String(localized: "Allow keyboard shortcuts in Settings first; this uses the same permission."))
@@ -825,10 +840,10 @@ extension MeetingHelpers {
         guard AX.reach != .refused else { return Announcer.say(AX.refusedMessage) }
         let ranked = rank(runningCandidates(front: NSWorkspace.shared.frontmostApplication,
                                             lastUsed: Controller.shared.lastUsedApp))
-        guard !ranked.isEmpty else { return Announcer.say(noMeeting) }
+        guard !ranked.isEmpty else { return Announcer.say(withoutMeeting?() ?? noMeeting) }
         queue.async {
             let found = search(ranked)
-            guard let meeting = found.meeting else { return say(found.windowless.map(noWindow(in:)) ?? noMeeting) }
+            guard let meeting = found.meeting else { return say(found.windowless.map(noWindow(in:)) ?? withoutMeeting?() ?? noMeeting) }
             body(meeting)
         }
     }

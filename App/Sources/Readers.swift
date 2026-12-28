@@ -223,8 +223,9 @@ enum LabelReader {
     private static func add(_ lines: [String]) {
         let text: String? = lock.withLock {
             for line in lines where !isHeard(line) {
+                // Which of the two readings is right can't be told, so both are said, and that they differ.
+                waiting.append(differsOnlyInNumbers(line, from: heard) ? String(localized: "Read again with another number: \(line)") : line)
                 heard.append(line)
-                waiting.append(line)
             }
             guard !waiting.isEmpty, Date().timeIntervalSince(lastSpoken) > 5 else { return nil }
             lastSpoken = Date()
@@ -243,9 +244,10 @@ enum LabelReader {
         return heard.contains { earlier in
             let other = normalized(earlier)
             guard other.contains(key) || key.contains(other) else { return false }
-            // The numbers must be the same. A partial reading "50 mg tablets" made the full
-            // "250 mg tablets" a repeat of it, so the real dose was never spoken.
-            guard key.filter(\.isNumber) == other.filter(\.isNumber) else { return false }
+            // The numbers must be the same, as written. A partial reading "50 mg tablets" made
+            // the full "250 mg tablets" a repeat of it, so the real dose was never spoken; and
+            // with the digits alone compared, "2.5 mg" was a repeat of a misread "25 mg".
+            guard numbers(in: line) == numbers(in: earlier) else { return false }
             return Double(min(key.count, other.count)) >= 0.8 * Double(max(key.count, other.count))
         }
     }
@@ -254,6 +256,19 @@ enum LabelReader {
 
     static func normalized(_ text: String) -> String {
         text.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
+
+    /// The numbers as written, in order: "2.5" and "2,5" are one number, "1-2" is two.
+    static func numbers(in text: String) -> [String] {
+        text.matches(of: /[0-9]+(?:[.,][0-9]+)?/).map { $0.output.replacingOccurrences(of: ",", with: ".") }
+    }
+
+    /// Whether this is a line heard before with another number in it: a dose read in two ways.
+    static func differsOnlyInNumbers(_ line: String, from heard: [String]) -> Bool {
+        func words(_ text: String) -> String { text.lowercased().filter(\.isLetter) }
+        let own = numbers(in: line)
+        return !own.isEmpty && words(line).count >= 4
+            && heard.contains { words($0) == words(line) && !numbers(in: $0).isEmpty && numbers(in: $0) != own }
     }
 
     private static func stop() {

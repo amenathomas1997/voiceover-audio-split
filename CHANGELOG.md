@@ -14,6 +14,22 @@ On 28 December 2026, after 1.4.11 had put the automatic descriptions right, the 
 - **Only the AI on this Mac is asked differently.** With an Anthropic key and Claude chosen, nothing has changed. Identifying money has not changed either.
 - **For whoever works on the app:** `--check-ai` of a Debug build now also has a readable and a tiny sign described, and asks two questions about each.
 
+### What the audit of 28 December 2026 found
+
+The same day the developer asked for a full audit of the code and one against WCAG 2.2 at level AAA, and then for everything found to be fixed. The serious ones:
+
+- **A reminder is set for the day you say, or not at all.** The only day the app knew was tomorrow: "remind me on Friday at 3 pm to call the doctor" was set for the next 3 o'clock, that same day, and the confirmation sounded right.
+  - Days of the week, dates, "in 2 days", "the day after tomorrow", "tomorrow morning at 6", "tonight at 8", "ten to four", "halb vier" and "a quarter of an hour" are now understood, in English, Spanish, French and German.
+  - What can't be set is refused with the reason: a reminder that should repeat, a time that has passed, or a day such as "next month".
+  - The confirmation always names the day, "today" as well. A missed reminder from an earlier day is said with its day.
+- **"Cancel the reminder to call the doctor" cancels that one.** It cancelled whatever had been set last, a timer included. With none like it, nothing is cancelled, and the app says so.
+- **A question changes nothing.** "Is my camera on?" turned the camera on in the meeting, and "Is the mic on?" unmuted the microphone. Both now get an answer. A question or a "don't" never sets off a command that changes something.
+- **"Don't do it" is a no.** It was taken as a yes, for example to "Leave the Zoom meeting?".
+- **A microphone that can't be muted is named.** Plugged in while you were muted, or used by an app though it is not the Mac's own choice, it went on being heard while the menu and System Status said "Microphone muted".
+- **The medicine label reader tells 2.5 mg from 25 mg.** After one misreading, the right dose counted as said already, and was neither spoken nor copied. Now both are said, the second with "Read again with another number".
+- **Describe Image is only ever of the item you are on.** With the AI on this Mac it could be of the whole screen, or of the item you had just left. Now VoiceOver is asked at that moment, and if the cursor can't be found, no picture is taken.
+- **Describe Video never takes another app's window.** With a player that stays on top of other windows, it pictured the window behind it, and with Claude chosen it sent that.
+
 ## 1.4.11, build 202612281637, 28 December 2026
 
 Out on 28 December 2026 at 4:40 in the afternoon as the GitHub release v1.4.11, which is what the website's download and Check for Updates offer: an hour and twenty-three minutes after 1.4.10, whose picture descriptions it puts right. GitHub had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281636 it was uploaded to App Store Connect the same afternoon for the internal Team group on TestFlight, and at 4:42 it was added to the Public beta group with a note for testers about the picture descriptions, where it waits for Apple's beta review. It is not in App Review (see 1.4.9 below).

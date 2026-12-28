@@ -76,8 +76,8 @@ enum SystemStatus {
         return String(localized: "Sound playing on \(name) at \(Int((volume * 100).rounded())) percent volume")
     }
 
-    private static func microphone() -> String {
-        AudioSystem.isMicMuted ? String(localized: "Microphone muted") : String(localized: "Microphone on, using \(AudioSystem.inputDeviceName)")
+    static func microphone() -> String {
+        AudioSystem.isMicMuted ? AudioSystem.mutedWords(stillLive: AudioSystem.stillLive) : String(localized: "Microphone on, using \(AudioSystem.inputDeviceName)")
     }
 }
 

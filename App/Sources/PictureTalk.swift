@@ -20,11 +20,12 @@ import os
 enum PictureTalk {
     /// What the picture is of.
     enum Kind: Sendable {
-        case underCursor, video
+        case underCursor, screen, video
 
         var question: String {
             switch self {
             case .underCursor: "Describe this picture. It is what the user's VoiceOver cursor is on. Say only what you can clearly see."
+            case .screen: "Describe this picture of the user's screen. Say only what you can clearly see."
             case .video: "Describe what is happening in this picture, a frame from a video the user is watching. Don't describe the video player's controls. Say only what you can clearly see."
             }
         }

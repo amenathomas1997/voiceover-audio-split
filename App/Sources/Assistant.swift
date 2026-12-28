@@ -173,8 +173,11 @@ enum Claude {
 enum ScreenPicture {
     struct Failure: Error { let message: String }
 
-    /// Whether a picture that leaves the Mac may be taken with the cursor as found: with
-    /// VoiceOver on, only when its cursor was found and is large enough to be an item.
+    /// Whether a picture may be taken with the cursor as found: with VoiceOver on, only when
+    /// its cursor was found and is large enough to be an item. So for the AI in the cloud
+    /// since 9 December 2026, and since 28 December for the one on this Mac as well: that
+    /// sends nothing, but it described the whole screen, or the item the cursor had been on
+    /// before, as "what the cursor is on".
     /// With VoiceOver off there is no cursor, and the picture is of the whole screen, as
     /// the consent text says.
     static func maySend(cursor: CGRect?, voiceOverOn: Bool) -> Bool {
@@ -195,9 +198,11 @@ enum ScreenPicture {
     /// whatever it was asked lately, and with no cursor nothing is taken and nothing sent.
     static func underVoiceOverCursor(leavesTheMac: Bool = false) async throws -> Data {
         let content = try await onScreen()
-        let cursor = await Task.detached { leavesTheMac ? VoiceOverText.cursorBoundsNow() : VoiceOverText.cursorBounds() }.value
-        if leavesTheMac, !maySend(cursor: cursor, voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled) {
-            throw Failure(message: String(localized: "VoiceOver's cursor couldn't be found, so no picture was taken and nothing was sent. Try again in a moment."))
+        let cursor = await Task.detached { VoiceOverText.cursorBoundsNow() }.value
+        guard maySend(cursor: cursor, voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled) else {
+            throw Failure(message: leavesTheMac
+                ? String(localized: "VoiceOver's cursor couldn't be found, so no picture was taken and nothing was sent. Try again in a moment.")
+                : String(localized: "VoiceOver's cursor couldn't be found, so no picture was taken. Try again in a moment."))
         }
         let image = try await taken(of: cursor, from: content)
         guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
@@ -300,8 +305,9 @@ enum ScreenPicture {
     }
 
     /// A PNG of the front window of the app in front (leaving out this app's own windows).
-    static func frontWindow() async throws -> Data {
-        let capture = try await frontWindowCapture()
+    /// `ofNoOther`: with none there, no picture, rather than one of the window behind it.
+    static func frontWindow(ofNoOther: Bool = false) async throws -> Data {
+        let capture = try await frontWindowCapture(ofNoOther: ofNoOther)
         guard let png = NSBitmapImageRep(cgImage: capture.image).representation(using: .png, properties: [:]) else {
             throw Failure(message: String(localized: "Couldn't capture the window."))
         }
@@ -309,7 +315,7 @@ enum ScreenPicture {
     }
 
     /// The front window of the app in front, with its frame (leaving out this app's own windows).
-    static func frontWindowCapture() async throws -> Capture {
+    static func frontWindowCapture(ofNoOther: Bool = false) async throws -> Capture {
         let content: SCShareableContent
         do {
             content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
@@ -323,14 +329,25 @@ enum ScreenPicture {
             return app?.processIdentifier == me ? Controller.shared.lastUsedApp?.processIdentifier : app?.processIdentifier
         }
         let candidates = content.windows.filter { window in
-            window.windowLayer == 0 && window.frame.width > 100 && window.frame.height > 100
-                && window.owningApplication?.processID != me
+            window.frame.width > 100 && window.frame.height > 100 && window.owningApplication?.processID != me
         }
-        // On-screen windows are listed front to back; prefer the front app's frontmost window.
-        guard let window = candidates.first(where: { $0.owningApplication?.processID == front }) ?? candidates.first else {
+        guard let index = choice(among: candidates.map { (owner: $0.owningApplication?.processID, layer: $0.windowLayer) }, front: front, ofNoOther: ofNoOther) else {
             throw Failure(message: String(localized: "No window to read."))
         }
-        return try await capture(window, displays: content.displays)
+        return try await capture(candidates[index], displays: content.displays)
+    }
+
+    /// Which window to picture. On-screen windows are listed front to back: the front app's
+    /// frontmost ordinary one, or one it keeps on top of the others, as video players do.
+    /// Only failing that, and only where it is allowed, the frontmost of any other app: for a
+    /// player kept on top, the mail or the bank page behind it was described as the video,
+    /// and with Claude chosen it was sent.
+    static func choice(among windows: [(owner: pid_t?, layer: Int)], front: pid_t?, ofNoOther: Bool) -> Int? {
+        if let front {
+            if let own = windows.firstIndex(where: { $0.owner == front && $0.layer == 0 }) { return own }
+            if let floating = windows.firstIndex(where: { $0.owner == front && (1..<20).contains($0.layer) }) { return floating }
+        }
+        return ofNoOther ? nil : windows.firstIndex { $0.layer == 0 }
     }
 
     /// One window by its ID, as it looks now: nil when it's no longer on screen (closed,
@@ -439,7 +456,9 @@ final class AssistantModel: ObservableObject {
         busy = true
         Announcer.say(String(localized: "Describing"))
         let opensWindow = target == .voiceOverCursor
-        picture = opensWindow ? .underCursor : .video
+        // With VoiceOver off there is no cursor, and the picture is of the whole screen.
+        let voiceOverOn = NSWorkspace.shared.isVoiceOverEnabled
+        picture = !opensWindow ? .video : voiceOverOn ? .underCursor : .screen
         // While the picture is taken, so that it is ready when that is done.
         if AI.usesOnDevice { PictureWords.reader.prepare() }
         Task { @MainActor in
@@ -449,10 +468,12 @@ final class AssistantModel: ObservableObject {
                 switch target {
                 case .voiceOverCursor:
                     png = try await ScreenPicture.underVoiceOverCursor(leavesTheMac: !AI.usesOnDevice)
-                    request = String(localized: "Describe this. It is what my VoiceOver cursor is on.")
-                    turns.append(AssistantTurn(fromUser: true, text: String(localized: "Describe the item under the VoiceOver cursor.")))
+                    request = voiceOverOn ? String(localized: "Describe this. It is what my VoiceOver cursor is on.")
+                                          : String(localized: "Describe this. It is my whole screen.")
+                    turns.append(AssistantTurn(fromUser: true, text: voiceOverOn ? String(localized: "Describe the item under the VoiceOver cursor.")
+                                                                                 : String(localized: "Describe the whole screen.")))
                 case .video:
-                    png = try await ScreenPicture.frontWindow()
+                    png = try await ScreenPicture.frontWindow(ofNoOther: true)
                     request = String(localized: "This is a frame from a video I'm watching. In two or three sentences, describe what is happening right now, and read any text on screen. Don't describe the video player's controls.")
                     turns.append(AssistantTurn(fromUser: true, text: String(localized: "What's happening in the video?")))
                 }

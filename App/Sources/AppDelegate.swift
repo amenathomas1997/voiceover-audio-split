@@ -1451,7 +1451,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(to: sound, String(localized: "What's Playing"), command: .playing) { $0.announcePlaying() }
         sound.addItem(.separator())
         add(to: sound, String(localized: "Next Output Device"), command: .device) { $0.nextOutputDevice() }
-        add(to: sound, String(localized: "Mute Microphone"), command: .microphone, checked: AudioSystem.isMicMuted) { $0.toggleMicrophone() }
+        add(to: sound, String(localized: "Mute Microphone"), command: .microphone, checked: AudioSystem.isMicMuted,
+            onlyPartly: !AudioSystem.stillLive.isEmpty) { $0.toggleMicrophone() }
         add(to: sound, String(localized: "Microphone Check"), command: .micCheck) { $0.run(.micCheck) }
         add(to: sound, String(localized: "What's Using the Camera and Microphone"), command: .sensorStatus) { $0.run(.sensorStatus) }
         sound.addItem(.separator())
@@ -1662,9 +1663,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Adds an item; a command shows its current shortcut (chosen modifier + key) beside it.
     private func add(to menu: NSMenu, _ title: String, command: Command? = nil, equivalent: String? = nil,
-                     checked: Bool = false, action: @escaping (Controller) -> Void) {
+                     checked: Bool = false, onlyPartly: Bool = false, action: @escaping (Controller) -> Void) {
         let item = ClosureMenuItem(title: title) { [controller] in action(controller) }
-        item.state = checked ? .on : .off
+        // The mixed mark, which VoiceOver reads, for what is on in part.
+        item.state = !checked ? .off : onlyPartly ? .mixed : .on
         if let key = equivalent ?? command.flatMap({ KeyMap.key(for: $0)?.equivalent }) {
             item.keyEquivalent = key
             item.keyEquivalentModifierMask = switch preferences.modifier {

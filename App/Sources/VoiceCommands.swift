@@ -20,6 +20,9 @@ struct VoiceAction {
     /// things, and reading aloud what is on your screen, in your calendar or among your
     /// reminders): not taken by voice alone while a call plays through the speakers.
     var guarded = false
+    /// Only tells something. The others change something, and are not done when the words
+    /// were a question ("is my camera on?") or a "don't" (see `VoiceCommands.match`).
+    var answers = false
     let perform: () -> Void
 }
 
@@ -60,17 +63,56 @@ enum VoiceCommands {
         return options.contains { padded.contains(" " + $0 + " ") }
     }
 
+    /// Words that turn a yes phrase around: "don't do it", "mach das nicht", "pas d'accord".
+    static let not = ["don t", "dont", "do not", "not", "never", "tampoco", "nunca", "pas", "ne", "jamais", "nicht", "kein", "keine", "niemals"]
+
+    /// How a question begins that is answered with yes, no or a fact.
+    private static let questionStarts = [
+        "is", "are", "am", "was", "were", "has", "have", "had", "did", "does", "do i", "do you", "do we", "what", "whats", "why", "how", "hows",
+        "where", "wheres", "when", "which", "who", "whos", "whose",
+        "esta", "estan", "estoy", "estaba", "es", "son", "tengo", "hay", "que", "por que", "como", "donde", "cuando", "cual", "quien",
+        "est", "est ce", "ai", "ai je", "suis", "suis je", "etait", "sont", "quel", "quelle", "pourquoi", "comment", "ou", "quand", "qui", "que",
+        "ist", "sind", "bin", "war", "hat", "habe", "hab", "was", "warum", "wie", "wo", "wann", "welche", "welcher", "wer", "lauft",
+    ]
+
+    static func isQuestion(_ command: String) -> Bool {
+        let padded = normalize(command) + " "
+        return questionStarts.contains { padded.hasPrefix($0 + " ") }
+    }
+
+    /// "Don't mute me", "schalte die Kamera nicht an", "no actives la cámara".
+    static func isNegated(_ command: String) -> Bool {
+        let words = normalize(command)
+        return words.hasPrefix("no ") || says(words, any: not)
+    }
+
     /// The action whose phrase appears in the command; the longest phrase wins, so
     /// "speech left" isn't taken for "speech".
+    ///
+    /// A question or a "don't" never changes anything. Until the audit of 28 December 2026
+    /// "is my camera on?" held the phrase "camera on" and turned the camera on in the
+    /// meeting; the "Your video is on" that followed sounded like the answer.
     static func match(_ command: String, in actions: [VoiceAction]) -> VoiceAction? {
-        let padded = " " + normalize(command) + " "
         let whole = normalize(command)
+        let asked = isQuestion(whole), negated = isNegated(whole)
+        return match(whole, in: actions) { action, phrase in
+            action.answers || !((asked && !isQuestion(phrase)) || (negated && !isNegated(phrase)))
+        }
+    }
+
+    /// Whether the command would have changed something had it not been a question or a "don't".
+    static func wasHeldBack(_ command: String, in actions: [VoiceAction]) -> Bool {
+        match(command, in: actions) == nil && match(normalize(command), in: actions, where: { _, _ in true }) != nil
+    }
+
+    private static func match(_ whole: String, in actions: [VoiceAction], where fits: (VoiceAction, String) -> Bool) -> VoiceAction? {
+        let padded = " " + whole + " "
         var best: (action: VoiceAction, length: Int)?
         for action in actions {
             // One-word phrases ("time", "help", "scan") only when they're the whole command,
             // so "Audio Split is the app I use all the time" does nothing.
             for phrase in action.phrases where (phrase.contains(" ") ? padded.contains(" " + phrase + " ") : whole == phrase)
-                && phrase.count > (best?.length ?? 0) {
+                && phrase.count > (best?.length ?? 0) && fits(action, phrase) {
                 best = (action, phrase.count)
             }
         }
@@ -155,7 +197,7 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Where am I?"),
                         phrases: phrases("where am i|where is the cursor",
-                                         String(localized: "where am i", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "where am i", comment: "Voice command phrases, separated by |")), answers: true) {
                 WhereAmI.announce()
             },
             VoiceAction(name: String(localized: "Stop talking"),
@@ -170,40 +212,40 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "What can I say?"),
                         phrases: phrases("what can i say|help|voice commands|list commands",
-                                         String(localized: "what can i say|help", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "what can i say|help", comment: "Voice command phrases, separated by |")), answers: true) {
                 Announcer.say(whatCanISay())
             },
             // Hands-free reading and the camera
             VoiceAction(name: String(localized: "Read this page"),
                         phrases: phrases("read this page|scan|scan and read|read this letter|read this document",
-                                         String(localized: "read this page|scan", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "read this page|scan", comment: "Voice command phrases, separated by |")), answers: true) {
                 app?.showScan()
                 ScanReader.shared.start()
             },
             VoiceAction(name: String(localized: "What color is this?"),
                         phrases: phrases("what color is this|what colour is this|identify color|what color",
-                                         String(localized: "what color is this", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "what color is this", comment: "Voice command phrases, separated by |")), answers: true) {
                 controller.run(.colorIdentifier)
             },
             VoiceAction(name: String(localized: "Read this barcode"),
                         phrases: phrases("read this barcode|read this code|barcode|qr code|read this qr code",
-                                         String(localized: "read this barcode|barcode", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "read this barcode|barcode", comment: "Voice command phrases, separated by |")), answers: true) {
                 if !CodeReader.isRunning { controller.run(.codeReader) }
             },
             VoiceAction(name: String(localized: "Read this label"),
                         phrases: phrases("read this label|read this medicine|read this bottle|medicine label",
-                                         String(localized: "read this label", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "read this label", comment: "Voice command phrases, separated by |")), answers: true) {
                 if !LabelReader.isRunning { controller.run(.labelReader) }
             },
             VoiceAction(name: String(localized: "What money is this?"),
                         phrases: phrases("what money is this|identify money|what note is this|what bill is this",
-                                         String(localized: "what money is this", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "what money is this", comment: "Voice command phrases, separated by |")), answers: true) {
                 controller.run(.moneyReader)
             },
             VoiceAction(name: String(localized: "Read the window"),
                         phrases: phrases("read the window|read the screen|read this window|read shared screen",
                                          String(localized: "read the window|read the screen", comment: "Voice command phrases, separated by |")),
-                        guarded: true) {
+                        guarded: true, answers: true) {
                 controller.run(.readWindow)
             },
             // Sound
@@ -264,9 +306,18 @@ enum VoiceCommands {
             },
             // Calls and meetings
             VoiceAction(name: String(localized: "Am I muted?"),
-                        phrases: phrases("am i muted|am i on mute|mute status|is my mic on",
-                                         String(localized: "am i muted|mute status", comment: "Voice command phrases, separated by |"))) {
+                        phrases: phrases("am i muted|am i unmuted|am i on mute|mute status|is my mic on|is the mic on|is my microphone on|is the microphone on"
+                                            + "|is my mic muted|is the mic muted|is my microphone muted|is the microphone muted|microphone status",
+                                         String(localized: "am i muted|mute status", comment: "Voice command phrases, separated by |")),
+                        answers: true) {
                 MeetingHelpers.sayMuteStatus()
+            },
+            VoiceAction(name: String(localized: "Is my camera on?"),
+                        phrases: phrases("is my camera on|is the camera on|is my camera off|is the camera off|is my video on|is the video on|is my video off"
+                                            + "|am i on camera|camera status|video status",
+                                         String(localized: "is my camera on|camera status", comment: "Voice command phrases, separated by |")),
+                        answers: true) {
+                MeetingHelpers.sayVideoStatus()
             },
             // Each of these goes to the state asked for. As one command per pair that just
             // pressed the button, "mute me" while muted unmuted, and "camera off" while off
@@ -318,12 +369,12 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Who's talking?"),
                         phrases: phrases("who s talking|whos talking|who is talking|who is speaking|who s speaking",
-                                         String(localized: "who is talking|who is speaking", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "who is talking|who is speaking", comment: "Voice command phrases, separated by |")), answers: true) {
                 MeetingHelpers.sayWhoIsTalking()
             },
             VoiceAction(name: String(localized: "Read the chat"),
                         phrases: phrases("read the chat|read meeting chat|read the meeting chat|any new messages in the chat",
-                                         String(localized: "read the chat", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "read the chat", comment: "Voice command phrases, separated by |")), answers: true) {
                 MeetingHelpers.readChat()
             },
             VoiceAction(name: String(localized: "Leave the meeting"),
@@ -357,7 +408,7 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "What did they say?"),
                         phrases: phrases("what did they say|last caption|read the caption|read the last caption",
-                                         String(localized: "what did they say|last caption", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "what did they say|last caption", comment: "Voice command phrases, separated by |")), answers: true) {
                 MainActor.assumeIsolated { CallCaptions.shared.readLast() }
             },
             VoiceAction(name: String(localized: "Hearing profile"),
@@ -368,7 +419,7 @@ enum VoiceCommands {
             // Camera, recording and pictures
             VoiceAction(name: String(localized: "Can you see me?"),
                         phrases: phrases("can you see me|is my face centered|am i in the frame|check my camera|check the camera|am i centered",
-                                         String(localized: "can you see me|is my face centered", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "can you see me|is my face centered", comment: "Voice command phrases, separated by |")), answers: true) {
                 controller.checkCamera()
             },
             // "Stop recording" stops and never starts one, and the other way round.
@@ -402,7 +453,7 @@ enum VoiceCommands {
             VoiceAction(name: String(localized: "My timers and reminders"),
                         phrases: phrases("what timers are set|list reminders|my reminders|list timers|my timers",
                                          String(localized: "my reminders|my timers", comment: "Voice command phrases, separated by |")),
-                        guarded: true) {
+                        guarded: true, answers: true) {
                 Reminders.shared.speakList()
             },
             VoiceAction(name: String(localized: "Cancel the timer"),
@@ -429,17 +480,17 @@ enum VoiceCommands {
             // Quick questions
             VoiceAction(name: String(localized: "What time is it?"),
                         phrases: phrases("what time is it|what s the time|whats the time|tell me the time|time",
-                                         String(localized: "what time is it", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "what time is it", comment: "Voice command phrases, separated by |")), answers: true) {
                 Announcer.say(DateFormatter.localizedString(from: Date(), dateStyle: .full, timeStyle: .short))
             },
             VoiceAction(name: String(localized: "How's my battery?"),
                         phrases: phrases("how s my battery|hows my battery|battery|battery level",
-                                         String(localized: "battery", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "battery", comment: "Voice command phrases, separated by |")), answers: true) {
                 Announcer.say(SystemStatus.battery() ?? String(localized: "This Mac has no battery."))
             },
             VoiceAction(name: String(localized: "System status"),
                         phrases: phrases("system status|status",
-                                         String(localized: "system status", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "system status", comment: "Voice command phrases, separated by |")), answers: true) {
                 controller.announceSystemStatus()
             },
             VoiceAction(name: String(localized: "Screen OCR"),
@@ -477,7 +528,7 @@ enum VoiceCommands {
             VoiceAction(name: String(localized: "What's next?"),
                         phrases: phrases("what's next|whats next|what is next|next meeting|my next meeting|what's on my calendar|next event",
                                          String(localized: "what's next|next meeting", comment: "Voice command phrases, separated by |")),
-                        guarded: true) {
+                        guarded: true, answers: true) {
                 MainActor.assumeIsolated { Agenda.whatsNext() }
             },
             VoiceAction(name: String(localized: "Join my meeting"),
@@ -496,52 +547,52 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "How far is this indented?"),
                         phrases: phrases("how far is this indented|say the indentation|say indentation|indentation",
-                                         String(localized: "say the indentation|indentation", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "say the indentation|indentation", comment: "Voice command phrases, separated by |")), answers: true) {
                 IndentTones.sayCurrent()
             },
             VoiceAction(name: String(localized: "Resource monitor"),
                         phrases: phrases("resource monitor|resources|system resources|how busy is my mac|how busy is the mac",
-                                         String(localized: "resource monitor|resources", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "resource monitor|resources", comment: "Voice command phrases, separated by |")), answers: true) {
                 MainActor.assumeIsolated { ResourceMonitor.announce() }
             },
             VoiceAction(name: String(localized: "Processor use"),
                         phrases: phrases("processor|cpu|cpu usage|processor usage|processor use|how busy is the processor|how busy is the cpu",
-                                         String(localized: "processor|processor usage", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "processor|processor usage", comment: "Voice command phrases, separated by |")), answers: true) {
                 MainActor.assumeIsolated { ResourceMonitor.announce(.processor) }
             },
             VoiceAction(name: String(localized: "Memory use"),
                         phrases: phrases("memory|memory usage|memory use|how much memory|how much memory is free|ram",
-                                         String(localized: "memory|how much memory", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "memory|how much memory", comment: "Voice command phrases, separated by |")), answers: true) {
                 MainActor.assumeIsolated { ResourceMonitor.announce(.memory) }
             },
             VoiceAction(name: String(localized: "Disk space"),
                         phrases: phrases("disk space|free space|how much space|how much space is left|storage|how much storage",
-                                         String(localized: "disk space|free space", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "disk space|free space", comment: "Voice command phrases, separated by |")), answers: true) {
                 MainActor.assumeIsolated { ResourceMonitor.announce(.disks) }
             },
             VoiceAction(name: String(localized: "Uptime and system"),
                         phrases: phrases("uptime|how long has my mac been on|how long has the mac been on|which version of macos|what version of macos|system information",
-                                         String(localized: "uptime|which version of macos", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "uptime|which version of macos", comment: "Voice command phrases, separated by |")), answers: true) {
                 MainActor.assumeIsolated { ResourceMonitor.announce(.system) }
             },
             VoiceAction(name: String(localized: "Busiest apps"),
                         phrases: phrases("busiest apps|what s using the processor|whats using the processor|what s using the cpu|whats using the cpu|top processes|what is slowing my mac",
-                                         String(localized: "busiest apps|what's using the processor", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "busiest apps|what's using the processor", comment: "Voice command phrases, separated by |")), answers: true) {
                 MainActor.assumeIsolated { ResourceMonitor.announce(.processes) }
             },
             VoiceAction(name: String(localized: "What's playing?"),
                         phrases: phrases("what s playing|whats playing|what is playing",
-                                         String(localized: "what's playing", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "what's playing", comment: "Voice command phrases, separated by |")), answers: true) {
                 controller.announcePlaying()
             },
             VoiceAction(name: String(localized: "What's using my microphone?"),
                         phrases: phrases("what s using my microphone|whats using my microphone|who is using the microphone|what s using the camera|camera and microphone",
-                                         String(localized: "what's using my microphone", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "what's using my microphone", comment: "Voice command phrases, separated by |")), answers: true) {
                 SensorWatch.queueSummary()
             },
             VoiceAction(name: String(localized: "What did VoiceOver say?"),
                         phrases: phrases("what did voiceover say|what did it say|say that again",
-                                         String(localized: "what did voiceover say", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "what did voiceover say", comment: "Voice command phrases, separated by |")), answers: true) {
                 DispatchQueue.global().async {
                     let last = VoiceOverText.run("return content of last phrase", logErrors: false) ?? ""
                     DispatchQueue.main.async { Announcer.say(last.isEmpty ? String(localized: "VoiceOver hasn't said anything yet.") : last) }
@@ -550,7 +601,7 @@ enum VoiceCommands {
             // The app
             VoiceAction(name: String(localized: "Check for updates"),
                         phrases: phrases("check for updates|check for update|update the app|any updates|is there an update",
-                                         String(localized: "check for updates|update the app", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "check for updates|update the app", comment: "Voice command phrases, separated by |")), answers: true) {
                 MainActor.assumeIsolated { Updater.shared.check(userInitiated: true) }
             },
             // Learning
@@ -568,7 +619,7 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Repeat that"),
                         phrases: phrases("repeat that|repeat|say it again|again",
-                                         String(localized: "repeat that|repeat", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "repeat that|repeat", comment: "Voice command phrases, separated by |")), answers: true) {
                 if !LessonRunner.shared.isBetweenLessons { LessonRunner.shared.repeatCurrent() }
                 else { Announcer.say(Announcer.lastText.isEmpty ? String(localized: "Nothing to repeat yet.") : Announcer.lastText) }
             },

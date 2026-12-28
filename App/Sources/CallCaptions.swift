@@ -302,7 +302,7 @@ final class CallCaptions: ObservableObject {
         // screen tall: the words keep their size and take the room they need.
         let frame = NSRect(x: screen.visibleFrame.midX - width / 2, y: screen.visibleFrame.minY + 280,
                            width: width, height: max(220, screen.visibleFrame.height * 0.4))
-        let panel = overlayWindow(frame)
+        let panel = overlayWindow(frame, nameForVoiceOver: String(localized: "Call captions"))
         panel.contentView = NSHostingView(rootView: CallCaptionView())
         panel.putOnScreen(takingKeyboard: false)
         self.panel = panel

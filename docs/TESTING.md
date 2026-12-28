@@ -11,6 +11,7 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] First launch: the setup guide opens and VoiceOver reads every step.
 - [ ] Accessibility, system audio recording, and Automation for VoiceOver can each be allowed from the guide.
 - [ ] Settings > About shows the version you were sent.
+- [ ] No system dialogs: with VoiceOver on, turn on the captions (Right Option U) and the focus frame (Right Option Y), move around for a minute, then quit the app and open it again. VoiceOver never says "system dialog". Then turn off "Allow VoiceOver to be controlled with AppleScript" in VoiceOver Utility and use two commands that speak: the Mac's own voice says them, the words show on the screen, and VoiceOver still says nothing of a system dialog.
 - [ ] The keys refused: in System Settings, Privacy & Security, Accessibility, turn VoiceOver Audio Split off. Quit the app and open it three times. macOS may put up its question at the first of these, and at no later one. The next day, some seconds after it starts, the app says that its keyboard shortcuts are off and where to turn them on, and says nothing of it if started again. Turn it on: the shortcuts work within a few seconds, without starting the app again.
 - [ ] Settings > Permissions shows each permission as allowed or not, and each button opens the right page of System Settings. Turning one on there updates the list within a few seconds.
 

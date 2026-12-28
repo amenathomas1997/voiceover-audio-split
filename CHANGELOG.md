@@ -4,7 +4,14 @@
 
 Not released yet.
 
-On 22 December 2026 the developer passed on that a user keeps getting random system dialogs. Which dialog that person sees is not known yet. Two in the app came back by themselves, and both are put right whatever the answer is.
+On 22 December 2026 the developer passed on that a user keeps getting random system dialogs. On 28 December that person's own words followed: a system dialog as soon as the app is opened, probably since a key was pressed. "System dialog" is what VoiceOver calls one kind of floating panel, and the app draws four things in such panels: the large-print captions, the call captions, the focus frame, and the words of its announcements on the screen.
+
+- **VoiceOver no longer finds a "system dialog" where there is nothing.** The words in three of them were always hidden from VoiceOver, since it says them anyway, but the panels themselves were not. VoiceOver could announce a system dialog each time one appeared, with nothing in it to read or close. Now it isn't told of them at all. On the screen they look as they did.
+  - The call captions are the exception. Their words can be read with VoiceOver, on a braille display for one, so that panel stays, as a window named Call captions.
+  - The captions (Right Option U) and the focus frame (Right Option Y) stay on until they are turned off, so they came back each time the app opened. The focus frame also goes and comes back whenever VoiceOver's cursor is lost for a moment.
+  - The words on the screen are new in 1.4.8. They show whenever VoiceOver doesn't take an announcement, and that is every one of them until "Allow VoiceOver to be controlled with AppleScript" is turned on in VoiceOver Utility, which it isn't on a new Mac.
+
+Before those words came, two other dialogs were found that the app itself repeated.
 
 - **macOS no longer asks for the Accessibility permission at every start.** While the permission was missing, its question came up each time the app started: at every login, after every update, and when the app started itself again. macOS now asks once. After that the app says in words that its keyboard shortcuts are off and where to turn them on, at most once a day, a few seconds after it starts.
   - Another kind of copy is asked about once more. A copy from TestFlight is signed differently from one from the App Store or GitHub, and what was allowed for one may not count for another, though System Settings goes on showing it as on. The spoken words therefore also say to turn it off and on again.

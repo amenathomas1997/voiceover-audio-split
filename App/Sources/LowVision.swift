@@ -8,9 +8,35 @@
 import AppKit
 import SwiftUI
 
+/// A panel for the eye only: to VoiceOver it isn't there, unless it is given a name.
+///
+/// Its words were always hidden from VoiceOver, but the panel itself was not, and macOS
+/// calls a panel of this kind a "system dialog". So VoiceOver could say those words, with
+/// nothing to be found there, each time one came up: at every start with the captions or
+/// the focus frame left on, whenever the frame came back after the cursor was lost, and,
+/// from 1.4.8 on, at every announcement VoiceOver doesn't take, which is all of them until
+/// "Allow VoiceOver to be controlled with AppleScript" is on. (A tester took the app off
+/// the Mac for it, 28 December 2026.) With all three of these the window isn't listed, and
+/// macOS doesn't tell a screen reader that one was opened.
+final class OverlayPanel: NSPanel {
+    /// Set for the one panel VoiceOver has something to read in, the call captions: a
+    /// braille display can follow them. It is then an ordinary window with a name.
+    var nameForVoiceOver: String? {
+        didSet {
+            title = nameForVoiceOver ?? ""
+            setAccessibilitySubrole(.standardWindow)
+        }
+    }
+
+    override func isAccessibilityElement() -> Bool { nameForVoiceOver != nil && super.isAccessibilityElement() }
+    override func isAccessibilityHidden() -> Bool { nameForVoiceOver == nil || super.isAccessibilityHidden() }
+    override func accessibilityChildren() -> [Any]? { nameForVoiceOver == nil ? [] : super.accessibilityChildren() }
+}
+
 /// A borderless window that floats above everything on every Space and lets clicks through.
-func overlayWindow(_ frame: NSRect) -> NSPanel {
-    let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+func overlayWindow(_ frame: NSRect, nameForVoiceOver: String? = nil) -> NSPanel {
+    let panel = OverlayPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    if let nameForVoiceOver { panel.nameForVoiceOver = nameForVoiceOver }
     panel.level = .screenSaver
     panel.isOpaque = false
     panel.backgroundColor = .clear

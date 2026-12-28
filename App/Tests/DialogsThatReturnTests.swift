@@ -2,7 +2,11 @@
 // 22 December 2026 ("a user keeps getting random system dialogs"): macOS's question about
 // the Accessibility permission, at every start, and the offer of an update, every day.
 // macOS is never asked here: what would ask it is replaced.
+//
+// And the one the tester meant (28 December 2026): "system dialog" is what VoiceOver calls
+// the kind of panel the captions, the focus frame and the words on the screen are drawn in.
 
+import AppKit
 import XCTest
 @testable import VoiceOverAudioSplit
 
@@ -71,6 +75,46 @@ final class DialogsThatReturnTests: XCTestCase {
     func testACopyKnowsHowItIsSigned() {
         XCTAssertFalse(Keys.signedAs.isEmpty)
         XCTAssertEqual(Keys.signedAs, Keys.signedAs)
+    }
+
+    // MARK: The panels VoiceOver called system dialogs
+
+    /// What macOS makes of such a panel unless it is told otherwise. If this ever changes,
+    /// the reason for `OverlayPanel` has gone.
+    @MainActor
+    func testAPlainFloatingPanelIsASystemDialogToVoiceOver() {
+        let plain = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        XCTAssertEqual(plain.accessibilitySubrole(), .systemDialog)
+        XCTAssertTrue(plain.isAccessibilityElement())
+    }
+
+    @MainActor
+    func testThePanelsForTheEyeAreNotThereForVoiceOver() {
+        let panel = overlayWindow(NSRect(x: 0, y: 0, width: 300, height: 100))
+        panel.contentView = NSTextField(labelWithString: "words")
+        XCTAssertFalse(panel.isAccessibilityElement())
+        XCTAssertTrue(panel.isAccessibilityHidden())
+        XCTAssertEqual(panel.accessibilityChildren()?.count, 0)
+    }
+
+    /// The words of a call can be read there, on a braille display for one: that panel
+    /// stays, with a name, and is no system dialog either.
+    @MainActor
+    func testTheCallCaptionsAreAWindowWithAName() {
+        let panel = overlayWindow(NSRect(x: 0, y: 0, width: 300, height: 100), nameForVoiceOver: "Call captions")
+        XCTAssertTrue(panel.isAccessibilityElement())
+        XCTAssertFalse(panel.isAccessibilityHidden())
+        XCTAssertEqual(panel.accessibilitySubrole(), .standardWindow)
+        XCTAssertEqual(panel.accessibilityTitle(), "Call captions")
+    }
+
+    /// Every floating panel is made by `overlayWindow`, so none can be forgotten.
+    func testNoOtherPanelIsMadeThatWay() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
+        let files = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
+        XCTAssertGreaterThan(files.count, 50)
+        let makers = try files.filter { try String(contentsOf: $0, encoding: .utf8).contains(".nonactivatingPanel") }
+        XCTAssertEqual(makers.map(\.lastPathComponent), ["LowVision.swift"])
     }
 
     // MARK: The offer of an update

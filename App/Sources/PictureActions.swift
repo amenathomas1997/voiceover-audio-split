@@ -1,7 +1,7 @@
 // PictureActions.swift — what can be done with the picture under the VoiceOver cursor,
 // said after its automatic description (AutoDescribe.swift): press it, open its shortcut
-// menu, the actions its app offers for it (Favorite, Delete), and this app's own key for a
-// longer description that can be asked about. Only what that picture really has is named.
+// menu, and the actions its app offers for it (Favorite, Delete). Only what that picture
+// really has is named, in a few words, and not again for every photo of an album.
 
 import AppKit
 
@@ -43,27 +43,35 @@ enum PictureActions {
         }
     }
 
-    /// What is said after the description: a short sentence for each thing that can be
-    /// done. `describeKey` is this app's key for describing in more detail, if it has one.
-    static func sentences(for offer: Offer, describeKey: String?) -> String {
-        var said: [String] = []
-        if offer.canPress { said.append(String(localized: "VO Space presses it.")) }
-        if offer.hasMenu { said.append(String(localized: "VO Shift M opens its menu.")) }
-        if !offer.own.isEmpty {
-            let names = offer.own.joined(separator: ", ")
-            said.append(offer.more
-                ? String(localized: "VO Command Space has actions: \(names), and more.")
-                : String(localized: "VO Command Space has actions: \(names)."))
-        }
-        if let describeKey {
-            said.append(String(localized: "\(describeKey) describes it in more detail, and you can ask about it."))
-        }
-        return said.joined(separator: " ")
+    /// What is said after the description: the names of the things that can be done, and
+    /// nothing else. In 1.4.10 each came with the key for it, and this app's own key for a
+    /// longer description after that, a dozen seconds of speech on every photo: it drowned
+    /// out the description it stood behind.
+    static func sentence(for offer: Offer) -> String {
+        var names: [String] = []
+        if offer.canPress { names.append(String(localized: "press", comment: "One of the things that can be done with a picture, in a list after \"Actions:\"")) }
+        if offer.hasMenu { names.append(String(localized: "menu", comment: "One of the things that can be done with a picture, in a list after \"Actions:\": open its shortcut menu")) }
+        names += offer.own
+        guard !names.isEmpty else { return "" }
+        let list = names.joined(separator: ", ")
+        return offer.more ? String(localized: "Actions: \(list), and more.") : String(localized: "Actions: \(list).")
     }
 
-    /// The key for Describe Image as it is spoken, or nil when the user gave it none.
-    static var describeKey: String? {
-        KeyMap.key(for: .describeImage).map { "\(Preferences.shared.modifier.title) \($0.name)" }
+    /// Which actions were said, and when. Every photo of an album offers the same ones, so
+    /// they are said with the first and not again for a while; a picture that offers
+    /// something else (a video that can be played) has its own said.
+    struct Said {
+        static let againAfter: TimeInterval = 600
+        private var last: [String: Date] = [:]
+
+        /// `sentence` if it is due, otherwise nothing.
+        mutating func due(_ sentence: String, now: Date = Date()) -> String {
+            guard !sentence.isEmpty else { return "" }
+            last = last.filter { now.timeIntervalSince($0.value) < Self.againAfter }
+            guard last[sentence] == nil else { return "" }
+            last[sentence] = now
+            return sentence
+        }
     }
 
     /// The description, then the actions: one announcement, since a second would cut the

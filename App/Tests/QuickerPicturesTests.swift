@@ -59,6 +59,42 @@ final class QuickerPicturesTests: XCTestCase {
         XCTAssertEqual(answer.words, "words for \(count)")
     }
 
+    /// The grid scrolled only while the model was at work: another photo is in the place
+    /// now, and the words for the one before are not said.
+    func testAPictureThatChangesLateIsAskedAboutAgain() async throws {
+        let asked = Asked()
+        var looks = 0
+        let answer = try await AutoDescribe.steady(1, lookAgainAfter: 0.02, again: { looks += 1; return looks == 1 ? 1 : 2 }, fingerprint: look, words: model(asked, seconds: 0.2))
+        XCTAssertEqual(answer.words, "words for 2")
+        XCTAssertEqual(answer.look, look(2))
+        let pictures = await asked.pictures
+        XCTAssertEqual(pictures, [1, 2])
+    }
+
+    func testAPhotoBesideIsNotTheSamePlace() {
+        let place = CGRect(x: 100, y: 200, width: 132, height: 176)
+        XCTAssertTrue(AutoDescribe.isStill(on: place, now: place))
+        XCTAssertTrue(AutoDescribe.isStill(on: place, now: place.offsetBy(dx: 1, dy: -1)), "VoiceOver's answer can differ by a hair")
+        XCTAssertFalse(AutoDescribe.isStill(on: place, now: place.offsetBy(dx: 140, dy: 0)), "the next photo")
+        XCTAssertFalse(AutoDescribe.isStill(on: place, now: place.insetBy(dx: -400, dy: -300)), "the whole grid")
+        XCTAssertTrue(AutoDescribe.isStill(on: place, now: nil), "not told: where it was")
+    }
+
+    /// What the model gets is the picture as an ordinary file holds it, unchanged to look at.
+    func testThePictureForTheModelIsAPlainOne() throws {
+        let row = 64 * 4 + 32
+        var bytes = [UInt8](repeating: 0, count: row * 48)
+        for y in 0..<48 { for x in 0..<64 { let at = y * row + x * 4; bytes[at] = UInt8(x * 4); bytes[at + 1] = UInt8(y * 5); bytes[at + 2] = 90; bytes[at + 3] = 255 } }
+        let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        let provider = try XCTUnwrap(CGDataProvider(data: Data(bytes) as CFData))
+        let screen = try XCTUnwrap(CGImage(width: 64, height: 48, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row, space: CGColorSpaceCreateDeviceRGB(),
+                                           bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let plain = ScreenPicture.plain(screen)
+        XCTAssertEqual([plain.width, plain.height], [64, 48])
+        XCTAssertNotEqual(plain.bytesPerRow, row, "without the screen's own padding")
+        XCTAssertTrue(Pictures.alike(try XCTUnwrap(Pictures.fingerprint(of: screen)), try XCTUnwrap(Pictures.fingerprint(of: plain))))
+    }
+
     func testASecondLookThatFailsLeavesTheFirst() async throws {
         struct Dark: Error {}
         let answer = try await AutoDescribe.steady(1, lookAgainAfter: 0.02, again: { throw Dark() }, fingerprint: look, words: model(Asked(), seconds: 0.1))
@@ -127,19 +163,30 @@ final class QuickerPicturesTests: XCTestCase {
         XCTAssertTrue(offer.canPress && offer.hasMenu)
         XCTAssertEqual(offer.own, ["Favorite", "Delete"], "each once, without macOS' own")
         XCTAssertFalse(offer.more)
-        let said = PictureActions.sentences(for: offer, describeKey: "Right Option I")
-        XCTAssertTrue(said.contains("Favorite, Delete") && said.contains("Right Option I"), said)
-        XCTAssertFalse(said.contains("Name:") || said.contains("AX"), said)
-        XCTAssertEqual(PictureActions.sentences(for: .init(names: ["AXScrollToVisible"]), describeKey: nil), "", "nothing to do, nothing said")
-        XCTAssertEqual(PictureActions.sentences(for: .init(), describeKey: "Right Option I").components(separatedBy: ". ").count, 1)
+        let said = PictureActions.sentence(for: offer)
+        XCTAssertTrue(said.contains(", Favorite, Delete"), said)
+        XCTAssertFalse(said.contains("Name:") || said.contains("AX") || said.contains("VO "), said)
+        XCTAssertLessThan(said.count, 60, "a few words: in 1.4.10 the keys drowned out the description")
+        XCTAssertEqual(PictureActions.sentence(for: .init(names: ["AXScrollToVisible"])), "", "nothing to do, nothing said")
+    }
+
+    /// Every photo of an album offers the same: said with the first, not with each.
+    func testTheSameActionsAreNotRepeatedForEveryPhoto() {
+        var said = PictureActions.Said()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertEqual(said.due("Actions: press, menu.", now: start), "Actions: press, menu.")
+        for photo in 1...50 { XCTAssertEqual(said.due("Actions: press, menu.", now: start.addingTimeInterval(Double(photo) * 2)), "") }
+        XCTAssertEqual(said.due("Actions: press, menu, Play.", now: start.addingTimeInterval(110)), "Actions: press, menu, Play.", "a video offers something else")
+        XCTAssertEqual(said.due("Actions: press, menu.", now: start.addingTimeInterval(112)), "", "and the photo after it nothing new")
+        XCTAssertEqual(said.due("", now: start), "")
+        XCTAssertEqual(said.due("Actions: press, menu.", now: start.addingTimeInterval(PictureActions.Said.againAfter + 1)), "Actions: press, menu.")
     }
 
     func testALongListIsCutShortAndSaysSo() {
         let offer = PictureActions.Offer(names: (1...9).map { own("Action \($0)") })
         XCTAssertEqual(offer.own.count, PictureActions.Offer.mostNamed)
         XCTAssertTrue(offer.more)
-        XCTAssertNotEqual(PictureActions.sentences(for: offer, describeKey: nil),
-                          PictureActions.sentences(for: .init(names: (1...4).map { own("Action \($0)") }), describeKey: nil))
+        XCTAssertNotEqual(PictureActions.sentence(for: offer), PictureActions.sentence(for: .init(names: (1...4).map { own("Action \($0)") })))
     }
 
     func testNamesAreReadAsMacOSGivesThem() {
@@ -149,9 +196,9 @@ final class QuickerPicturesTests: XCTestCase {
     }
 
     func testTheActionsFollowTheDescriptionInOneAnnouncement() {
-        XCTAssertEqual(PictureActions.announcement("A dog on a beach.", then: "VO Space presses it."), "A dog on a beach. VO Space presses it.")
-        XCTAssertEqual(PictureActions.announcement("A dog on a beach", then: "VO Space presses it."), "A dog on a beach. VO Space presses it.")
-        XCTAssertEqual(PictureActions.announcement("A sign: “Open”", then: "VO Space presses it."), "A sign: “Open” VO Space presses it.")
+        XCTAssertEqual(PictureActions.announcement("A dog on a beach.", then: "Actions: press."), "A dog on a beach. Actions: press.")
+        XCTAssertEqual(PictureActions.announcement("A dog on a beach", then: "Actions: press."), "A dog on a beach. Actions: press.")
+        XCTAssertEqual(PictureActions.announcement("A sign: “Open”", then: "Actions: press."), "A sign: “Open” Actions: press.")
         XCTAssertEqual(PictureActions.announcement("A dog on a beach.", then: ""), "A dog on a beach.")
     }
 

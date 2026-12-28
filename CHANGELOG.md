@@ -1,5 +1,19 @@
 # Changelog
 
+## Next
+
+Not released yet: on TestFlight for the developer alone first, who tries it on their own photos before anyone else gets it.
+
+On 28 December 2026, minutes after 1.4.10 came out, the developer reported that it said random things in place of the picture's description: the keys and actions, and descriptions of things that are not in the photo.
+
+- **What you can do with a picture is said in a few words, and not with every photo.** 1.4.10 named the key for each thing after every single description, and this app's own key after that. It now says "Actions: press, menu" and the names of the app's own actions, with the first photo; photos that offer the same say nothing more for ten minutes.
+- **Descriptions of things that are not there: the likely causes are gone, but the cause was not proven.** The model on this Mac described sample photos, small print and a record's label correctly at the size of Photos' grid, so the fault is more likely in how the app took the picture, or in when it spoke. Three things were changed:
+  - The picture goes to the model as an ordinary picture again, as it did up to 1.4.9. 1.4.10 handed over the screen's own copy to save time.
+  - When the words are there, the app looks once more. If another picture is in that place by now, it asks again.
+  - Just before speaking it asks VoiceOver where the cursor is, and says nothing if it has moved on. What it knew before could be a third of a second old.
+- **The same picture gets the same words.** The model picked among its words by chance, and is now asked for the likeliest ones, and not to guess at what is small or unclear.
+- **For whoever works on the app:** the log notes the size of the picture taken and how bright and dark it is, whether it changed, and whether the cursor had moved on. Never what is on it or what was said.
+
 ## 1.4.10, build 202612281511, 28 December 2026
 
 Out on 28 December 2026 at 3:17 in the afternoon as the GitHub release v1.4.10, which is what the website's download and Check for Updates offer: eleven minutes after 1.4.9, because the developer asked for the faster picture descriptions to go out as well. GitHub still had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281517 it was uploaded to App Store Connect the same afternoon, given at once to the internal Team group on TestFlight, and added to the Public beta group with a note for testers about the picture descriptions; there it waits for Apple's beta review behind 1.4.9. It is not in App Review (see 1.4.9 below).

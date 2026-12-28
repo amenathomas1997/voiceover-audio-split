@@ -7,6 +7,7 @@
 // allows it once in the window.
 
 import AppKit
+import ImageIO
 import os
 import ScreenCaptureKit
 import Security
@@ -214,10 +215,22 @@ enum ScreenPicture {
         }
     }
 
-    /// A picture of the place the cursor is at, for a picture that stays on the Mac: as it
-    /// is, not made into a PNG to be read again.
+    /// A picture of the place the cursor is at, for a picture that stays on the Mac: as the
+    /// screen gave it. For the model it goes through `plain`.
     static func taken(of cursor: CGRect) async throws -> CGImage {
         try await taken(of: cursor, from: try await onScreen())
+    }
+
+    /// The same picture as an ordinary file would hold it. What the screen hands over is a
+    /// view of its own memory, in the display's colors. Up to 1.4.9 every picture was made
+    /// into a PNG and read again before the model saw it. 1.4.10 left that out to save time,
+    /// and descriptions of things that were not there were reported the same day. Whether
+    /// this was why could not be shown; it costs a few thousandths of a second for a photo
+    /// in a grid, so it is back.
+    static func plain(_ image: CGImage) -> CGImage {
+        guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]),
+              let source = CGImageSourceCreateWithData(png as CFData, nil) else { return image }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil) ?? image
     }
 
     private static func taken(of cursor: CGRect?, from content: SCShareableContent) async throws -> CGImage {

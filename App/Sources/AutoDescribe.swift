@@ -132,19 +132,23 @@ enum AutoDescribe {
                 let first = try await ScreenPicture.taken(of: picture.cursor)
                 guard !Task.isCancelled else { return }
                 let look = Pictures.fingerprint(of: first) ?? []
+                // Nothing of the picture itself: only whether there was one to describe.
+                log("Auto describe: took \(first.width) by \(first.height) pixels, brightness \(look.min() ?? 0) to \(look.max() ?? 0).")
                 // From memory only when it is the same picture to look at: another photo
                 // can stand in the same place under the same name.
                 if let known, Pictures.alike(known.look, look) {
                     log("Auto describe: said from memory.")
                     try await wait(until: soonest, after: landed)
+                    guard await stillThere(picture) else { return }
                     queue.async { finish(known.text, for: picture) }
                     return
                 }
                 let (text, seen) = try await steady(first, again: { try await ScreenPicture.taken(of: picture.cursor) },
                                                     fingerprint: Pictures.fingerprint) {
-                    try await OnDeviceAI.respond([.text(prompt), .image($0)], instructions: Claude.system)
+                    try await OnDeviceAI.respond([.text(prompt), .image(ScreenPicture.plain($0))], instructions: Claude.system, sameEachTime: true)
                 }
                 try await wait(until: soonest, after: landed)
+                guard await stillThere(picture) else { return }
                 queue.async {
                     remember(text, look: seen, for: key)
                     log(String(format: "Auto describe: ready %.1f seconds after the cursor landed.", Date().timeIntervalSince(landed)))
@@ -173,19 +177,47 @@ enum AutoDescribe {
         }
     }
 
+    /// Whether the cursor is still on `picture`, asked of VoiceOver now and once for each
+    /// description. What `check` knows is up to a third of a second old, and a
+    /// description of the photo before is worse than none.
+    private static func stillThere(_ picture: Found) async -> Bool {
+        let cursor = await Task.detached { VoiceOverText.cursorBoundsNow() }.value
+        guard !Task.isCancelled else { return false }
+        if isStill(on: picture.cursor, now: cursor) { return true }
+        log("Auto describe: the cursor had moved on, so nothing was said.")
+        // Should it be back on this one by the next check, it is described afresh.
+        queue.async { if candidate?.key == picture.key { described = nil } }
+        return false
+    }
+
+    /// Whether a cursor at `now` is on what it was on at `place`: the middle of each lies in
+    /// the other, and they are about the same size. (Not to the point: VoiceOver's answer
+    /// can differ by a hair. The size, because a whole grid can have its middle on the photo
+    /// in its middle.) A cursor that VoiceOver doesn't tell is taken to be where it was.
+    static func isStill(on place: CGRect, now: CGRect?) -> Bool {
+        guard let now else { return true }
+        func near(_ a: CGFloat, _ b: CGFloat) -> Bool { max(a, b) <= min(a, b) * 1.25 + 4 }
+        return place.contains(CGPoint(x: now.midX, y: now.midY)) && now.contains(CGPoint(x: place.midX, y: place.midY))
+            && near(place.width, now.width) && near(place.height, now.height)
+    }
+
+    /// Which actions were said lately, so an album doesn't repeat them at every photo.
+    nonisolated(unsafe) private static var actionsSaid = PictureActions.Said()
+
     /// On the queue: says a description, and what can be done with the picture. Only if
     /// the cursor is still on it.
     private static func finish(_ text: String, for picture: Found) {
         guard candidate?.key == picture.key else { return }
         guard Preferences.shared.sayPictureActions else { return say(text) }
-        let actions = PictureActions.sentences(for: .init(names: picture.actions), describeKey: PictureActions.describeKey)
-        say(PictureActions.announcement(text, then: actions))
+        say(PictureActions.announcement(text, then: actionsSaid.due(PictureActions.sentence(for: .init(names: picture.actions)))))
     }
 
     /// The model's words for a picture that may still be sliding or fading in when it is
     /// first taken. The model starts at once; meanwhile the picture is taken again, and if
     /// it has changed, the model is asked afresh about the new one. When it holds still,
     /// which is nearly always, that costs no time: the model takes longer than the look.
+    /// Once the words are there, one last look makes sure that they are about what is there
+    /// now: a grid that scrolls late put another photo in the same place.
     /// Returns the words and how the picture they are about looked.
     static func steady<Picture: Sendable>(_ first: Picture, lookAgainAfter: TimeInterval = lookAgainAfter,
                                           again: () async throws -> Picture, fingerprint: (Picture) -> [UInt8]?,
@@ -193,21 +225,37 @@ enum AutoDescribe {
         var look = fingerprint(first) ?? []
         let asked = OSAllocatedUnfairLock(initialState: Task { try await words(first) })
         return try await withTaskCancellationHandler {
-            for _ in 1..<mostLooks {
+            var looks = 1, holdsStill = false
+            while true {
+                if holdsStill || looks >= mostLooks {
+                    let last = asked.withLock { $0 }
+                    // Cancelled while a new one was being asked for: that one is not left running.
+                    if Task.isCancelled { last.cancel() }
+                    let text = try await last.value
+                    guard looks < mostLooks else { return (text, look) }
+                    if let now = try? await again(), let newer = fingerprint(now), !Pictures.alike(look, newer), !Task.isCancelled {
+                        log("Auto describe: the picture had changed by the time the words were there; asked again.")
+                        looks += 1
+                        look = newer
+                        asked.withLock { $0 = Task { try await words(now) } }
+                        continue
+                    }
+                    return (text, look)
+                }
                 try? await Task.sleep(nanoseconds: UInt64(lookAgainAfter * 1_000_000_000))
+                looks += 1
                 // A second look that fails is no reason to give up the first.
                 guard !Task.isCancelled, let now = try? await again(), let newer = fingerprint(now),
-                      !Pictures.alike(look, newer) else { break }
+                      !Pictures.alike(look, newer) else {
+                    holdsStill = true
+                    continue
+                }
                 look = newer
                 asked.withLock { old in
                     old.cancel()
                     old = Task { try await words(now) }
                 }
             }
-            let last = asked.withLock { $0 }
-            // Cancelled while a new one was being asked for: that one is not left running.
-            if Task.isCancelled { last.cancel() }
-            return (try await last.value, look)
         } onCancel: {
             asked.withLock { $0.cancel() }
         }
@@ -221,7 +269,7 @@ enum AutoDescribe {
 
     static let prompt = """
     Describe this picture for a blind person in one or two short sentences. Start with the main subject. \
-    If there is text in it, read it; if there is none, don't mention text. Don't start with "This image" or "The picture".
+    Say only what you can clearly see: don't guess at what is small or unclear. If there is text in it, read it; if there is none, don't mention text. Don't start with "This image" or "The picture".
     """
 
     /// The picture under the cursor, when `element` is the control in its middle: what

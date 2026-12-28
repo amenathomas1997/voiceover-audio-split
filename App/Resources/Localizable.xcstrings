@@ -387,28 +387,6 @@
         }
       }
     },
-    "%@ describes it in more detail, and you can ask about it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ beschreibt es ausführlicher, und du kannst Fragen dazu stellen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ la describe con más detalle, y puedes hacer preguntas sobre ella."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ la décrit plus en détail, et vous pouvez poser des questions dessus."
-          }
-        }
-      }
-    },
     "%@ disconnected" : {
       "localizations" : {
         "de" : {
@@ -8050,6 +8028,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Action sur : %@"
+          }
+        }
+      }
+    },
+    "Actions: %@, and more." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen: %@ und weitere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acciones: %@ y más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions : %@, et d'autres."
+          }
+        }
+      }
+    },
+    "Actions: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acciones: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions : %@."
           }
         }
       }
@@ -57359,50 +57381,6 @@
         }
       }
     },
-    "VO Command Space has actions: %@, and more." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Befehl Leertaste bietet Aktionen: %@ und weitere."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Comando Espacio tiene acciones: %@ y más."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Commande Espace propose des actions : %@, et d'autres."
-          }
-        }
-      }
-    },
-    "VO Command Space has actions: %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Befehl Leertaste bietet Aktionen: %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Comando Espacio tiene acciones: %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Commande Espace propose des actions : %@."
-          }
-        }
-      }
-    },
     "VO Command T" : {
       "localizations" : {
         "de" : {
@@ -58261,28 +58239,6 @@
         }
       }
     },
-    "VO Shift M opens its menu." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Umschalt M öffnet sein Menü."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Mayúsculas M abre su menú."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Maj M ouvre son menu."
-          }
-        }
-      }
-    },
     "VO Shift M opens the shortcut menu for the item in the VoiceOver cursor. It's like a right-click." : {
       "localizations" : {
         "de" : {
@@ -58345,28 +58301,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VO Espace"
-          }
-        }
-      }
-    },
-    "VO Space presses it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Leertaste drückt es."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Espacio la pulsa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Espace appuie dessus."
           }
         }
       }
@@ -65756,6 +65690,29 @@
         }
       }
     },
+    "menu" : {
+      "comment" : "One of the things that can be done with a picture, in a list after \"Actions:\": open its shortcut menu",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menü"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "menú"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "menu"
+          }
+        }
+      }
+    },
     "middle" : {
       "localizations" : {
         "de" : {
@@ -66996,6 +66953,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "prereglage"
+          }
+        }
+      }
+    },
+    "press" : {
+      "comment" : "One of the things that can be done with a picture, in a list after \"Actions:\"",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "drücken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pulsar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "appuyer"
           }
         }
       }

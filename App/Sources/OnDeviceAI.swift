@@ -191,8 +191,11 @@ enum OnDeviceAI {
     /// The longest an answer from the model on this Mac is waited for.
     static let answerLimit: TimeInterval = 120
 
-    /// Asks the on-device model, with instructions, text and pictures.
-    static func respond(_ parts: [Part], instructions: String) async throws -> String {
+    /// Asks the on-device model, with instructions, text and pictures. `sameEachTime` is
+    /// for an answer that is to be the likeliest one, not one of several: the model
+    /// otherwise picks among its words by chance, and says something else about the same
+    /// picture each time.
+    static func respond(_ parts: [Part], instructions: String, sameEachTime: Bool = false) async throws -> String {
         #if canImport(FoundationModels)
         if #available(macOS 27.0, *) {
             guard isAvailable else { throw Claude.Failure(message: status) }
@@ -210,10 +213,11 @@ enum OnDeviceAI {
                 case .image(let image): Prompt(Attachment(image))
                 }
             })
+            let options = sameEachTime ? GenerationOptions(samplingMode: .greedy) : GenerationOptions()
             do {
                 // The model has no time limit of its own. An answer that never came left the
                 // Assistant "thinking" and Do It for Me busy until the app was started again.
-                let reply = try await TimeLimit.wait(seconds: answerLimit) { try await session.respond(to: prompt).content }
+                let reply = try await TimeLimit.wait(seconds: answerLimit) { try await session.respond(to: prompt, options: options).content }
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 return reply.isEmpty ? String(localized: "No answer was returned.") : reply
             } catch is CancellationError {

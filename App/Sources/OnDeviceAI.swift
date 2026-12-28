@@ -191,11 +191,8 @@ enum OnDeviceAI {
     /// The longest an answer from the model on this Mac is waited for.
     static let answerLimit: TimeInterval = 120
 
-    /// Asks the on-device model, with instructions, text and pictures. `sameEachTime` is
-    /// for an answer that is to be the likeliest one, not one of several: the model
-    /// otherwise picks among its words by chance, and says something else about the same
-    /// picture each time.
-    static func respond(_ parts: [Part], instructions: String, sameEachTime: Bool = false) async throws -> String {
+    /// Asks the on-device model, with instructions, text and pictures.
+    static func respond(_ parts: [Part], instructions: String) async throws -> String {
         #if canImport(FoundationModels)
         if #available(macOS 27.0, *) {
             guard isAvailable else { throw Claude.Failure(message: status) }
@@ -203,8 +200,6 @@ enum OnDeviceAI {
             if hasImage && !canSeeImages {
                 throw Claude.Failure(message: String(localized: "The AI on this Mac can't describe pictures on this version of macOS."))
             }
-            let code = Locale.current.language.languageCode?.identifier ?? "en"
-            let language = Locale(identifier: "en").localizedString(forLanguageCode: code) ?? "English"
             let session = LanguageModelSession(model: .default, instructions:
                 instructions + "\n\nWrite any text for the user in \(language) unless the user writes in another language.")
             let prompt = Prompt(parts.map { part -> Prompt in
@@ -213,32 +208,82 @@ enum OnDeviceAI {
                 case .image(let image): Prompt(Attachment(image))
                 }
             })
-            let options = sameEachTime ? GenerationOptions(samplingMode: .greedy) : GenerationOptions()
-            do {
-                // The model has no time limit of its own. An answer that never came left the
-                // Assistant "thinking" and Do It for Me busy until the app was started again.
-                let reply = try await TimeLimit.wait(seconds: answerLimit) { try await session.respond(to: prompt, options: options).content }
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            return try await answered {
+                let reply = try await session.respond(to: prompt).content.trimmingCharacters(in: .whitespacesAndNewlines)
                 return reply.isEmpty ? String(localized: "No answer was returned.") : reply
-            } catch is CancellationError {
-                // Not a failure: nobody waits for this answer any more.
-                throw CancellationError()
-            } catch is TimeLimit.Passed {
-                log("On-device AI gave no answer in \(Int(answerLimit)) seconds.")
-                throw Claude.Failure(message: String(localized: "The AI on this Mac took too long to answer, so I stopped waiting. Try again."))
-            } catch let error as LanguageModelError {
-                log("On-device AI failed: \(error).")
-                switch error {
-                case .guardrailViolation: throw Claude.Failure(message: String(localized: "The request was declined."))
-                case .contextSizeExceeded: throw Claude.Failure(message: String(localized: "That's too long for the AI on this Mac. Try a shorter question."))
-                default: throw Claude.Failure(message: String(localized: "The AI on this Mac couldn't answer. Try again."))
-                }
-            } catch {
-                log("On-device AI failed: \(error).")
-                throw Claude.Failure(message: String(localized: "The AI on this Mac couldn't answer. Try again."))
             }
         }
         #endif
         throw Claude.Failure(message: status)
     }
+
+    /// The user's language, by its English name, for the model.
+    private static var language: String {
+        Locale(identifier: "en").localizedString(forLanguageCode: Locale.current.language.languageCode?.identifier ?? "en") ?? "English"
+    }
+
+    /// What the model sees in a picture: what it shows, and whether there is writing. Never
+    /// what the writing says, which the model makes up when it can't read it; the two are
+    /// asked for apart, since being told so in words did not keep it from it.
+    struct Look: Equatable, Sendable {
+        var scene: String
+        var hasWriting: Bool
+    }
+
+    /// Looks at a picture on this Mac. The answer is the likeliest one, not one of several
+    /// picked by chance, so the same picture gets the same words.
+    static func look(at picture: CGImage, asking question: String) async throws -> Look {
+        #if canImport(FoundationModels)
+        if #available(macOS 27.0, *) {
+            guard isAvailable else { throw Claude.Failure(message: status) }
+            guard canSeeImages else { throw Claude.Failure(message: String(localized: "The AI on this Mac can't describe pictures on this version of macOS.")) }
+            // The language stands in the question too: in this form of answer the model
+            // otherwise wrote English whatever its instructions said.
+            let session = LanguageModelSession(model: .default, instructions: Claude.system + "\n\nWrite any text for the user in \(language).")
+            let prompt = Prompt([Prompt(question + " Write in \(language)."), Prompt(Attachment(picture))])
+            let seen = try await answered { try await session.respond(to: prompt, generating: Seen.self, options: GenerationOptions(samplingMode: .greedy)).content }
+            let scene = seen.scene.trimmingCharacters(in: .whitespacesAndNewlines)
+            return Look(scene: scene.isEmpty ? String(localized: "No answer was returned.") : scene, hasWriting: seen.hasWriting)
+        }
+        #endif
+        throw Claude.Failure(message: status)
+    }
+
+    #if canImport(FoundationModels)
+    /// The form the model fills in about a picture.
+    @available(macOS 27.0, *)
+    @Generable
+    struct Seen {
+        @Guide(description: "What the picture shows, in one or two short sentences, the main subject first. Only what is clearly visible. Writing may be mentioned as an object, such as a sign or a label, but never what it says.")
+        var scene: String
+        @Guide(description: "Whether there is any writing in the picture.")
+        var hasWriting: Bool
+    }
+
+    /// The model's answer, or what to tell the user when there is none.
+    @available(macOS 27.0, *)
+    private static func answered<T: Sendable>(_ ask: @escaping @Sendable () async throws -> T) async throws -> T {
+        do {
+            // The model has no time limit of its own. An answer that never came left the
+            // Assistant "thinking" and Do It for Me busy until the app was started again.
+            return try await TimeLimit.wait(seconds: answerLimit, for: ask)
+        } catch is CancellationError {
+            // Not a failure: nobody waits for this answer any more.
+            throw CancellationError()
+        } catch is TimeLimit.Passed {
+            log("On-device AI gave no answer in \(Int(answerLimit)) seconds.")
+            throw Claude.Failure(message: String(localized: "The AI on this Mac took too long to answer, so I stopped waiting. Try again."))
+        } catch let error as LanguageModelError {
+            log("On-device AI failed: \(error).")
+            switch error {
+            case .guardrailViolation: throw Claude.Failure(message: String(localized: "The request was declined."))
+            case .contextSizeExceeded: throw Claude.Failure(message: String(localized: "That's too long for the AI on this Mac. Try a shorter question."))
+            default: throw Claude.Failure(message: String(localized: "The AI on this Mac couldn't answer. Try again."))
+            }
+        } catch {
+            log("On-device AI failed: \(error).")
+            throw Claude.Failure(message: String(localized: "The AI on this Mac couldn't answer. Try again."))
+        }
+    }
+    #endif
 }

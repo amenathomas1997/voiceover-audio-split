@@ -153,6 +153,52 @@ final class QuickerPicturesTests: XCTestCase {
         XCTAssertTrue(OnDeviceAI.instructions("Be kind.", for: [picture, question]).contains("VO U opens the rotor"), "a question afterwards has it")
     }
 
+    // MARK: The writing in a picture
+
+    private func line(_ text: String, height: Double = 14, letter: Double = 6) -> PictureWords.Line { .init(text: text, height: height, letterWidth: letter) }
+
+    func testOnlyWritingThatCanBeReadIsReadOut() {
+        let scene = "A record with a red label."
+        XCTAssertEqual(PictureWords.said(scene: scene, hasWriting: false, lines: []), scene)
+        XCTAssertEqual(PictureWords.said(scene: scene, hasWriting: true, lines: []), scene, "neither says more than it knows")
+        XCTAssertEqual(PictureWords.said(scene: scene, hasWriting: false, lines: [line("HHHH")]), scene, "letters found in a fence")
+        // As recognized in Photos' grid, where the label is six pixels high.
+        let small = PictureWords.said(scene: scene, hasWriting: true, lines: [line("Made in Californio", height: 6, letter: 2.3)])
+        XCTAssertTrue(small.hasPrefix(scene) && small.count > scene.count && !small.contains("Californio"), small)
+        let large = PictureWords.said(scene: scene, hasWriting: true, lines: [line("1. Magic"), line("2. Revolution")])
+        XCTAssertTrue(large.hasPrefix(scene) && large.contains("1. Magic, 2. Revolution"), large)
+        XCTAssertFalse(line("Dear mentor.", height: 10, letter: 2.8).isClear, "a box too high for its letters")
+        XCTAssertFalse(line("| — |").isClear, "no letters")
+    }
+
+    func testLongWritingIsCutShortAndSaysSo() {
+        let lines = (1...30).map { line("Line number \($0) of a long letter.") }
+        let all = PictureWords.said(scene: "A letter.", hasWriting: true, lines: lines)
+        XCTAssertLessThan(all.count, PictureWords.most + 60)
+        XCTAssertTrue(all.contains("Line number 1 of a long letter. Line number 2"), all)
+        XCTAssertFalse(all.contains(".,") || all.contains(".."), all)
+        let title = PictureWords.said(scene: "A poster.", hasWriting: true, lines: [line("SPRING FAIR")])
+        XCTAssertNotEqual(title, PictureWords.said(scene: "A poster.", hasWriting: true, lines: [line("SPRING FAIR"), line("small print", height: 5, letter: 2)]), "says that there is more")
+        XCTAssertLessThan(PictureWords.said(scene: "A page.", hasWriting: true, lines: [line(String(repeating: "word ", count: 200))]).count, PictureWords.most + 60)
+    }
+
+    /// macOS' own text recognition on a drawn sign: right when large, not believed when tiny.
+    func testARealSignIsReadAndATinyOneIsNot() throws {
+        func sign(_ size: CGFloat) throws -> CGImage {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 352, height: 264, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue))
+            context.setFillColor(CGColor(gray: 1, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 352, height: 264))
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+            ("PLEASE KNOCK" as NSString).draw(at: CGPoint(x: 20, y: 120), withAttributes: [.font: NSFont.boldSystemFont(ofSize: size), .foregroundColor: NSColor.black])
+            return try XCTUnwrap(context.makeImage())
+        }
+        XCTAssertEqual(PictureWords.recognize(try sign(36)).filter(\.isClear).map(\.text), ["PLEASE KNOCK"])
+        XCTAssertEqual(PictureWords.recognize(try sign(5)).filter(\.isClear), [])
+    }
+
     // MARK: What can be done with the picture
 
     /// The form macOS gives an app's own action in, as Mail and Messages answer.

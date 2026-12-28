@@ -5,7 +5,7 @@
 // pictures are never sent anywhere for this. Small icons are skipped, a picture already
 // described is repeated from memory when it still looks the same, and moving on before a
 // description is ready cancels it. What counts as a picture, and as the same picture, is
-// in Pictures.swift.
+// in Pictures.swift. What its writing says is read apart from the model (PictureWords.swift).
 //
 // The work starts the moment the cursor lands. Until 28 December 2026 the cursor had to
 // rest for a second first, and only then was the picture taken and the model asked, which
@@ -144,9 +144,7 @@ enum AutoDescribe {
                     return
                 }
                 let (text, seen) = try await steady(first, again: { try await ScreenPicture.taken(of: picture.cursor) },
-                                                    fingerprint: Pictures.fingerprint) {
-                    try await OnDeviceAI.respond([.text(prompt), .image(ScreenPicture.plain($0))], instructions: Claude.system, sameEachTime: true)
-                }
+                                                    fingerprint: Pictures.fingerprint) { try await words(for: $0) }
                 try await wait(until: soonest, after: landed)
                 guard await stillThere(picture) else { return }
                 queue.async {
@@ -268,9 +266,18 @@ enum AutoDescribe {
     }
 
     static let prompt = """
-    Describe this picture for a blind person in one or two short sentences. Start with the main subject. \
-    Say only what you can clearly see: don't guess at what is small or unclear. If there is text in it, read it; if there is none, don't mention text. Don't start with "This image" or "The picture".
+    Describe this picture for a blind person. Say only what you can clearly see: don't guess at what is small or unclear. \
+    Don't start with "This image" or "The picture".
     """
+
+    /// What is said about a picture: what the model sees in it, and beside that its writing,
+    /// read by something that doesn't make words up (PictureWords.swift).
+    static func words(for picture: CGImage) async throws -> String {
+        let plain = ScreenPicture.plain(picture)
+        async let lines = PictureWords.read(plain)
+        let seen = try await OnDeviceAI.look(at: plain, asking: prompt)
+        return PictureWords.said(scene: seen.scene, hasWriting: seen.hasWriting, lines: await lines)
+    }
 
     /// The picture under the cursor, when `element` is the control in its middle: what
     /// counts as one is in Pictures.swift. What can be done with it is asked only once,

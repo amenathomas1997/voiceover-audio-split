@@ -25574,6 +25574,50 @@
         }
       }
     },
+    "It says: %@, and more." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darauf steht: %@ und mehr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dice: %@ y más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il est écrit : %@, et plus encore."
+          }
+        }
+      }
+    },
+    "It says: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darauf steht: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dice: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il est écrit : %@."
+          }
+        }
+      }
+    },
     "It's dark; add light in front of you." : {
       "localizations" : {
         "de" : {
@@ -53155,6 +53199,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il n'y a qu'un seul élément dans l'historique du presse-papiers."
+          }
+        }
+      }
+    },
+    "There is writing in it that is too small to read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darauf ist Text, der zu klein zum Lesen ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene un texto demasiado pequeño para leerlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle contient un texte trop petit pour être lu."
           }
         }
       }

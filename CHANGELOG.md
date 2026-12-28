@@ -7,11 +7,12 @@ Not released yet: on TestFlight for the developer alone first, who tries it on t
 On 28 December 2026, minutes after 1.4.10 came out, the developer reported that it said random things in place of the picture's description: the keys and actions, and descriptions of things that are not in the photo.
 
 - **What you can do with a picture is said in a few words, and not with every photo.** 1.4.10 named the key for each thing after every single description, and this app's own key after that. It now says "Actions: press, menu" and the names of the app's own actions, with the first photo; photos that offer the same say nothing more for ten minutes.
-- **Descriptions of things that are not there: the likely causes are gone, but the cause was not proven.** The model on this Mac described sample photos, small print and a record's label correctly at the size of Photos' grid, so the fault is more likely in how the app took the picture, or in when it spoke. Three things were changed:
+- **Words that are not in the photo are no longer made up.** Apple's model doesn't leave out writing it can't make out: it invents it. A record's label in Photos' grid that says "Magic, Revolution, Boom!, Unbelievable" was read as "Refrin" and "Boute de Valeride", and telling the model not to guess changed nothing. The model now only says what the picture shows and whether there is writing. What the writing says comes from macOS' own text recognition, and only from letters large enough to be right; for smaller ones the app says that there is writing too small to read.
+- **The description is of the photo you are on.** Three things that could have gone wrong were made safe, without proof that any of them did:
   - The picture goes to the model as an ordinary picture again, as it did up to 1.4.9. 1.4.10 handed over the screen's own copy to save time.
   - When the words are there, the app looks once more. If another picture is in that place by now, it asks again.
   - Just before speaking it asks VoiceOver where the cursor is, and says nothing if it has moved on. What it knew before could be a third of a second old.
-- **The same picture gets the same words.** The model picked among its words by chance, and is now asked for the likeliest ones, and not to guess at what is small or unclear.
+- **The same picture gets the same words.** The model picked among its words by chance, and is now asked for the likeliest ones.
 - **For whoever works on the app:** the log notes the size of the picture taken and how bright and dark it is, whether it changed, and whether the cursor had moved on. Never what is on it or what was said.
 
 ## 1.4.10, build 202612281511, 28 December 2026

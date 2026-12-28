@@ -391,6 +391,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         ["type": "text", "text": "Describe this."]]]])
                     log("Check: AI picture = \(picture?.text.prefix(200) ?? "failed")")
                 }
+                // As an automatic description says it: the large sign is read out, the small
+                // print must not be made up.
+                for size in [96.0, 7.0] {
+                    let sign = NSImage(size: NSSize(width: 176, height: 132), flipped: false) { rect in
+                        NSColor.white.setFill(); rect.fill()
+                        ("WET PAINT" as NSString).draw(in: rect.insetBy(dx: 12, dy: 12), withAttributes: [.font: NSFont.boldSystemFont(ofSize: size / 4)])
+                        return true
+                    }
+                    guard let picture = sign.cgImage(forProposedRect: nil, context: nil, hints: nil) else { continue }
+                    let began = Date(), words = try? await AutoDescribe.words(for: picture)
+                    log("Check: automatic description, letters of \(Int(size)) in \(picture.width) by \(picture.height) pixels, \(String(format: "%.1f", Date().timeIntervalSince(began))) s = \(words ?? "failed")")
+                }
                 let choice = try? await Claude.send([["role": "user", "content": "Request: the search field\n\nControls:\n[0] button: Back\n[1] search field: Search\n[2] link: Help"]],
                                                     system: DoItModel.system)
                 log("Check: AI control choice = \(choice?.text.prefix(200) ?? "failed")")

@@ -8,10 +8,10 @@ import XCTest
 final class PictureTalkTests: XCTestCase {
     private func line(_ text: String, clear: Bool = true) -> PictureWords.Line { .init(text: text, height: clear ? 26 : 6, letterWidth: clear ? 12 : 2.5) }
 
-    private func way(isDescription: Bool = false, _ lines: [PictureWords.Line]?, needsReading: Bool? = nil) async -> PictureTalk.Way {
+    private func way(isDescription: Bool = false, _ lines: [PictureWords.Line]?, asked: PictureTalk.Asked? = nil) async -> PictureTalk.Way {
         await PictureTalk.way(isDescription: isDescription, lines: lines) {
-            if needsReading == nil { XCTFail("nothing to ask the model for that") }
-            return needsReading ?? false
+            if asked == nil { XCTFail("nothing to ask the model for that") }
+            return asked ?? .reading
         }
     }
 
@@ -31,11 +31,12 @@ final class PictureTalkTests: XCTestCase {
 
     func testAQuestionAboutSmallWritingIsNotPutToTheModel() async {
         let tiny = [line("Riverslde Libary", clear: false)]
-        let other = await way(tiny, needsReading: false)
-        XCTAssertEqual(other, .withoutWriting, "what color is it")
+        let color = await way(tiny, asked: .seeing), more = await way(tiny, asked: .more)
+        XCTAssertEqual(color, .withoutWriting, "what color is it")
+        XCTAssertEqual(more, .look, "tell me more: as careful as the first description, never freely")
         var answers: Set<String> = []
         for lines in [tiny, [], tiny + [line("Save")], nil] as [[PictureWords.Line]?] {
-            guard case .say(let words) = await way(lines, needsReading: true) else { return XCTFail("\(String(describing: lines))") }
+            guard case .say(let words) = await way(lines, asked: .reading) else { return XCTFail("\(String(describing: lines))") }
             XCTAssertFalse(words.contains("Riverslde"), words)
             answers.insert(words)
         }

@@ -10,6 +10,9 @@
 // - Writing that can't be read, or none found: it only says what it sees, and the words
 //   that can be read are added to it.
 // - A question whose answer would have to be read there is not put to it at all.
+// - A question about anything else on such a picture is answered in a set form, as the
+//   description is. (Asked freely with "never say what it says" beside it, "Tell me more"
+//   still brought a made-up date, opening hours and a signature; found the same day.)
 
 import AppKit
 import os
@@ -27,23 +30,37 @@ enum PictureTalk {
         }
     }
 
+    /// What a question about a picture asks for.
+    enum Asked: Equatable, Sendable {
+        /// Something only the writing in it tells.
+        case reading
+        /// Only for more: "Tell me more", "Describe it in detail".
+        case more
+        /// Something to be seen: a color, a person, a place.
+        case seeing
+    }
+
     /// How a message about a picture is answered.
     enum Way: Equatable, Sendable {
         /// By the model, freely, with these words from the picture.
         case freely(words: String)
         /// By the model, which only says what it sees.
         case look
-        /// By the model, freely, but the question isn't about the writing.
+        /// By the model, which says what it sees of what was asked, and nothing of the writing.
         case withoutWriting
         /// With this, since the model would make it up.
         case say(String)
     }
 
     /// `lines` is nil when the writing could not be read in time.
-    static func way(isDescription: Bool, lines: [PictureWords.Line]?, needsReading: () async -> Bool) async -> Way {
+    static func way(isDescription: Bool, lines: [PictureWords.Line]?, asked: () async -> Asked) async -> Way {
         if let lines, PictureWords.isReadable(lines) { return .freely(words: PictureWords.joined(lines, upTo: mostGiven).text) }
         if isDescription { return .look }
-        guard await needsReading() else { return .withoutWriting }
+        switch await asked() {
+        case .more: return .look
+        case .seeing: return .withoutWriting
+        case .reading: break
+        }
         guard let lines else { return .say(notYet) }
         let read = PictureWords.joined(lines, upTo: PictureWords.mostWhenAsked).text
         if !read.isEmpty { return .say(String(localized: "What I can read in it is: \(read). The rest is too small to read.")) }
@@ -65,15 +82,17 @@ enum PictureTalk {
             return nil
         }.joined(separator: "\n")
         // Not being able to tell counts as yes: a word too few is better than a made-up one.
-        let way = await way(isDescription: Claude.hasImage(last), lines: lines) { (try? await OnDeviceAI.needsReading(question)) ?? true }
+        let isDescription = Claude.hasImage(last)
+        let way = await way(isDescription: isDescription, lines: lines) { (try? await OnDeviceAI.asked(by: question)) ?? .reading }
         let text: String
         switch way {
         case .freely(let words):
             text = try await ask(messages, adding: "The writing in the picture, read by a text reader: \"\(words)\". When you say what is written, use only these words.")
         case .withoutWriting:
-            text = try await ask(messages, adding: "The writing in the picture is too small to read. Never say what it says.")
+            text = try await OnDeviceAI.seen(in: picture.image, asking: question)
         case .look:
-            let seen = try await OnDeviceAI.look(at: picture.image, asking: kind.question, inDetail: true)
+            let request = isDescription ? kind.question : "The user asks about this picture: \"\(question.prefix(500))\" Answer that from what you can clearly see."
+            let seen = try await OnDeviceAI.look(at: picture.image, asking: request, inDetail: true)
             let said = PictureWords.said(scene: seen.scene, hasWriting: seen.hasWriting, lines: lines ?? [], upTo: PictureWords.mostWhenAsked)
             text = lines == nil && seen.hasWriting ? PictureActions.announcement(said, then: notYet) : said
         case .say(let words):

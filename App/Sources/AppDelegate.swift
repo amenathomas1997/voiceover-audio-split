@@ -414,7 +414,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     }
                     guard let png = sign.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:]) else { continue }
                     var talk: [[String: Any]] = []
-                    for question in ["Describe this. It is what my VoiceOver cursor is on.", "When does it open?", "What color is it?"] {
+                    for question in ["Describe this. It is what my VoiceOver cursor is on.", "When does it open?", "What color is it?", "Tell me more."] {
                         let text: [String: Any] = ["type": "text", "text": question]
                         let image: [String: Any] = ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": png.base64EncodedString()]]
                         talk.append(["role": "user", "content": talk.isEmpty ? [image, text] : [text]])

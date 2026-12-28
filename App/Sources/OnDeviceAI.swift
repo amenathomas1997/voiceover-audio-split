@@ -258,17 +258,36 @@ enum OnDeviceAI {
         throw Claude.Failure(message: status)
     }
 
-    /// Whether a question about a picture can only be answered by reading writing in it.
-    /// The model tells from the question alone, without the picture: 28 of 28 in four
-    /// languages, a third of a second each.
-    static func needsReading(_ question: String) async throws -> Bool {
+    /// Answers a question about what can be seen in a picture, with nothing of its writing.
+    static func seen(in picture: CGImage, asking question: String) async throws -> String {
+        #if canImport(FoundationModels)
+        if #available(macOS 27.0, *) {
+            guard isAvailable else { throw Claude.Failure(message: status) }
+            let session = LanguageModelSession(model: .default, instructions: Claude.system + "\n\nWrite any text for the user in \(language).")
+            let prompt = Prompt([Prompt("The user asks about this picture: \"\(question.prefix(500))\" Write in \(language)."), Prompt(Attachment(picture))])
+            let answer = try await answered { try await session.respond(to: prompt, generating: SeenInAnswer.self, options: GenerationOptions(samplingMode: .greedy)).content.answer }
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return answer.isEmpty ? String(localized: "No answer was returned.") : answer
+        }
+        #endif
+        throw Claude.Failure(message: status)
+    }
+
+    /// What a question about a picture asks for. The model tells from the question alone,
+    /// without the picture, in about a third of a second for each of the two questions.
+    /// (Asked both at once it took "How many people are there?" for one about writing.)
+    static func asked(by question: String) async throws -> PictureTalk.Asked {
         #if canImport(FoundationModels)
         if #available(macOS 27.0, *) {
             guard isAvailable else { throw Claude.Failure(message: status) }
             let session = LanguageModelSession(model: .default, instructions:
                 "A blind person asks a question about a picture. You decide only whether someone would have to read writing in the picture to answer it.")
             let prompt = "The question: \"\(question.prefix(500))\""
-            return try await answered { try await session.respond(to: prompt, generating: Needs.self, options: GenerationOptions(samplingMode: .greedy)).content.reading }
+            let options = GenerationOptions(samplingMode: .greedy)
+            if try await answered({ try await session.respond(to: prompt, generating: Needs.self, options: options).content.reading }) { return .reading }
+            let second = LanguageModelSession(model: .default, instructions:
+                "A blind person asks a question about a picture that was already described. You decide only whether it asks for more in general, or about something in particular.")
+            return try await answered { try await second.respond(to: prompt, generating: Wants.self, options: options).content.onlyMore } ? .more : .seeing
         }
         #endif
         throw Claude.Failure(message: status)
@@ -301,6 +320,22 @@ enum OnDeviceAI {
     struct Needs {
         @Guide(description: "True when the answer has to be read from words, names, numbers, prices, dates or times written in the picture. False when it can be seen (colors, shapes, people, places, what is happening) or is about using the Mac.")
         var reading: Bool
+    }
+
+    /// Whether a question about a picture only asks for more of the same.
+    @available(macOS 27.0, *)
+    @Generable
+    struct Wants {
+        @Guide(description: "True when it only asks for more or for a description, and names nothing in particular, such as Tell me more, Describe it, What else is there, Go on. False when it asks about something, such as a color, a person or an object.")
+        var onlyMore: Bool
+    }
+
+    /// The answer to a question about what can be seen in a picture whose writing can't be read.
+    @available(macOS 27.0, *)
+    @Generable
+    struct SeenInAnswer {
+        @Guide(description: "The answer in one to three sentences, only from what is clearly visible: things, shapes, colors, people, places. Writing may be mentioned as an object, such as a label or a page of text, but never what it says or seems to say: no words, names, numbers or dates from it.")
+        var answer: String
     }
 
     /// The model's answer, or what to tell the user when there is none.

@@ -257,6 +257,15 @@ From 1.4.2 the entitlements carry `com.apple.security.temporary-exception.mach-l
 
 > VoiceOver Audio Split is an assistive tool for blind and low-vision people who use VoiceOver. With the Accessibility permission the user grants, it reads the names and values of other apps' controls for features the user turns on or asks for (custom labels for unlabeled controls, place markers, a window list, progress bar tones), and presses a meeting app's mute, camera or leave button only on the user's command. Inside the sandbox, the lookup of another app's accessibility server (com.apple.axserver) is refused, so these features cannot work without this exception. It names that one service only; nothing else is opened.
 
+**App Review refused it.** On 23 December 2026 version 1.4.8 (build 202612091626) was rejected, with four points:
+
+1. Guideline 2.4.5(i): the exception `com.apple.security.temporary-exception.mach-lookup.local-name` is "not appropriate and will not be granted".
+2. Guideline 2.4.5(i): say how and where the app uses the entitlements for the Movies folder, the Downloads folder and the calendar.
+3. Guideline 5.1.1(ii): the question for the Downloads folder needs a reason, with an example (`NSDownloadsFolderUsageDescription`; there was none).
+4. Guideline 2.4.5: explain how the app's use of Accessibility helps people with disabilities.
+
+On 28 December the owner chose to ask Apple to reconsider before taking the exception out. If the answer is still no, the next paragraph is the way on.
+
 If App Review refuses it: take the entitlement out of the App Store build only (a second entitlements file for `App/release.sh`), keep it in the website build, and take the features above out of the App Store description. The app already says so when macOS refuses (`AX.reach`), and the diagnostics report has the line "Other apps' controls can be read".
 
 To check a build: `open -n <app> --args --check-other-apps` on a Debug copy logs whether other apps' controls can be read and how many windows the window switcher finds; `codesign -d --entitlements - <app>` shows whether a built app carries the exception.

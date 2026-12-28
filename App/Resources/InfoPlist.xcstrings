@@ -146,6 +146,36 @@
         }
       }
     },
+    "NSDownloadsFolderUsageDescription" : {
+      "comment" : "Privacy - Downloads Folder Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver Audio Split schaut in deinen Ordner „Downloads“, um dir zu sagen, wenn ein Download fertig ist, zum Beispiel „Download abgeschlossen: Bericht.pdf“, und um den neuesten zu öffnen, wenn du es möchtest. Die App schaut nur: Dateien werden nie geändert, gespeichert oder gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "VoiceOver Audio Split looks in your Downloads folder to tell you when a download has finished, for example “Download finished: Report.pdf”, and to open the newest download when you ask. It only looks: files are never changed, stored or sent."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver Audio Split mira en tu carpeta Descargas para avisarte cuando termina una descarga, por ejemplo “Descarga terminada: Informe.pdf”, y para abrir la descarga más reciente cuando lo pides. Solo mira: los archivos nunca se cambian, se guardan ni se envían."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver Audio Split regarde dans votre dossier Téléchargements pour vous dire quand un téléchargement est terminé, par exemple « Téléchargement terminé : Rapport.pdf », et pour ouvrir le plus récent quand vous le demandez. Il ne fait que regarder : les fichiers ne sont jamais modifiés, conservés ni envoyés."
+          }
+        }
+      }
+    },
     "NSMicrophoneUsageDescription" : {
       "comment" : "Privacy - Microphone Usage Description",
       "extractionState" : "extracted_with_value",

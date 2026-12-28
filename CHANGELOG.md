@@ -10,6 +10,7 @@ On 28 December 2026, after 1.4.11 had put the automatic descriptions right, the 
   - On nearly every button, dialog and window the writing can be read. The model answers freely there, as before, and is given the words.
   - Where it can't be read, the model only says what it sees. The words that can be read are added, or that the writing is too small.
 - **Questions about writing that can't be read are answered honestly.** The app says what it can read, or that the writing is too small and to make the picture larger. It tells such a question from one about colors, people or places, which the model answers as before. That was right for all 28 questions it was tried with, in four languages.
+- **The photo you are on is described, never the whole grid.** The log of the developer's Mac showed the VoiceOver cursor on Photos' grid as a whole: the app found the photo in the middle of it, and then took a picture of everything, 1093 by 982 points instead of 203 by 305. A description of that sounds like none of the photos. This has been so since 1.4.7, and may well be part of the random descriptions reported for 1.4.10. A picture now counts when it is about as wide or as high as the cursor, or in a single cell, link or button.
 - **Only the AI on this Mac is asked differently.** With an Anthropic key and Claude chosen, nothing has changed. Identifying money has not changed either.
 - **For whoever works on the app:** `--check-ai` of a Debug build now also has a readable and a tiny sign described, and asks two questions about each.
 

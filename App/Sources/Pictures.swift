@@ -50,6 +50,9 @@ enum Pictures {
     /// The controls that can hold a picture, or be one under another role.
     static let holders: Set<String> = [kAXCellRole, kAXGroupRole, "AXLink", kAXButtonRole]
 
+    /// Of those, the ones that are one item. A group can be a whole window of photos.
+    static let singleItems: Set<String> = [kAXCellRole, "AXLink", kAXButtonRole]
+
     /// Of a holder, this many parts are looked at (a group can hold hundreds); of a list,
     /// where the pictures are the parts themselves, more.
     static let mostParts = 24
@@ -96,6 +99,18 @@ enum Pictures {
             if let frame = looks.frame(part) ?? looks.frame(element), isPictureSized(frame.size) { return (part, frame) }
         }
         return nil
+    }
+
+    /// Whether the VoiceOver cursor is on the picture found in its middle, and not on
+    /// something that has it among many: on Photos' grid as a whole, the photo in the
+    /// middle was found, and then the whole grid was described as if it were that photo
+    /// (28 December 2026). A picture is as wide or as high as the cursor on it, or nearly:
+    /// in a link just around it, in a row beside its text, in a card above it. In what is
+    /// one item by its `role` (a cell, a link) it may also be smaller.
+    static func isOn(_ picture: CGRect, cursor: CGRect, in role: @autoclosure () -> String) -> Bool {
+        let seen = picture.intersection(cursor)
+        guard !seen.isNull, cursor.width > 0, cursor.height > 0 else { return false }
+        return seen.width >= cursor.width * 0.6 || seen.height >= cursor.height * 0.6 || singleItems.contains(role())
     }
 
     // MARK: - Telling two pictures apart by how they look

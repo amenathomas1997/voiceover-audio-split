@@ -119,6 +119,23 @@ final class PicturesTests: XCTestCase {
         XCTAssertEqual(find(in: cell, at: middle(text))?.name, "photo", "the icon before it is passed over")
     }
 
+    /// As in the log of 28 December 2026: the cursor was on Photos' whole grid, and the
+    /// photo in its middle was announced with a description of all of it.
+    func testThePhotoInTheMiddleOfAGridIsNotWhatTheCursorIsOn() {
+        let photo = CGRect(x: 645, y: 340, width: 203, height: 305), grid = CGRect(x: 200, y: 0, width: 1093, height: 982)
+        for role in [kAXGroupRole, kAXListRole, kAXImageRole] { XCTAssertFalse(Pictures.isOn(photo, cursor: grid, in: role), role) }
+        XCTAssertTrue(Pictures.isOn(photo, cursor: photo, in: kAXImageRole))
+        XCTAssertTrue(Pictures.isOn(photo, cursor: photo.insetBy(dx: -6, dy: -30), in: kAXGroupRole), "a frame and a caption around it")
+        // Photos' large view: the photo is larger than the group the cursor is on.
+        XCTAssertTrue(Pictures.isOn(CGRect(x: 156, y: 71, width: 1200, height: 720), cursor: CGRect(x: 613, y: 123, width: 501, height: 668), in: kAXGroupRole))
+        // A thumbnail in a row, and a photo above its text.
+        XCTAssertTrue(Pictures.isOn(CGRect(x: 0, y: 0, width: 80, height: 80), cursor: CGRect(x: 0, y: 0, width: 900, height: 90), in: kAXGroupRole))
+        XCTAssertTrue(Pictures.isOn(CGRect(x: 0, y: 0, width: 300, height: 200), cursor: CGRect(x: 0, y: 0, width: 300, height: 700), in: kAXGroupRole))
+        // One item with a small photo beside much text still counts.
+        XCTAssertTrue(Pictures.isOn(CGRect(x: 420, y: 0, width: 120, height: 120), cursor: CGRect(x: 0, y: 0, width: 540, height: 300), in: kAXCellRole))
+        XCTAssertFalse(Pictures.isOn(photo, cursor: CGRect(x: 2000, y: 0, width: 100, height: 100), in: kAXCellRole), "somewhere else")
+    }
+
     func testAListGivesOnlyThePhotoUnderTheCursor() {
         let first = CGRect(x: 0, y: 0, width: 300, height: 200), second = CGRect(x: 320, y: 0, width: 300, height: 200)
         let section = Thing(role: kAXListRole, saidAs: "section", frame: CGRect(x: 0, y: 0, width: 620, height: 200),

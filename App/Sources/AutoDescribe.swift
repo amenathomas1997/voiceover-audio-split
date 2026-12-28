@@ -125,7 +125,7 @@ enum AutoDescribe {
     private static func describe(_ picture: Found, landed: Date) {
         let key = picture.key
         let known = cache[key]
-        log("Auto describe: a picture of \(Int(picture.frame.width)) by \(Int(picture.frame.height)) points under the cursor.")
+        log("Auto describe: a picture of \(Int(picture.frame.width)) by \(Int(picture.frame.height)) points under a cursor of \(Int(picture.cursor.width)) by \(Int(picture.cursor.height)).")
         work = Task {
             do {
                 // The picture is of the place the key was made for: the cursor isn't asked
@@ -293,7 +293,8 @@ enum AutoDescribe {
     /// not each time the resting cursor is looked at again (`known`).
     private static func picture(at element: AXUIElement, cursor: CGRect, known: Found?) -> Found? {
         let pid = AX.pid(element)
-        guard pid != getpid(), let found = Pictures.find(in: element, at: CGPoint(x: cursor.midX, y: cursor.midY), by: asking) else { return nil }
+        guard pid != getpid(), let found = Pictures.find(in: element, at: CGPoint(x: cursor.midX, y: cursor.midY), by: asking),
+              Pictures.isOn(found.frame, cursor: cursor, in: AX.string(element, kAXRoleAttribute)) else { return nil }
         let key = key(pid: pid, frame: found.frame, name: AX.text(found.image))
         let actions = known?.key == key ? known?.actions : nil
         return Found(key: key, frame: found.frame, cursor: cursor, actions: actions ?? self.actions(of: found.image, under: element))

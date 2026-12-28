@@ -50,6 +50,7 @@ enum AutoDescribe {
             source.setEventHandler { check() }
             source.resume()
             timer = source
+            PictureWords.reader.prepare()
         } else if !on, let running = timer {
             running.cancel()
             timer = nil
@@ -143,14 +144,14 @@ enum AutoDescribe {
                     queue.async { finish(known.text, for: picture) }
                     return
                 }
-                let (text, seen) = try await steady(first, again: { try await ScreenPicture.taken(of: picture.cursor) },
-                                                    fingerprint: Pictures.fingerprint) { try await words(for: $0) }
+                let (words, seen) = try await steady(first, again: { try await ScreenPicture.taken(of: picture.cursor) },
+                                                    fingerprint: Pictures.fingerprint) { try await Self.words(for: $0) }
                 try await wait(until: soonest, after: landed)
                 guard await stillThere(picture) else { return }
                 queue.async {
-                    remember(text, look: seen, for: key)
+                    if words.isComplete { remember(words.text, look: seen, for: key) }
                     log(String(format: "Auto describe: ready %.1f seconds after the cursor landed.", Date().timeIntervalSince(landed)))
-                    finish(text, for: picture)
+                    finish(words.text, for: picture)
                 }
             } catch is CancellationError {
                 // The cursor moved on.
@@ -217,9 +218,9 @@ enum AutoDescribe {
     /// Once the words are there, one last look makes sure that they are about what is there
     /// now: a grid that scrolls late put another photo in the same place.
     /// Returns the words and how the picture they are about looked.
-    static func steady<Picture: Sendable>(_ first: Picture, lookAgainAfter: TimeInterval = lookAgainAfter,
+    static func steady<Picture: Sendable, Answer: Sendable>(_ first: Picture, lookAgainAfter: TimeInterval = lookAgainAfter,
                                           again: () async throws -> Picture, fingerprint: (Picture) -> [UInt8]?,
-                                          words: @escaping @Sendable (Picture) async throws -> String) async throws -> (words: String, look: [UInt8]) {
+                                          words: @escaping @Sendable (Picture) async throws -> Answer) async throws -> (words: Answer, look: [UInt8]) {
         var look = fingerprint(first) ?? []
         let asked = OSAllocatedUnfairLock(initialState: Task { try await words(first) })
         return try await withTaskCancellationHandler {
@@ -272,11 +273,19 @@ enum AutoDescribe {
 
     /// What is said about a picture: what the model sees in it, and beside that its writing,
     /// read by something that doesn't make words up (PictureWords.swift).
-    static func words(for picture: CGImage) async throws -> String {
+    static func words(for picture: CGImage) async throws -> Words {
         let plain = ScreenPicture.plain(picture)
-        async let lines = PictureWords.read(plain)
+        async let reading = PictureWords.reader.read(plain)
         let seen = try await OnDeviceAI.look(at: plain, asking: prompt)
-        return PictureWords.said(scene: seen.scene, hasWriting: seen.hasWriting, lines: await lines)
+        let lines = await reading
+        return Words(text: PictureWords.said(scene: seen.scene, hasWriting: seen.hasWriting, lines: lines ?? []), isComplete: lines != nil || !seen.hasWriting)
+    }
+
+    /// What is said about a picture, and whether its writing could be read. If not, it is
+    /// said but not remembered: the next time on that picture it is read.
+    struct Words: Sendable {
+        var text: String
+        var isComplete: Bool
     }
 
     /// The picture under the cursor, when `element` is the control in its middle: what

@@ -2,6 +2,7 @@
 // lands, and say afterwards what can be done with the picture (28 December 2026). The
 // model and the screen are never asked here: made-up ones stand in for them.
 
+import os
 import XCTest
 @testable import VoiceOverAudioSplit
 
@@ -197,6 +198,40 @@ final class QuickerPicturesTests: XCTestCase {
         }
         XCTAssertEqual(PictureWords.recognize(try sign(36)).filter(\.isClear).map(\.text), ["PLEASE KNOCK"])
         XCTAssertEqual(PictureWords.recognize(try sign(5)).filter(\.isClear), [])
+    }
+
+    /// Getting ready took 24 seconds the first time; the first photos waited for it.
+    func testNothingWaitsForATextReaderThatIsGettingReady() async throws {
+        let picture = try XCTUnwrap(PictureWords.sample())
+        let hold = DispatchSemaphore(value: 0), asked = OSAllocatedUnfairLock(initialState: 0)
+        let found = line("Ready")
+        let reader = PictureWords.Reader { _ in
+            asked.withLock { $0 += 1 }
+            hold.wait()
+            return [found]
+        }
+        let began = Date()
+        for _ in 1...3 {
+            let words = await reader.read(picture)
+            XCTAssertNil(words, "not read, which is not the same as none")
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(began), 0.5)
+        hold.signal()
+        for _ in 0..<200 where !reader.isReady { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertTrue(reader.isReady)
+        XCTAssertEqual(asked.withLock { $0 }, 1, "got ready once, not for each photo")
+        hold.signal()
+        let words = await reader.read(picture)
+        XCTAssertEqual(words, [found])
+        // Ready, but slow for once.
+        let late = Date(), none = await reader.read(picture, within: 0.1)
+        XCTAssertNil(none)
+        XCTAssertLessThan(Date().timeIntervalSince(late), 1)
+        hold.signal()
+    }
+
+    func testTheWordItGetsReadyWithCanBeRead() throws {
+        XCTAssertEqual(PictureWords.recognize(try XCTUnwrap(PictureWords.sample())).filter(\.isClear).map(\.text), ["Ready"])
     }
 
     // MARK: What can be done with the picture

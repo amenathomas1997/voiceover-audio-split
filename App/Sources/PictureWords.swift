@@ -8,7 +8,9 @@
 // themselves, and only from letters large enough for it to be right.
 
 import CoreGraphics
+import CoreText
 import Foundation
+import os
 import Vision
 
 enum PictureWords {
@@ -48,16 +50,66 @@ enum PictureWords {
         return PictureActions.announcement(scene, then: taken < lines.count ? String(localized: "It says: \(text), and more.") : String(localized: "It says: \(text)."))
     }
 
-    /// The writing in `picture`, or nothing when that takes longer than `limit`: the first
-    /// time after macOS has put it away, recognition can take many seconds to get ready,
-    /// and the description is worth more than the wait. It is ready for the next picture.
-    static func read(_ picture: CGImage, within limit: TimeInterval = 2) async -> [Line] {
-        do {
-            return try await TimeLimit.wait(seconds: limit) { recognize(picture) }
-        } catch is TimeLimit.Passed {
-            log("Auto describe: reading the writing took more than \(Int(limit)) seconds, so it was left out.")
-        } catch {}
-        return []
+    static let reader = Reader(recognize: recognize)
+
+    /// macOS' text recognition, which has to be got ready. The first time in an app that
+    /// took 24 seconds on the Mac this was found on: each photo waited two seconds for it,
+    /// and then went without its writing (28 December 2026). So it is got ready as soon as
+    /// automatic descriptions are on, and nothing waits for it until it is.
+    final class Reader: @unchecked Sendable {
+        private enum State { case asleep, waking, ready }
+        private let state = OSAllocatedUnfairLock(initialState: State.asleep)
+        private let recognize: @Sendable (CGImage) -> [Line]
+
+        init(recognize: @escaping @Sendable (CGImage) -> [Line]) { self.recognize = recognize }
+
+        var isReady: Bool { state.withLock { $0 == .ready } }
+
+        /// Gets it ready in the background, once. A word is read for that, since a picture
+        /// without one leaves half of it unprepared.
+        func prepare() {
+            let first = state.withLock { state -> Bool in
+                guard state == .asleep else { return false }
+                state = .waking
+                return true
+            }
+            guard first else { return }
+            DispatchQueue.global(qos: .utility).async { [self] in
+                let began = Date()
+                if let word = PictureWords.sample() { _ = recognize(word) }
+                state.withLock { $0 = .ready }
+                log(String(format: "Auto describe: the text reader is ready, after %.1f seconds.", Date().timeIntervalSince(began)))
+            }
+        }
+
+        /// The writing in `picture`. Nil when it could not be read in time or at all yet,
+        /// which is not the same as none.
+        func read(_ picture: CGImage, within limit: TimeInterval = 1) async -> [Line]? {
+            guard isReady else {
+                prepare()
+                log("Auto describe: the text reader isn't ready yet, so any writing was left out.")
+                return nil
+            }
+            do {
+                return try await TimeLimit.wait(seconds: limit) { [recognize] in recognize(picture) }
+            } catch is TimeLimit.Passed {
+                log(String(format: "Auto describe: reading the writing took more than %.1f seconds, so it was left out.", limit))
+            } catch {}
+            return nil
+        }
+    }
+
+    /// A word on white, to get the recognition ready with.
+    static func sample() -> CGImage? {
+        guard let context = CGContext(data: nil, width: 240, height: 80, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue) else { return nil }
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 240, height: 80))
+        let font = CTFontCreateWithName("Helvetica-Bold" as CFString, 36, nil)
+        let word = NSAttributedString(string: "Ready", attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+        context.textPosition = CGPoint(x: 40, y: 26)
+        CTLineDraw(CTLineCreateWithAttributedString(word), context)
+        return context.makeImage()
     }
 
     static func recognize(_ picture: CGImage) -> [Line] {

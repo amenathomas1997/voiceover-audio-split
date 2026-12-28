@@ -112,7 +112,7 @@ enum PictureWords {
         return context.makeImage()
     }
 
-    static func recognize(_ picture: CGImage) -> [Line] {
+    @Sendable static func recognize(_ picture: CGImage) -> [Line] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true

@@ -193,16 +193,34 @@ enum ScreenPicture {
     /// with the words "It is what my VoiceOver cursor is on". Now VoiceOver is asked
     /// whatever it was asked lately, and with no cursor nothing is taken and nothing sent.
     static func underVoiceOverCursor(leavesTheMac: Bool = false) async throws -> Data {
-        let content: SCShareableContent
-        do {
-            content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        } catch {
-            throw Failure(message: String(localized: "Allow screen recording for VoiceOver Audio Split in System Settings, Privacy and Security, Screen and System Audio Recording. Then try again."))
-        }
+        let content = try await onScreen()
         let cursor = await Task.detached { leavesTheMac ? VoiceOverText.cursorBoundsNow() : VoiceOverText.cursorBounds() }.value
         if leavesTheMac, !maySend(cursor: cursor, voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled) {
             throw Failure(message: String(localized: "VoiceOver's cursor couldn't be found, so no picture was taken and nothing was sent. Try again in a moment."))
         }
+        let image = try await taken(of: cursor, from: content)
+        guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+            throw Failure(message: String(localized: "Couldn't capture the screen."))
+        }
+        return png
+    }
+
+    /// What is on the screen, to take pictures of. Fails without the permission for it.
+    private static func onScreen() async throws -> SCShareableContent {
+        do {
+            return try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        } catch {
+            throw Failure(message: String(localized: "Allow screen recording for VoiceOver Audio Split in System Settings, Privacy and Security, Screen and System Audio Recording. Then try again."))
+        }
+    }
+
+    /// A picture of the place the cursor is at, for a picture that stays on the Mac: as it
+    /// is, not made into a PNG to be read again.
+    static func taken(of cursor: CGRect) async throws -> CGImage {
+        try await taken(of: cursor, from: try await onScreen())
+    }
+
+    private static func taken(of cursor: CGRect?, from content: SCShareableContent) async throws -> CGImage {
         // VoiceOver reports top-left based screen coordinates, like ScreenCaptureKit.
         let display = content.displays.first { cursor.map($0.frame.intersects) ?? false }
             ?? content.displays.first { $0.displayID == CGMainDisplayID() } ?? content.displays.first
@@ -222,11 +240,7 @@ enum ScreenPicture {
         let me = ProcessInfo.processInfo.processIdentifier
         let filter = SCContentFilter(display: display, excludingApplications: content.applications.filter { $0.processID == me },
                                      exceptingWindows: [])
-        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
-        guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-            throw Failure(message: String(localized: "Couldn't capture the screen."))
-        }
-        return png
+        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
     }
 
     /// The pixel scale of one display (2 for most Retina screens), not just the main one.

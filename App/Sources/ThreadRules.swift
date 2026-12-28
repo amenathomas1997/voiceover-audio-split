@@ -89,28 +89,51 @@ enum TimeLimit {
     /// The result of `work`, or `Passed` thrown once `seconds` have gone by. The work is
     /// cancelled then but not waited for, so work that takes no notice of being cancelled
     /// can't hold its caller. (A task group would wait for it.)
+    ///
+    /// When the caller itself is cancelled, the work is cancelled with it and the caller
+    /// goes on at once. (It used not to be: the model on this Mac went on describing a
+    /// picture the cursor had left, and the next one waited behind it, up to a second.)
     static func wait<T: Sendable>(seconds: TimeInterval, for work: @escaping @Sendable () async throws -> T) async throws -> T {
         let answered = OSAllocatedUnfairLock(initialState: false)
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
-            let finish: @Sendable (Result<T, Error>) -> Void = { result in
-                let first = answered.withLock { was -> Bool in
-                    defer { was = true }
-                    return !was
+        // What to do when the caller is cancelled, once there is something to do.
+        let stop = OSAllocatedUnfairLock<(cancelled: Bool, act: (@Sendable () -> Void)?)>(initialState: (false, nil))
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
+                let finish: @Sendable (Result<T, Error>) -> Void = { result in
+                    let first = answered.withLock { was -> Bool in
+                        defer { was = true }
+                        return !was
+                    }
+                    if first { continuation.resume(with: result) }
                 }
-                if first { continuation.resume(with: result) }
-            }
-            let task = Task {
-                do {
-                    finish(.success(try await work()))
-                } catch {
-                    finish(.failure(error))
+                let task = Task {
+                    do {
+                        finish(.success(try await work()))
+                    } catch {
+                        finish(.failure(error))
+                    }
                 }
+                let clock = Task {
+                    do { try await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000)) } catch { return }
+                    task.cancel()
+                    finish(.failure(Passed()))
+                }
+                let act: @Sendable () -> Void = {
+                    task.cancel()
+                    clock.cancel()
+                    finish(.failure(CancellationError()))
+                }
+                let already = stop.withLock { state -> Bool in
+                    state.act = act
+                    return state.cancelled
+                }
+                if already { act() }
             }
-            Task {
-                try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
-                task.cancel()
-                finish(.failure(Passed()))
-            }
+        } onCancel: {
+            stop.withLock { state -> (@Sendable () -> Void)? in
+                state.cancelled = true
+                return state.act
+            }?()
         }
     }
 }

@@ -387,6 +387,28 @@
         }
       }
     },
+    "%@ describes it in more detail, and you can ask about it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ beschreibt es ausführlicher, und du kannst Fragen dazu stellen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ la describe con más detalle, y puedes hacer preguntas sobre ella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ la décrit plus en détail, et vous pouvez poser des questions dessus."
+          }
+        }
+      }
+    },
     "%@ disconnected" : {
       "localizations" : {
         "de" : {
@@ -8560,28 +8582,6 @@
         }
       }
     },
-    "After VoiceOver rests on a picture for a second, the AI on this Mac describes it, so you can go through photos quickly. Pictures are never sent anywhere for this. Needs screen recording permission." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn VoiceOver eine Sekunde auf einem Bild bleibt, beschreibt es die KI auf diesem Mac, damit du schnell durch deine Fotos gehen kannst. Bilder werden dafür nie irgendwohin gesendet. Braucht die Berechtigung für Bildschirmaufnahmen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuando VoiceOver se queda un segundo en una imagen, la IA de esta Mac la describe, para que puedas recorrer tus fotos rápido. Para esto, las imágenes nunca se envían a ningún sitio. Necesita el permiso de grabación de pantalla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quand VoiceOver reste une seconde sur une image, l'IA de ce Mac la décrit, pour parcourir vos photos rapidement. Pour cela, les images ne sont jamais envoyées nulle part. Nécessite l'autorisation d'enregistrement de l'écran."
-          }
-        }
-      }
-    },
     "After a change that could stop you hearing your Mac, such as the output device, one-ear mode, the volume limit or the hearing profile, the app asks whether to keep it. If you don't answer within a minute, it goes back by itself." : {
       "localizations" : {
         "de" : {
@@ -8622,6 +8622,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Après une pause, VoiceOver peut ajouter un conseil, par exemple comment appuyer sur un bouton. Une fois que vous êtes à l'aise, vous pouvez désactiver les conseils dans Utilitaire VoiceOver, sous Verbosité."
+          }
+        }
+      }
+    },
+    "After an automatic description, say what you can do with the picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach einer automatischen Beschreibung sagen, was du mit dem Bild tun kannst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de una descripción automática, decir qué puedes hacer con la imagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après une description automatique, dire ce que vous pouvez faire avec l'image"
           }
         }
       }
@@ -49989,6 +50011,28 @@
         }
       }
     },
+    "The AI on this Mac starts describing a picture as soon as VoiceOver lands on it, so you can go through photos quickly. Pictures are never sent anywhere for this. Needs screen recording permission." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI auf diesem Mac beginnt mit der Beschreibung eines Bildes, sobald VoiceOver darauf landet, damit du schnell durch deine Fotos gehen kannst. Bilder werden dafür nie irgendwohin gesendet. Braucht die Berechtigung für Bildschirmaufnahmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA de esta Mac empieza a describir una imagen en cuanto VoiceOver llega a ella, para que puedas recorrer tus fotos rápido. Para esto, las imágenes nunca se envían a ningún sitio. Necesita el permiso de grabación de pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'IA de ce Mac commence à décrire une image dès que VoiceOver arrive dessus, pour parcourir vos photos rapidement. Pour cela, les images ne sont jamais envoyées nulle part. Nécessite l'autorisation d'enregistrement de l'écran."
+          }
+        }
+      }
+    },
     "The AI on this Mac took too long to answer, so I stopped waiting. Try again." : {
       "localizations" : {
         "de" : {
@@ -57315,6 +57359,50 @@
         }
       }
     },
+    "VO Command Space has actions: %@, and more." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Befehl Leertaste bietet Aktionen: %@ und weitere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Comando Espacio tiene acciones: %@ y más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Commande Espace propose des actions : %@, et d'autres."
+          }
+        }
+      }
+    },
+    "VO Command Space has actions: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Befehl Leertaste bietet Aktionen: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Comando Espacio tiene acciones: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Commande Espace propose des actions : %@."
+          }
+        }
+      }
+    },
     "VO Command T" : {
       "localizations" : {
         "de" : {
@@ -58173,6 +58261,28 @@
         }
       }
     },
+    "VO Shift M opens its menu." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Umschalt M öffnet sein Menü."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Mayúsculas M abre su menú."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Maj M ouvre son menu."
+          }
+        }
+      }
+    },
     "VO Shift M opens the shortcut menu for the item in the VoiceOver cursor. It's like a right-click." : {
       "localizations" : {
         "de" : {
@@ -58235,6 +58345,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VO Espace"
+          }
+        }
+      }
+    },
+    "VO Space presses it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Leertaste drückt es."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Espacio la pulsa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Espace appuie dessus."
           }
         }
       }

@@ -418,6 +418,8 @@ final class Preferences: ObservableObject {
     @Published var aiProvider: String { didSet { save(aiProvider, "aiProvider") } }
     /// Describe a picture by itself when the VoiceOver cursor rests on it, on the Mac only.
     @Published var autoDescribeImages: Bool { didSet { save(autoDescribeImages, "autoDescribeImages") } }
+    /// After an automatic description, what can be done with the picture is said too.
+    @Published var sayPictureActions: Bool { didSet { save(sayPictureActions, "sayPictureActions") } }
     /// Include the microphone in screen recordings.
     @Published var recordMicrophone: Bool { didSet { save(recordMicrophone, "recordMicrophone") } }
     /// Hearing profile: shape each ear's sound to a hearing loss.
@@ -532,6 +534,7 @@ final class Preferences: ObservableObject {
         confirmSoundChanges = store.object(forKey: "confirmSoundChanges") as? Bool ?? true
         aiProvider = store.string(forKey: "aiProvider") ?? AIProvider.onDevice.rawValue
         autoDescribeImages = store.bool(forKey: "autoDescribeImages")
+        sayPictureActions = store.object(forKey: "sayPictureActions") as? Bool ?? true
         // Off until chosen: a recording that includes your voice is something to ask for.
         recordMicrophone = store.object(forKey: "recordMicrophone") as? Bool ?? false
         hearingProfileOn = store.bool(forKey: "hearingProfileOn")

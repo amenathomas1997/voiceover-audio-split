@@ -10,6 +10,7 @@
 		016A7C9AB1441DDEAB4245A8 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D172FE1FD9DE805D1234180C /* Localizable.xcstrings */; };
 		029B9C3C70C777063C0625EA /* HearingAndCaptionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13BDE36BD45602ABB03D1F50 /* HearingAndCaptionsTests.swift */; };
 		056F1D7EDACA6A857DD63617 /* HeadsetMicrophoneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35A9C4007AB3BDE38C65C5FA /* HeadsetMicrophoneTests.swift */; };
+		065213E54AF2C866DBB0174D /* QuickerPicturesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12315DE0103169797E9CC754 /* QuickerPicturesTests.swift */; };
 		0697980EA9AE5E34D0EAA22C /* PicturesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE6914439D7E36E1A81DF4D1 /* PicturesTests.swift */; };
 		0A1FD19BF9780FD08F310972 /* Mixer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 712B0A64C8C45245EEDA2DCD /* Mixer.swift */; };
 		0B80984CBE6B4B477D930BE1 /* WindowSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1EFD958D4AD648A8C7C58C2 /* WindowSwitcher.swift */; };
@@ -95,6 +96,7 @@
 		AA880813C5DB74838B44E85C /* StuckAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D7274E5A9AE0C3B3BD86F /* StuckAppTests.swift */; };
 		AADF8CDB93933EF7E0556B8E /* ClipboardHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75D92429728E66A9F39CE2C8 /* ClipboardHistory.swift */; };
 		AF400CE681BFA1B81DE595FE /* MicrophoneTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E78D94DD2C37BB28D2452B8 /* MicrophoneTap.swift */; };
+		B35481BCB2F66DD4D7895244 /* PictureActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1183E23E09D6C3B70191E6B8 /* PictureActions.swift */; };
 		B4C472D6599B7D2958FB9560 /* Commands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2903F36A41CAE18B15E34E70 /* Commands.swift */; };
 		BE4ECA4B1CFB6123DD2E1042 /* DoItForMe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86869C904A7EDF0B72C0C829 /* DoItForMe.swift */; };
 		C0A1CC698A6A2BA7AD8F863F /* LessonsExtraTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE9C752C304C17A2D36E1B09 /* LessonsExtraTests.swift */; };
@@ -134,6 +136,8 @@
 		05C29D7FBDD24D2A82AF6D9C /* compileTranslationTable.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = compileTranslationTable.c; sourceTree = "<group>"; };
 		0B65139BFCC75912B4B05F59 /* Lessons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lessons.swift; sourceTree = "<group>"; };
 		0CB68A11755ECA695C614CED /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1183E23E09D6C3B70191E6B8 /* PictureActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureActions.swift; sourceTree = "<group>"; };
+		12315DE0103169797E9CC754 /* QuickerPicturesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickerPicturesTests.swift; sourceTree = "<group>"; };
 		12C566C892F028DB4224A4B4 /* LowVision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LowVision.swift; sourceTree = "<group>"; };
 		138FF38F0FC6D5C48B46A045 /* internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = internal.h; sourceTree = "<group>"; };
 		13BDE36BD45602ABB03D1F50 /* HearingAndCaptionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HearingAndCaptionsTests.swift; sourceTree = "<group>"; };
@@ -304,6 +308,7 @@
 				D37C15332A9E6EFAC2B8F1EF /* OnDeviceAI.swift */,
 				D29ED521B579066681EE7B99 /* Palette.swift */,
 				E3044A35D44699F8B35861E8 /* PermissionsSection.swift */,
+				1183E23E09D6C3B70191E6B8 /* PictureActions.swift */,
 				E42206995DD72A878D9262C2 /* Pictures.swift */,
 				41718968341F2C831BA48924 /* Practice.swift */,
 				C852C0F40A20291624C9ADE7 /* Preferences.swift */,
@@ -377,6 +382,7 @@
 				EB801A5DFF2869EE2218A6C1 /* MeetingHelpersTests.swift */,
 				C82E0A5758B33BE20E8FC932 /* PicturesForTheEye.swift */,
 				EE6914439D7E36E1A81DF4D1 /* PicturesTests.swift */,
+				12315DE0103169797E9CC754 /* QuickerPicturesTests.swift */,
 				1601062720FEDF5A0A270648 /* QuietTestRun.swift */,
 				2DE659D81B360C6A1AB5C247 /* SettingsTests.swift */,
 				5A1D7274E5A9AE0C3B3BD86F /* StuckAppTests.swift */,
@@ -535,6 +541,7 @@
 				52E2AE8DC0DF3B2B0435E8C0 /* MeetingHelpersTests.swift in Sources */,
 				D32966B1300F5F8AF1D367C9 /* PicturesForTheEye.swift in Sources */,
 				0697980EA9AE5E34D0EAA22C /* PicturesTests.swift in Sources */,
+				065213E54AF2C866DBB0174D /* QuickerPicturesTests.swift in Sources */,
 				7C7389CF0C6BEDCE431767C3 /* QuietTestRun.swift in Sources */,
 				4726A9B75F8E6F47A34CD136 /* SettingsTests.swift in Sources */,
 				AA880813C5DB74838B44E85C /* StuckAppTests.swift in Sources */,
@@ -592,6 +599,7 @@
 				3FEDEA0A4818B3F57EB564A2 /* OnDeviceAI.swift in Sources */,
 				E3D6E7F43E13E6E24D2FFCF5 /* Palette.swift in Sources */,
 				F813154EB01E6D59C3E4B688 /* PermissionsSection.swift in Sources */,
+				B35481BCB2F66DD4D7895244 /* PictureActions.swift in Sources */,
 				267AC65A86C0AAB2A17B55DE /* Pictures.swift in Sources */,
 				4D308CBB80FC0103B6D01871 /* Practice.swift in Sources */,
 				D89170B4CCBFA1F16381320F /* Preferences.swift in Sources */,

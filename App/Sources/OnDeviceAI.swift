@@ -175,9 +175,16 @@ enum OnDeviceAI {
     for the Commands menu.
     """
 
+    /// The list of VoiceOver keys goes with questions, not with a picture to look at: it is
+    /// longer than all the rest together, and the model reads it before it begins (about a
+    /// fifth of a second for each picture). A question asked about the picture afterwards has it.
+    static func instructions(_ system: String, for messages: [[String: Any]]) -> String {
+        messages.last.map(Claude.hasImage) == true ? system : system + "\n\n" + voiceOverKeys
+    }
+
     /// Answers a conversation on the Mac, in the same shape Claude.send returns.
     static func send(_ messages: [[String: Any]], system: String) async throws -> (content: [Any], text: String) {
-        let text = try await respond(parts(of: messages), instructions: system + "\n\n" + voiceOverKeys)
+        let text = try await respond(parts(of: messages), instructions: instructions(system, for: messages))
         return ([["type": "text", "text": text]], text)
     }
 
@@ -209,6 +216,9 @@ enum OnDeviceAI {
                 let reply = try await TimeLimit.wait(seconds: answerLimit) { try await session.respond(to: prompt).content }
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 return reply.isEmpty ? String(localized: "No answer was returned.") : reply
+            } catch is CancellationError {
+                // Not a failure: nobody waits for this answer any more.
+                throw CancellationError()
             } catch is TimeLimit.Passed {
                 log("On-device AI gave no answer in \(Int(answerLimit)) seconds.")
                 throw Claude.Failure(message: String(localized: "The AI on this Mac took too long to answer, so I stopped waiting. Try again."))

@@ -1,13 +1,20 @@
-// AutoDescribe.swift — describe images automatically: when the VoiceOver cursor rests on
-// a picture for a second (a photo in Photos, an image on a web page), the AI on this Mac
-// describes it, without a key press. It makes going through a photo album much quicker.
-// Only the on-device model is used, so pictures are never sent anywhere for this. Small
-// icons are skipped, a picture already described is repeated from memory when it still
-// looks the same, and moving on before a description is ready cancels it. What counts as
-// a picture, and as the same picture, is in Pictures.swift.
+// AutoDescribe.swift — describe images automatically: when the VoiceOver cursor lands on
+// a picture (a photo in Photos, an image on a web page), the AI on this Mac describes it,
+// without a key press, and then says what can be done with it (PictureActions.swift). It
+// makes going through a photo album much quicker. Only the on-device model is used, so
+// pictures are never sent anywhere for this. Small icons are skipped, a picture already
+// described is repeated from memory when it still looks the same, and moving on before a
+// description is ready cancels it. What counts as a picture, and as the same picture, is
+// in Pictures.swift.
+//
+// The work starts the moment the cursor lands. Until 28 December 2026 the cursor had to
+// rest for a second first, and only then was the picture taken and the model asked, which
+// takes about another second: more than half of the time was waiting for nothing. What
+// the rest was good for, a picture that was still sliding or fading in, is now seen to by
+// a second look while the model is at work (`steady`).
 
 import AppKit
-import ImageIO
+import os
 
 enum AutoDescribe {
     private static let queue = DispatchQueue(label: "VoiceOverAudioSplit.auto-describe")
@@ -24,8 +31,13 @@ enum AutoDescribe {
     /// The description being worked on, cancelled when the cursor moves on.
     nonisolated(unsafe) private static var work: Task<Void, Never>?
 
-    /// How long the cursor rests on a picture before it's described.
-    static let delay: TimeInterval = 1
+    /// Nothing is said sooner than this after the cursor landed, however quickly it is
+    /// known (a picture from memory): someone moving fast is not talked to at every step.
+    static let soonest: TimeInterval = 0.5
+    /// While the model works, the picture is looked at again after this long, and as many
+    /// times as it goes on changing, up to `mostLooks` looks in all.
+    static let lookAgainAfter: TimeInterval = 0.3
+    static let mostLooks = 4
     /// Smaller than this (in points, either way) counts as an icon, not a picture.
     static let minimumSide = Pictures.minimumSide
 
@@ -53,15 +65,25 @@ enum AutoDescribe {
         "\(pid)|\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width)),\(Int(frame.height))|\(name)"
     }
 
+    /// A picture under the cursor.
+    private struct Found {
+        var key: String
+        var frame: CGRect
+        /// The cursor around it: what is pictured.
+        var cursor: CGRect
+        /// The names of what can be done with it, as macOS gives them.
+        var actions: [String]
+    }
+
     /// Where the cursor was at the last look, what was found there, and when that was asked.
-    nonisolated(unsafe) private static var lastLook: (bounds: CGRect, picture: (key: String, frame: CGRect)?, asked: Date)?
+    nonisolated(unsafe) private static var lastLook: (bounds: CGRect, picture: Found?, asked: Date)?
     /// With the cursor resting in one place, the app under it is asked again this often.
     static let askAgain: TimeInterval = 3
 
     /// What the cursor is on, asking the app under it only when the cursor has moved (or
     /// every few seconds while it rests): three times a second it was asked about the
     /// element, its role, its children and each child's role, moved or not.
-    private static func pictureUnderCursor() -> (key: String, frame: CGRect)? {
+    private static func pictureUnderCursor() -> Found? {
         guard let bounds = VoiceOverText.cursorBounds() else {
             lastLook = nil
             return nil
@@ -71,10 +93,10 @@ enum AutoDescribe {
         // Within the budget of the app under the cursor (see Sparing). While it rests, a
         // cursor that hasn't moved is still on what it was on, and one that has is looked
         // at again at the next check.
-        var found: (key: String, frame: CGRect)?
+        var found: Found?
         let target = NSWorkspace.shared.frontmostApplication.map { Sparing.key($0.processIdentifier) } ?? "nothing in front"
-        let middle = CGPoint(x: bounds.midX, y: bounds.midY)
-        guard Sparing.ask(target, { found = AX.element(atMiddleOf: bounds).flatMap { picture(at: $0, middle: middle) } }) else {
+        let known = lastLook?.picture
+        guard Sparing.ask(target, { found = AX.element(atMiddleOf: bounds).flatMap { picture(at: $0, cursor: bounds, known: known) } }) else {
             return lastLook.flatMap { $0.bounds == bounds ? $0.picture : nil }
         }
         lastLook = (bounds, found, now)
@@ -89,38 +111,47 @@ enum AutoDescribe {
             cancelWork()
             return
         }
-        let now = Date()
-        guard let current = candidate, current.key == picture.key else {
-            candidate = (picture.key, now)
+        if candidate?.key != picture.key {
             cancelWork()
-            return
+            candidate = (picture.key, Date())
         }
-        guard now.timeIntervalSince(current.since) >= delay, described != picture.key else { return }
+        guard let candidate, described != picture.key else { return }
         described = picture.key
+        describe(picture, landed: candidate.since)
+    }
+
+    /// On the queue: starts describing `picture`, which the cursor landed on at `landed`.
+    private static func describe(_ picture: Found, landed: Date) {
         let key = picture.key
         let known = cache[key]
         log("Auto describe: a picture of \(Int(picture.frame.width)) by \(Int(picture.frame.height)) points under the cursor.")
         work = Task {
             do {
-                let png = try await ScreenPicture.underVoiceOverCursor()
-                // The picture is taken where the cursor is now: if it has moved on since
-                // the check, this isn't the picture the key names.
-                guard !Task.isCancelled, stillOn(key), let image = cgImage(png) else { return }
-                let look = Pictures.fingerprint(of: image) ?? []
+                // The picture is of the place the key was made for: the cursor isn't asked
+                // for again, since by now it may be on the next one.
+                let first = try await ScreenPicture.taken(of: picture.cursor)
+                guard !Task.isCancelled else { return }
+                let look = Pictures.fingerprint(of: first) ?? []
                 // From memory only when it is the same picture to look at: another photo
                 // can stand in the same place under the same name.
                 if let known, Pictures.alike(known.look, look) {
                     log("Auto describe: said from memory.")
-                    queue.async { if candidate?.key == key { say(known.text) } }
+                    try await wait(until: soonest, after: landed)
+                    queue.async { finish(known.text, for: picture) }
                     return
                 }
-                let text = try await OnDeviceAI.respond([.text(prompt), .image(image)], instructions: Claude.system)
-                guard !Task.isCancelled else { return }
-                queue.async {
-                    remember(text, look: look, for: key)
-                    // Said only if the cursor is still on that picture.
-                    if candidate?.key == key { say(text) }
+                let (text, seen) = try await steady(first, again: { try await ScreenPicture.taken(of: picture.cursor) },
+                                                    fingerprint: Pictures.fingerprint) {
+                    try await OnDeviceAI.respond([.text(prompt), .image($0)], instructions: Claude.system)
                 }
+                try await wait(until: soonest, after: landed)
+                queue.async {
+                    remember(text, look: seen, for: key)
+                    log(String(format: "Auto describe: ready %.1f seconds after the cursor landed.", Date().timeIntervalSince(landed)))
+                    finish(text, for: picture)
+                }
+            } catch is CancellationError {
+                // The cursor moved on.
             } catch let failure as ScreenPicture.Failure {
                 queue.async {
                     guard !permissionWarned else { return }
@@ -131,9 +162,9 @@ enum AutoDescribe {
                 // The model declined, failed or gave no answer in time. Only logged, a
                 // failed description could not be told from something that isn't a
                 // picture. Said once per picture; the reason, once.
+                guard !Task.isCancelled else { return }
                 let reason = (error as? Claude.Failure)?.message
                 log("Auto describe failed: \(reason ?? error.localizedDescription)")
-                guard !Task.isCancelled else { return }
                 queue.async {
                     guard candidate?.key == key, let text = failureText(reason: reason, for: key) else { return }
                     say(text)
@@ -142,17 +173,75 @@ enum AutoDescribe {
         }
     }
 
+    /// On the queue: says a description, and what can be done with the picture. Only if
+    /// the cursor is still on it.
+    private static func finish(_ text: String, for picture: Found) {
+        guard candidate?.key == picture.key else { return }
+        guard Preferences.shared.sayPictureActions else { return say(text) }
+        let actions = PictureActions.sentences(for: .init(names: picture.actions), describeKey: PictureActions.describeKey)
+        say(PictureActions.announcement(text, then: actions))
+    }
+
+    /// The model's words for a picture that may still be sliding or fading in when it is
+    /// first taken. The model starts at once; meanwhile the picture is taken again, and if
+    /// it has changed, the model is asked afresh about the new one. When it holds still,
+    /// which is nearly always, that costs no time: the model takes longer than the look.
+    /// Returns the words and how the picture they are about looked.
+    static func steady<Picture: Sendable>(_ first: Picture, lookAgainAfter: TimeInterval = lookAgainAfter,
+                                          again: () async throws -> Picture, fingerprint: (Picture) -> [UInt8]?,
+                                          words: @escaping @Sendable (Picture) async throws -> String) async throws -> (words: String, look: [UInt8]) {
+        var look = fingerprint(first) ?? []
+        let asked = OSAllocatedUnfairLock(initialState: Task { try await words(first) })
+        return try await withTaskCancellationHandler {
+            for _ in 1..<mostLooks {
+                try? await Task.sleep(nanoseconds: UInt64(lookAgainAfter * 1_000_000_000))
+                // A second look that fails is no reason to give up the first.
+                guard !Task.isCancelled, let now = try? await again(), let newer = fingerprint(now),
+                      !Pictures.alike(look, newer) else { break }
+                look = newer
+                asked.withLock { old in
+                    old.cancel()
+                    old = Task { try await words(now) }
+                }
+            }
+            let last = asked.withLock { $0 }
+            // Cancelled while a new one was being asked for: that one is not left running.
+            if Task.isCancelled { last.cancel() }
+            return (try await last.value, look)
+        } onCancel: {
+            asked.withLock { $0.cancel() }
+        }
+    }
+
+    /// Waits until `seconds` after `landed`, if that is still to come.
+    private static func wait(until seconds: TimeInterval, after landed: Date) async throws {
+        let left = seconds - Date().timeIntervalSince(landed)
+        if left > 0 { try await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) }
+    }
+
     static let prompt = """
     Describe this picture for a blind person in one or two short sentences. Start with the main subject. \
-    Read any text in it. Don't start with "This image" or "The picture".
+    If there is text in it, read it; if there is none, don't mention text. Don't start with "This image" or "The picture".
     """
 
     /// The picture under the cursor, when `element` is the control in its middle: what
-    /// counts as one is in Pictures.swift.
-    private static func picture(at element: AXUIElement, middle: CGPoint) -> (key: String, frame: CGRect)? {
+    /// counts as one is in Pictures.swift. What can be done with it is asked only once,
+    /// not each time the resting cursor is looked at again (`known`).
+    private static func picture(at element: AXUIElement, cursor: CGRect, known: Found?) -> Found? {
         let pid = AX.pid(element)
-        guard pid != getpid(), let found = Pictures.find(in: element, at: middle, by: asking) else { return nil }
-        return (key(pid: pid, frame: found.frame, name: AX.text(found.image)), found.frame)
+        guard pid != getpid(), let found = Pictures.find(in: element, at: CGPoint(x: cursor.midX, y: cursor.midY), by: asking) else { return nil }
+        let key = key(pid: pid, frame: found.frame, name: AX.text(found.image))
+        let actions = known?.key == key ? known?.actions : nil
+        return Found(key: key, frame: found.frame, cursor: cursor, actions: actions ?? self.actions(of: found.image, under: element))
+    }
+
+    /// What can be done with a picture: of the picture itself, of the control the cursor is
+    /// on, and of the link, button or cell right around it, which is what VO Space presses.
+    private static func actions(of image: AXUIElement, under element: AXUIElement) -> [String] {
+        var names = AX.actionNames(image)
+        if !CFEqual(image, element) { names += AX.actionNames(element) }
+        if let around = AX.parent(image), Pictures.holders.contains(AX.string(around, kAXRoleAttribute)) { names += AX.actionNames(around) }
+        return names
     }
 
     /// How the picture rules ask another app's controls.
@@ -169,11 +258,6 @@ enum AutoDescribe {
         work = nil
         // Not described after all: coming back to it describes it then.
         described = nil
-    }
-
-    /// Whether the cursor is still on the picture a key names.
-    private static func stillOn(_ key: String) -> Bool {
-        queue.sync { candidate?.key == key }
     }
 
     private static func remember(_ text: String, look: [UInt8], for key: String) {
@@ -207,9 +291,5 @@ enum AutoDescribe {
 
     private static func say(_ text: String) {
         DispatchQueue.main.async { Announcer.say(text) }
-    }
-
-    private static func cgImage(_ data: Data) -> CGImage? {
-        CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
     }
 }

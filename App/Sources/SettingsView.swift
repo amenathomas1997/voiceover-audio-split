@@ -585,8 +585,10 @@ struct SettingsView: View {
                 .helpText()
             Toggle(String(localized: "Describe images automatically when VoiceOver lands on them"), isOn: $preferences.autoDescribeImages)
                 .disabled(!OnDeviceAI.canSeeImages)
-            Text(String(localized: "After VoiceOver rests on a picture for a second, the AI on this Mac describes it, so you can go through photos quickly. Pictures are never sent anywhere for this. Needs screen recording permission."))
+            Text(String(localized: "The AI on this Mac starts describing a picture as soon as VoiceOver lands on it, so you can go through photos quickly. Pictures are never sent anywhere for this. Needs screen recording permission."))
                 .helpText()
+            Toggle(String(localized: "After an automatic description, say what you can do with the picture"), isOn: $preferences.sayPictureActions)
+                .disabled(!OnDeviceAI.canSeeImages || !preferences.autoDescribeImages)
             Text(hasAPIKey ? String(localized: "An Anthropic API key is saved in your Keychain.") :
                     String(localized: "The assistant and image descriptions use Claude. Paste an API key from console.anthropic.com. Requests are billed to that account."))
             SecureField(hasAPIKey ? String(localized: "Replace API key") : String(localized: "API key"), text: $apiKey)

@@ -74,6 +74,22 @@ enum AX {
         return names as? [String] ?? []
     }
 
+    /// The control an element stands in.
+    static func parent(_ element: AXUIElement) -> AXUIElement? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXParentAttribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return (value as! AXUIElement)
+    }
+
+    /// The names of what can be done with an element: macOS' own ("AXPress"), and the app's
+    /// own ("Name:Favorite" and two more lines).
+    static func actionNames(_ element: AXUIElement) -> [String] {
+        var names: CFArray?
+        guard AXUIElementCopyActionNames(element, &names) == .success else { return [] }
+        return names as? [String] ?? []
+    }
+
     /// Screen frame, top-left based like VoiceOver's bounds.
     static func frame(_ element: AXUIElement) -> CGRect? {
         var position: CFTypeRef?, size: CFTypeRef?

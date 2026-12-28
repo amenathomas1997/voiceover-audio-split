@@ -44,7 +44,15 @@ enum APIKey {
 
     static var isSet: Bool {
         if let known = remembered.withLock({ $0 }) { return known }
-        let found = current.map { !$0.isEmpty } ?? false
+        // Only whether there is one, not the key: macOS asks its keychain question for the
+        // secret itself, never for this. Reading the key here put that question up when
+        // Settings opened in another kind of copy of the app, with the main thread waiting
+        // for the answer and the watchdog about to call the app hung.
+        guard !UnderTests.isOn else { return false }
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                    kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+        var item: CFTypeRef?
+        let found = SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess
         remembered.withLock { $0 = found }
         return found
     }
@@ -57,14 +65,21 @@ enum APIKey {
         guard !UnderTests.isOn else { return true }
         defer { remembered.withLock { $0 = nil } }
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
-        SecItemDelete(base as CFDictionary)
-        guard !key.isEmpty else { return true }
+        let deleted = SecItemDelete(base as CFDictionary)
+        // "Key removed" was said of a key that macOS had refused to remove.
+        guard !key.isEmpty else {
+            if !isGone(deleted) { log("The API key could not be removed: Keychain error \(deleted).") }
+            return isGone(deleted)
+        }
         var item = base
         item[kSecValueData as String] = Data(key.utf8)
         let status = SecItemAdd(item as CFDictionary, nil)
         if status != errSecSuccess { log("The API key could not be saved: Keychain error \(status).") }
         return status == errSecSuccess
     }
+
+    /// Whether a key is gone after asking for its removal: removed now, or never there.
+    static func isGone(_ status: OSStatus) -> Bool { status == errSecSuccess || status == errSecItemNotFound }
 
     /// What is said after Save Key.
     static func savedMessage(_ saved: Bool) -> String {

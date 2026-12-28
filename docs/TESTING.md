@@ -107,7 +107,10 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] Contracted braille: Save as Braille with "Contracted (grade 2)" makes a .brf file that reads correctly on an embosser or notetaker.
 - [ ] "Audio Split, set a timer for 1 minute": after a minute you hear the tones and the reminder, also after the Mac slept. "Remind me at (time) to (something)" works. "Remind me on Friday at 3 pm to call" is confirmed with Friday's date, "remind me every day at 9" is refused with the reason, and "cancel the reminder to call" cancels that one.
 - [ ] In a meeting with your camera off, say "Audio Split, is my camera on?": you hear "Your video is off", and it stays off. To "Leave the meeting?" say "don't do it": you hear "Cancelled".
-- [ ] Mute the microphone with the app, then plug in a USB microphone that has no mute of its own: you hear which one can still be heard, and System Status says so too
+- [ ] Mute the microphone with the app, then plug in a USB microphone that has no mute of its own: you hear which one can still be heard, and System Status says so too.
+- [ ] Listening test (Hearing Profile): the instructions are said to the end, and the first tone comes only after Return.
+- [ ] With the split on the left, start the tutorial: it says the split is off for the tutorial, the first key puts speech on the left, and at the end your split is back. Close its window in the middle: it says no more.
+- [ ] Translate: with the cursor on a text in another app, open Translate and press "Use the Item VoiceOver Was On": that text is translated
 - [ ] Clipboard history (turn it on in Settings, Everyday tools): copy three things, open Clipboard History, and copy the oldest back.
 - [ ] Switch to a Window: the list names every open window; typing filters it; Return brings that window to the front.
 - [ ] Object finder: "Audio Split, look for a cup" (or a person) gives left, ahead or right as you move the camera. "Look for the word exit" finds printed text.

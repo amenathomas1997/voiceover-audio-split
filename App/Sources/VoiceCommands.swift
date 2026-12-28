@@ -197,13 +197,13 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Where am I?"),
                         phrases: phrases("where am i|where is the cursor",
-                                         String(localized: "where am i", comment: "Voice command phrases, separated by |")), answers: true) {
+                                         String(localized: "where am i", comment: "Voice command phrases, separated by |")), guarded: true, answers: true) {
                 WhereAmI.announce()
             },
             VoiceAction(name: String(localized: "Stop talking"),
                         phrases: phrases("stop talking|silence voiceover|be quiet|quiet voiceover",
                                          String(localized: "stop talking|silence voiceover", comment: "Voice command phrases, separated by |"))) {
-                if !controller.speechSilenced { controller.toggleSilence() }
+                if !controller.speechSilenced { controller.toggleSilence() } else { Announcer.say(String(localized: "VoiceOver is already silent.")) }
             },
             VoiceAction(name: String(localized: "Speak again"),
                         phrases: phrases("speak again|voiceover back|start talking|unsilence",
@@ -267,12 +267,12 @@ enum VoiceCommands {
             VoiceAction(name: String(localized: "Quiet everything"),
                         phrases: phrases("quiet everything|quiet all|mute everything|silence everything",
                                          String(localized: "quiet everything", comment: "Voice command phrases, separated by |"))) {
-                if !controller.quietAll { controller.toggleQuiet() }
+                controller.quietEverything()
             },
             VoiceAction(name: String(localized: "Sound back"),
                         phrases: phrases("sound back|unquiet|bring sound back|sound on",
                                          String(localized: "sound back", comment: "Voice command phrases, separated by |"))) {
-                if controller.quietAll { controller.toggleQuiet() } else { Announcer.say(String(localized: "Sound is already on.")) }
+                controller.bringSoundBack()
             },
             VoiceAction(name: String(localized: "Mute my microphone"),
                         phrases: phrases("mute my microphone|mute microphone|mute the mic|mute my mic|mic off",
@@ -374,7 +374,7 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Read the chat"),
                         phrases: phrases("read the chat|read meeting chat|read the meeting chat|any new messages in the chat",
-                                         String(localized: "read the chat", comment: "Voice command phrases, separated by |")), answers: true) {
+                                         String(localized: "read the chat", comment: "Voice command phrases, separated by |")), guarded: true, answers: true) {
                 MeetingHelpers.readChat()
             },
             VoiceAction(name: String(localized: "Leave the meeting"),
@@ -592,7 +592,7 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "What did VoiceOver say?"),
                         phrases: phrases("what did voiceover say|what did it say|say that again",
-                                         String(localized: "what did voiceover say", comment: "Voice command phrases, separated by |")), answers: true) {
+                                         String(localized: "what did voiceover say", comment: "Voice command phrases, separated by |")), guarded: true, answers: true) {
                 DispatchQueue.global().async {
                     let last = VoiceOverText.run("return content of last phrase", logErrors: false) ?? ""
                     DispatchQueue.main.async { Announcer.say(last.isEmpty ? String(localized: "VoiceOver hasn't said anything yet.") : last) }
@@ -619,7 +619,7 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Repeat that"),
                         phrases: phrases("repeat that|repeat|say it again|again",
-                                         String(localized: "repeat that|repeat", comment: "Voice command phrases, separated by |")), answers: true) {
+                                         String(localized: "repeat that|repeat", comment: "Voice command phrases, separated by |")), guarded: true, answers: true) {
                 if !LessonRunner.shared.isBetweenLessons { LessonRunner.shared.repeatCurrent() }
                 else { Announcer.say(Announcer.lastText.isEmpty ? String(localized: "Nothing to repeat yet.") : Announcer.lastText) }
             },
@@ -639,6 +639,9 @@ enum VoiceCommands {
 
     static func whatCanISay() -> String {
         let names = all.filter(\.listed).map(\.name)
+        if AI.usesOnDevice {
+            return String(localized: "Say Audio Split, then a command. For example: \(ListFormatter.localizedString(byJoining: names)). You can also say find, or go to, and the name of a control, and I'll take you there; that uses Do It for Me with the AI on this Mac, and nothing is sent anywhere. And Launch VoiceOver training works on its own.")
+        }
         return String(localized: "Say Audio Split, then a command. For example: \(ListFormatter.localizedString(byJoining: names)). You can also say find, or go to, and the name of a control, and I'll take you there; that uses Do It for Me, which sends the names of the controls and the text shown in the window to Anthropic. And Launch VoiceOver training works on its own.")
     }
 }

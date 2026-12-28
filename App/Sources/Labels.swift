@@ -69,8 +69,19 @@ enum CustomLabels {
         }
         defer { lastSpoken = match?.id }
         guard let match, match.id != lastSpoken else { return }
-        // Let VoiceOver start describing the control first.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Announcer.say(match.label) }
+        // Let VoiceOver start describing the control first, and look once more: by then the
+        // cursor may be on the next control, whose name this would seem to be.
+        queue.asyncAfter(deadline: .now() + 0.3) {
+            guard VoiceOverText.cursorBoundsNow() == bounds else {
+                if lastSpoken == match.id { lastSpoken = nil }
+                return
+            }
+            DispatchQueue.main.async {
+                // With VoiceOver silenced the label goes to braille only, like all that
+                // VoiceOver says: the Mac's voice is there for this app's answers.
+                Controller.shared.speechSilenced ? Announcer.sayThroughVoiceOverOnly(match.label) : Announcer.say(match.label)
+            }
+        }
     }
 
     /// The control under the VoiceOver cursor, for labelling. Nil when there is none.

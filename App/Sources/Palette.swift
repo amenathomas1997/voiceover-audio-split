@@ -107,6 +107,8 @@ struct CommandPaletteView: View {
         }
         // Which command Return runs is said once the typing stops.
         .onChange(of: query) {
+            // Return runs the first one, as is said, not an entry chosen before typing on.
+            selection = nil
             guard !query.isEmpty else { return speaker.cancel() }
             speaker.say(SearchWords.commands(count: results.count, first: results.first?.title))
         }
@@ -190,8 +192,14 @@ final class Tutorial: ObservableObject {
 
     /// Counts starts and stops, so a step's delayed "Well done" from an earlier run is ignored.
     private var run = 0
+    /// The split as it was before the tutorial, which starts with it off: its first key
+    /// turned off a split that was on the left already, and "VoiceOver is in your left ear"
+    /// was said after it.
+    private var splitBefore: Side?
 
     func start() {
+        if !active { splitBefore = Controller.shared.activeSide }
+        if Controller.shared.activeSide != nil { Controller.shared.setSide(nil) }
         index = 0
         active = true
         run += 1
@@ -200,7 +208,8 @@ final class Tutorial: ObservableObject {
             [weak self] note in
             if let command = note.object as? Command { self?.commandRan(command) }
         }
-        speakCurrent(prefix: String(localized: "Tutorial. \(Self.lessons.count) short steps. Step 1."))
+        speakCurrent(prefix: [splitBefore == nil ? nil : String(localized: "Your sound split is off for the tutorial, and comes back afterwards."),
+                              String(localized: "Tutorial. \(Self.lessons.count) short steps. Step 1.")].compactMap { $0 }.joined(separator: " "))
     }
 
     func repeatStep() { speakCurrent() }
@@ -212,21 +221,56 @@ final class Tutorial: ObservableObject {
         run += 1
         advancing = false
         Announcer.say(String(localized: "Tutorial stopped"))
+        restoreSplit()
+    }
+
+    /// The split as it was before, once the last words have been said.
+    private func restoreSplit() {
+        guard let before = splitBefore else { return }
+        splitBefore = nil
+        let thisRun = run
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(1, Announcer.speakingUntil.timeIntervalSinceNow + 0.5)) {
+            guard self.run == thisRun, Controller.shared.activeSide == nil else { return }
+            Controller.shared.setSide(before)
+        }
+    }
+
+    /// Whether a step's key did what the step is about. The key for the left ear turns the
+    /// split on and off, and only the one or the other is the step.
+    static func isDone(step: Int, side: Side?) -> Bool {
+        switch step {
+        case 0: side == .left
+        case lessons.count - 1: side == nil
+        default: true
+        }
     }
 
     private var advancing = false
 
     private func commandRan(_ command: Command) {
-        guard let lesson = current, lesson.command == command, !advancing else { return }
+        guard let lesson = current, lesson.command == command, !advancing,
+              Self.isDone(step: index, side: Controller.shared.activeSide) else { return }
         // Let the command's own announcement come first. Pressing the key again meanwhile
         // doesn't skip a step, and a stop or restart cancels it.
         advancing = true
-        let step = index, thisRun = run
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+        finish(lesson, step: index, run: run, after: 2.5)
+    }
+
+    /// "Well done" once the command's own answer has been heard: what's on can be ten parts
+    /// long, and two and a half seconds in, its end was cut off. (Not for ever: the time is
+    /// reckoned for slow speech.)
+    private func finish(_ lesson: TutorialLesson, step: Int, run thisRun: Int, after delay: TimeInterval, waited: TimeInterval = 0) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             guard self.run == thisRun else { return }
+            let left = Announcer.speakingUntil.timeIntervalSinceNow
+            if left > 0, waited < 12, self.active, self.index == step {
+                return self.finish(lesson, step: step, run: thisRun, after: min(left + 0.3, 12 - waited), waited: waited + left + 0.3)
+            }
             self.advancing = false
             guard self.active, self.index == step else { return }
-            self.advance(saying: String(localized: "Well done. \(lesson.done)"))
+            // The first step's words are those for the layout chosen in Settings.
+            let done = step == 0 ? Controller.shared.describeSplit() + "." : lesson.done
+            self.advance(saying: String(localized: "Well done. \(done)"))
         }
     }
 
@@ -235,6 +279,7 @@ final class Tutorial: ObservableObject {
         if index >= Self.lessons.count {
             active = false
             if let message { Announcer.say(message) }
+            restoreSplit()
             return
         }
         speakCurrent(prefix: [message, String(localized: "Step \(index + 1).")].compactMap { $0 }.joined(separator: " "))
@@ -271,5 +316,8 @@ struct TutorialView: View {
         }
         .formStyle(.grouped)
         .frame(width: 520, height: 320)
+        // Closed in the middle, it went on listening, and said "Well done" hours later over
+        // the answer to an everyday key.
+        .onDisappear { if tutorial.active { tutorial.stop() } }
     }
 }

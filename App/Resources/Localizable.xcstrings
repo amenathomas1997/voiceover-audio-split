@@ -299,6 +299,28 @@
         }
       }
     },
+    "%@ are playing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ spielen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ están sonando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sont en cours de lecture"
+          }
+        }
+      }
+    },
     "%@ bass: %@" : {
       "localizations" : {
         "de" : {
@@ -455,6 +477,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ libres sur %@"
+          }
+        }
+      }
+    },
+    "%@ has a %@ link: use the command again to open it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ hat einen %2$@-Link: Nutze den Befehl noch einmal, um ihn zu öffnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ tiene un enlace de %2$@: usa el comando otra vez para abrirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ comporte un lien %2$@ : utilisez de nouveau la commande pour l'ouvrir."
           }
         }
       }
@@ -1001,6 +1045,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ n'utilise plus le micro"
+          }
+        }
+      }
+    },
+    "%@ stopped: the connection was lost. Press Play to try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde beendet: Die Verbindung ist abgebrochen. Drücke „Abspielen“, um es noch einmal zu versuchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se detuvo: se perdió la conexión. Pulsa Reproducir para volver a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ s'est arrêté : la connexion a été perdue. Appuyez sur Lire pour réessayer."
           }
         }
       }
@@ -9088,6 +9154,28 @@
         }
       }
     },
+    "An update is waiting for your answer, in a window of this app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Update wartet in einem Fenster dieser App auf deine Antwort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una actualización espera tu respuesta en una ventana de esta app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une mise à jour attend votre réponse, dans une fenêtre de cette app."
+          }
+        }
+      }
+    },
     "And %lld more in the window." : {
       "localizations" : {
         "de" : {
@@ -9248,6 +9336,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annonces avec votre voix VoiceOver, historique de la parole, sous-titres et Lire l'élément. VoiceOver doit être activé. Activez aussi le réglage AppleScript dans Utilitaire VoiceOver : voir les étapes ci-dessous."
+          }
+        }
+      }
+    },
+    "Another device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderes Gerät"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro dispositivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre appareil"
           }
         }
       }
@@ -10886,6 +10996,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bips quand VoiceOver est réduit au silence"
+          }
+        }
+      }
+    },
+    "Begin" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anfangen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer"
           }
         }
       }
@@ -20244,6 +20376,28 @@
         }
       }
     },
+    "Everything but VoiceOver is already quiet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles außer VoiceOver ist schon leise."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo menos VoiceOver ya está en silencio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout sauf VoiceOver est déjà silencieux."
+          }
+        }
+      }
+    },
     "Everything but VoiceOver is quiet" : {
       "localizations" : {
         "de" : {
@@ -25662,28 +25816,6 @@
         }
       }
     },
-    "It has a %@ link: use the command again to open it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Er hat einen %@-Link: Nutze den Befehl noch einmal, um ihn zu öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tiene un enlace de %@: usa el comando otra vez para abrirlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il comporte un lien %@ : utilisez de nouveau la commande pour l'ouvrir."
-          }
-        }
-      }
-    },
     "It has a bump." : {
       "localizations" : {
         "de" : {
@@ -28586,24 +28718,24 @@
         }
       }
     },
-    "Listening test. Put on headphones and turn the volume to a comfortable level. You'll hear tones in one ear at a time, getting louder. Press Return as soon as you hear each one. Press Escape to stop." : {
+    "Listening test. Put on headphones and turn the volume to a comfortable level. You'll hear tones in one ear at a time, getting louder. Press Return as soon as you hear each one. Press Escape to stop. Press Return now to begin." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hörtest. Setz Kopfhörer auf und stelle die Lautstärke auf einen angenehmen Pegel. Du hörst Töne auf jeweils einem Ohr, die lauter werden. Drücke den Zeilenschalter, sobald du einen Ton hörst. Drücke Escape zum Beenden."
+            "value" : "Hörtest. Setz Kopfhörer auf und stelle die Lautstärke auf einen angenehmen Pegel. Du hörst Töne auf jeweils einem Ohr, die lauter werden. Drücke den Zeilenschalter, sobald du einen Ton hörst. Drücke Escape zum Beenden. Drücke jetzt den Zeilenschalter, um anzufangen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prueba de audición. Ponte audífonos y ajusta el volumen a un nivel cómodo. Oirás tonos en un oído a la vez, cada vez más fuertes. Pulsa Retorno en cuanto oigas cada uno. Pulsa Escape para detenerla."
+            "value" : "Prueba de audición. Ponte audífonos y ajusta el volumen a un nivel cómodo. Oirás tonos en un oído a la vez, cada vez más fuertes. Pulsa Retorno en cuanto oigas cada uno. Pulsa Escape para detenerla. Pulsa Retorno ahora para empezar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Test d'écoute. Mettez un casque et réglez le volume à un niveau confortable. Vous allez entendre des sons dans une oreille à la fois, de plus en plus forts. Appuyez sur Retour dès que vous entendez chacun d'eux. Appuyez sur Échap pour arrêter."
+            "value" : "Test d'écoute. Mettez un casque et réglez le volume à un niveau confortable. Vous allez entendre des sons dans une oreille à la fois, de plus en plus forts. Appuyez sur Retour dès que vous entendez chacun d'eux. Appuyez sur Échap pour arrêter. Appuyez maintenant sur Retour pour commencer."
           }
         }
       }
@@ -33678,24 +33810,24 @@
         }
       }
     },
-    "Nothing under the VoiceOver cursor to translate" : {
+    "Nothing was under the VoiceOver cursor when this window opened." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts zum Übersetzen unter dem VoiceOver-Cursor"
+            "value" : "Beim Öffnen dieses Fensters war nichts unter dem VoiceOver-Cursor."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay nada bajo el cursor de VoiceOver para traducir"
+            "value" : "No había nada bajo el cursor de VoiceOver cuando se abrió esta ventana."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien sous le curseur VoiceOver à traduire"
+            "value" : "Il n'y avait rien sous le curseur VoiceOver à l'ouverture de cette fenêtre."
           }
         }
       }
@@ -34768,6 +34900,28 @@
         }
       }
     },
+    "On power, %lld percent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Netzteil, %lld Prozent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con corriente, %lld por ciento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur secteur, %lld pour cent"
+          }
+        }
+      }
+    },
     "On that page you can turn VoiceOver on and off and open VoiceOver Utility. Accessibility also has Zoom, Display options such as bigger text and less transparency, Spoken Content, and Keyboard options." : {
       "localizations" : {
         "de" : {
@@ -35072,6 +35226,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Test de vitesse d'une minute. Tapez chaque mot suivi d'une espace. La minute commence au premier mot."
+          }
+        }
+      }
+    },
+    "Only %lld apps can have sound settings of their own at the same time. Without them for now: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur %1$lld Apps können gleichzeitig eigene Toneinstellungen haben. Vorerst ohne: %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo %1$lld apps pueden tener ajustes de sonido propios a la vez. Por ahora sin ellos: %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seules %1$lld apps peuvent avoir leurs propres réglages de son en même temps. Sans ces réglages pour l'instant : %2$@."
           }
         }
       }
@@ -39336,6 +39512,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ponctuation : apostrophe, trait d'union, point d'interrogation et plus"
+          }
+        }
+      }
+    },
+    "Put on your headphones, then begin." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setz deine Kopfhörer auf und fang dann an."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponte los audífonos y empieza."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez votre casque, puis commencez."
           }
         }
       }
@@ -43680,6 +43878,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dites Audio Split, puis une commande, par exemple : Audio Split, silence total. Dites Audio Split, que puis-je dire, pour toutes les entendre. Lancer la formation VoiceOver fonctionne seul. La parole est reconnue sur votre Mac et n'est jamais enregistrée ni conservée ; seul Audio Split, trouve… envoie votre demande à Anthropic, via Fais-le pour moi. Le micro intégré est utilisé, donc les AirPods gardent tout leur son, et l'indicateur du micro reste allumé pendant l'écoute."
+          }
+        }
+      }
+    },
+    "Say Audio Split, then a command. For example: %@. You can also say find, or go to, and the name of a control, and I'll take you there; that uses Do It for Me with the AI on this Mac, and nothing is sent anywhere. And Launch VoiceOver training works on its own." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag Audio Split und dann einen Befehl. Zum Beispiel: %@. Du kannst auch „finde“ oder „gehe zu“ und den Namen eines Bedienelements sagen, und ich bringe dich dorthin; dafür wird „Mach es für mich“ mit der KI auf diesem Mac verwendet, und nichts wird irgendwohin gesendet. Und „VoiceOver-Training starten“ funktioniert auch allein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di Audio Split y luego un comando. Por ejemplo: %@. También puedes decir busca, o ve a, y el nombre de un control, y te llevaré allí; eso usa Hazlo por mí con la IA de este Mac, y no se envía nada a ninguna parte. Y Abrir entrenamiento de VoiceOver funciona por sí solo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites Audio Split, puis une commande. Par exemple : %@. Vous pouvez aussi dire trouve, ou va à, suivi du nom d'un élément, et je vous y emmène ; cela utilise Fais-le pour moi avec l'IA de ce Mac, et rien n'est envoyé nulle part. Et Lancer la formation VoiceOver fonctionne seul."
           }
         }
       }
@@ -50937,6 +51157,50 @@
         }
       }
     },
+    "The VoiceOver Audio Split icon can't be seen in the menu bar right now. The app is running: choose a key for Open the Menu in Settings, Keys." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Symbol von VoiceOver Audio Split ist in der Menüleiste gerade nicht zu sehen. Die App läuft: Wähle in den Einstellungen unter Tasten eine Taste für „Menü öffnen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El icono de VoiceOver Audio Split no se ve ahora en la barra de menús. La app está en marcha: elige una tecla para Abrir el menú en Ajustes, Teclas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'icône de VoiceOver Audio Split n'est pas visible dans la barre des menus pour le moment. L'app est en marche : choisissez une touche pour Ouvrir le menu dans Réglages, Touches."
+          }
+        }
+      }
+    },
+    "The VoiceOver Audio Split icon can't be seen in the menu bar right now. The app is running: press %@ %@ to open its menu." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Symbol von VoiceOver Audio Split ist in der Menüleiste gerade nicht zu sehen. Die App läuft: Drücke %1$@ %2$@, um ihr Menü zu öffnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El icono de VoiceOver Audio Split no se ve ahora en la barra de menús. La app está en marcha: pulsa %1$@ %2$@ para abrir su menú."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'icône de VoiceOver Audio Split n'est pas visible dans la barre des menus pour le moment. L'app est en marche : appuyez sur %1$@ %2$@ pour ouvrir son menu."
+          }
+        }
+      }
+    },
     "The VoiceOver cursor and the keyboard focus can end up in different places. VO Shift F4 brings the VoiceOver cursor to the keyboard focus. VO Command F4 brings the keyboard focus to the VoiceOver cursor. On a laptop, hold Fn as well for the F keys." : {
       "localizations" : {
         "de" : {
@@ -52023,6 +52287,28 @@
         }
       }
     },
+    "The key could not be removed from your Keychain." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlüssel konnte nicht aus deinem Schlüsselbund entfernt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo eliminar la clave de tu llavero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé n'a pas pu être supprimée de votre trousseau."
+          }
+        }
+      }
+    },
     "The key could not be saved in your Keychain." : {
       "localizations" : {
         "de" : {
@@ -52487,50 +52773,6 @@
         }
       }
     },
-    "The menu bar is full, so the VoiceOver Audio Split icon is hidden. The app is running: choose a key for Open the Menu in Settings, Keys." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Menüleiste ist voll, deshalb ist das Symbol von VoiceOver Audio Split verborgen. Die App läuft: Wähle in den Einstellungen unter Tasten eine Taste für „Menü öffnen“."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La barra de menús está llena, así que el icono de VoiceOver Audio Split está oculto. La app está en marcha: elige una tecla para Abrir el menú en Ajustes, Teclas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La barre des menus est pleine, l'icône de VoiceOver Audio Split est donc masquée. L'app est en marche : choisissez une touche pour Ouvrir le menu dans Réglages, Touches."
-          }
-        }
-      }
-    },
-    "The menu bar is full, so the VoiceOver Audio Split icon is hidden. The app is running: press %@ %@ to open its menu." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Menüleiste ist voll, deshalb ist das Symbol von VoiceOver Audio Split verborgen. Die App läuft: Drücke %1$@ %2$@, um ihr Menü zu öffnen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La barra de menús está llena, así que el icono de VoiceOver Audio Split está oculto. La app está en marcha: pulsa %1$@ %2$@ para abrir su menú."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La barre des menus est pleine, l'icône de VoiceOver Audio Split est donc masquée. L'app est en marche : appuyez sur %1$@ %2$@ pour ouvrir son menu."
-          }
-        }
-      }
-    },
     "The menu bar, menu extras, the Dock, shortcut menus, and moving between apps and windows." : {
       "localizations" : {
         "de" : {
@@ -52571,6 +52813,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le test du micro, et les commandes vocales si vous les activez."
+          }
+        }
+      }
+    },
+    "The microphone couldn't be started, so I can't hear you. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Mikrofon konnte nicht gestartet werden, deshalb höre ich dich nicht. Versuche es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo iniciar el micrófono, así que no te oigo. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le micro n'a pas pu démarrer, je ne vous entends donc pas. Réessayez dans un instant."
           }
         }
       }
@@ -52643,6 +52907,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La proposition reste valable %lld minutes."
+          }
+        }
+      }
+    },
+    "The output device from before isn't there any more, so the sound stays where it is now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das vorherige Ausgabegerät ist nicht mehr da, deshalb bleibt der Ton, wo er jetzt ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dispositivo de salida de antes ya no está, así que el sonido se queda donde está ahora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'appareil de sortie d'avant n'est plus là ; le son reste donc où il est maintenant."
           }
         }
       }
@@ -53121,6 +53407,28 @@
         }
       }
     },
+    "The sound couldn't be started, so what follows has no effect yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ton konnte nicht gestartet werden, das Folgende wirkt also noch nicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo iniciar el sonido, así que lo siguiente aún no tiene efecto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le son n'a pas pu démarrer, ce qui suit n'a donc pas encore d'effet"
+          }
+        }
+      }
+    },
     "The sound output changed, so the listening test stopped and nothing was saved. Start it again when your headphones are connected." : {
       "localizations" : {
         "de" : {
@@ -53255,6 +53563,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le titre est trop long : il doit faire moins de 120 caractères."
+          }
+        }
+      }
+    },
+    "The transcript can be copied for ten more minutes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Transkript kann noch zehn Minuten lang kopiert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcripción se puede copiar durante diez minutos más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcription peut encore être copiée pendant dix minutes."
           }
         }
       }
@@ -53913,6 +54243,28 @@
         }
       }
     },
+    "These settings work for up to %lld apps playing at the same time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Einstellungen wirken bei höchstens %lld Apps, die gleichzeitig spielen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos ajustes funcionan con un máximo de %lld apps que suenen a la vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces réglages fonctionnent pour %lld apps au maximum qui jouent en même temps."
+          }
+        }
+      }
+    },
     "These texts are too long to compare. Try a part of each, up to about 15,000 words." : {
       "localizations" : {
         "de" : {
@@ -54141,6 +54493,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce PDF nécessite un mot de passe pour s'ouvrir ; il n'a donc pas pu être vérifié."
+          }
+        }
+      }
+    },
+    "This can't be skipped: it is live, or still loading." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier kann nicht gesprungen werden: Es ist live oder wird noch geladen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí no se puede saltar: es en directo o aún se está cargando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'avancer ou de reculer : c'est en direct, ou encore en cours de chargement."
           }
         }
       }
@@ -56779,6 +57153,28 @@
         }
       }
     },
+    "Unlock the Mac first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entsperre zuerst den Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea primero el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouillez d'abord le Mac."
+          }
+        }
+      }
+    },
     "Unmute" : {
       "localizations" : {
         "de" : {
@@ -57133,28 +57529,6 @@
         }
       }
     },
-    "Use Item Under VoiceOver Cursor" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Objekt unter dem VoiceOver-Cursor verwenden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usar el ítem bajo el cursor de VoiceOver"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utiliser l'élément sous le curseur VoiceOver"
-          }
-        }
-      }
-    },
     "Use Spotlight: Command Space, type Safari, and press Return. Come back here with Command Tab afterwards." : {
       "localizations" : {
         "de" : {
@@ -57393,6 +57767,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utilisez de vrais exemples tirés des apps que l'apprenant utilise. Avant qu'il appuie sur VO Espace, demandez-lui de prédire ce qui va se passer d'après ce que VoiceOver a dit."
+          }
+        }
+      }
+    },
+    "Use the Item VoiceOver Was On" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objekt verwenden, auf dem VoiceOver war"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el ítem en el que estaba VoiceOver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser l'élément où était VoiceOver"
           }
         }
       }
@@ -59339,6 +59735,28 @@
         }
       }
     },
+    "Voice commands are listening again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sprachbefehle hören wieder zu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los comandos de voz vuelven a escuchar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les commandes vocales écoutent de nouveau."
+          }
+        }
+      }
+    },
     "Voice commands are listening on your headset's microphone. Many wireless headsets then play the same sound in both ears, so you may not hear the split. To hear it, turn voice commands off in Settings." : {
       "localizations" : {
         "de" : {
@@ -59361,24 +59779,24 @@
         }
       }
     },
-    "Voice commands couldn't start the microphone, so they're off for now. The rest of the app works as usual. Try turning voice commands on again in Settings." : {
+    "Voice commands couldn't start the microphone. The app keeps trying, and says so when they work again. The rest of the app works as usual." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Sprachbefehle konnten das Mikrofon nicht starten und sind deshalb vorerst aus. Der Rest der App funktioniert wie gewohnt. Versuche, die Sprachbefehle in den Einstellungen wieder einzuschalten."
+            "value" : "Die Sprachbefehle konnten das Mikrofon nicht starten. Die App versucht es weiter und sagt Bescheid, wenn sie wieder funktionieren. Der Rest der App funktioniert wie gewohnt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los comandos de voz no pudieron iniciar el micrófono, así que están desactivados por ahora. El resto de la app funciona como siempre. Prueba a activar de nuevo los comandos de voz en Ajustes."
+            "value" : "Los comandos de voz no pudieron iniciar el micrófono. La app lo sigue intentando y avisa cuando vuelvan a funcionar. El resto de la app funciona como siempre."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les commandes vocales n'ont pas pu démarrer le micro ; elles sont donc désactivées pour l'instant. Le reste de l'app fonctionne normalement. Essayez de réactiver les commandes vocales dans les Réglages."
+            "value" : "Les commandes vocales n'ont pas pu démarrer le micro. L'app continue d'essayer et vous prévient quand elles fonctionnent de nouveau. Le reste de l'app fonctionne normalement."
           }
         }
       }
@@ -60089,6 +60507,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VoiceOver est déjà activé."
+          }
+        }
+      }
+    },
+    "VoiceOver is already silent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver ist schon stumm."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver ya está en silencio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver est déjà silencieux."
           }
         }
       }
@@ -63251,6 +63691,28 @@
         }
       }
     },
+    "Your headphones are in call quality now, because their microphone is in use, so they can't play the highest tones. End the call, or let it use another microphone, then start the test again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kopfhörer sind gerade in Anrufqualität, weil ihr Mikrofon benutzt wird, und können die höchsten Töne nicht abspielen. Beende den Anruf oder lass ihn ein anderes Mikrofon verwenden und starte den Test dann neu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus audífonos están ahora en calidad de llamada, porque su micrófono está en uso, así que no pueden reproducir los tonos más agudos. Termina la llamada, o haz que use otro micrófono, y empieza la prueba de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre casque est actuellement en qualité d'appel, car son micro est utilisé ; il ne peut donc pas jouer les sons les plus aigus. Terminez l'appel, ou faites-lui utiliser un autre micro, puis recommencez le test."
+          }
+        }
+      }
+    },
     "Your headset's microphone is in use by %@. Many wireless headsets then play the same sound in both ears, so you may not hear the split. To hear it, choose another microphone in that app." : {
       "localizations" : {
         "de" : {
@@ -63489,6 +63951,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vos réglages actuels ne sont pas conservés. Pour pouvoir revenir en arrière, annulez et exportez-les d'abord. VoiceOver Audio Split redémarre pour utiliser les nouveaux."
+          }
+        }
+      }
+    },
+    "Your sound split is off for the tutorial, and comes back afterwards." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Tonaufteilung ist während des Tutorials aus und kommt danach zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu división del sonido está desactivada durante el tutorial y vuelve después."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre séparation du son est désactivée pendant le tutoriel et revient ensuite."
           }
         }
       }
@@ -64181,6 +64665,29 @@
         }
       }
     },
+    "a system sound" : {
+      "comment" : "Before \"is playing\": the sound comes from macOS itself",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein Systemton"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un sonido del sistema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un son du système"
+          }
+        }
+      }
+    },
     "a table" : {
       "localizations" : {
         "de" : {
@@ -64287,6 +64794,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "une montre"
+          }
+        }
+      }
+    },
+    "a web page" : {
+      "comment" : "Before \"is playing\": the sound comes from a web page",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eine Webseite"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una página web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "une page web"
           }
         }
       }

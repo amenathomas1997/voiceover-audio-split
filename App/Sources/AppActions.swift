@@ -37,12 +37,17 @@ enum SplitAction: String, AppEnum {
     @MainActor
     func run() {
         let controller = Controller.shared
+        // Siri may be let in on a locked Mac, where the calendar, the screen and a muted
+        // microphone are not for whoever is standing there.
+        if Away.isLocked, self == .whatsNext || self == .watchWindow || (self == .toggleMicrophone && AudioSystem.isMicMuted) {
+            return Announcer.say(String(localized: "Unlock the Mac first."))
+        }
         switch self {
         case .speechLeft: controller.setSide(.left)
         case .speechRight: controller.setSide(.right)
         case .splitOff: controller.setSide(nil)
-        case .quietEverything: if !controller.quietAll { controller.toggleQuiet() }
-        case .soundBack: if controller.quietAll { controller.toggleQuiet() }
+        case .quietEverything: controller.quietEverything()
+        case .soundBack: controller.bringSoundBack()
         case .whatsOn: controller.run(.status)
         case .speechLouder: controller.run(.speechLouder)
         case .otherSoundsLouder: controller.run(.othersLouder)

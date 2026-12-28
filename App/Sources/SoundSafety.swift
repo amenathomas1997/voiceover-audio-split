@@ -24,7 +24,8 @@ final class SoundSafety: ObservableObject {
 
     /// How to put back each setting that changed, by key; only the first change of each
     /// counts, so going back returns to how things were before any of them.
-    private var restores: [(key: String, restore: () -> Void)] = []
+    /// A restore tells, on the main thread, whether it worked: a device may have gone.
+    private var restores: [(key: String, restore: (@escaping (Bool) -> Void) -> Void)] = []
     private var quiet = 0
     private var reverting = false
     private var settle: DispatchWorkItem?
@@ -37,6 +38,14 @@ final class SoundSafety: ObservableObject {
 
     /// Notes a change about to be kept or undone. `restore` puts back the value from before.
     func note(_ key: String, _ name: String, restore: @escaping () -> Void) {
+        note(key, name, restoreThen: { done in
+            restore()
+            done(true)
+        })
+    }
+
+    /// The same, for a setting that takes a moment to put back, or may not go back at all.
+    func note(_ key: String, _ name: String, restoreThen restore: @escaping (@escaping (Bool) -> Void) -> Void) {
         guard Thread.isMainThread, quiet == 0, !reverting, Preferences.shared.confirmSoundChanges,
               !UnderTests.isOn || runsInTests else { return }
         if !restores.contains(where: { $0.key == key }) { restores.append((key, restore)) }
@@ -66,14 +75,23 @@ final class SoundSafety: ObservableObject {
 
     func undo() {
         guard !restores.isEmpty else { return }
+        // Said once everything has answered, and the window is gone.
+        var waiting = restores.count + 1, allBack = true
+        let answered = { (back: Bool) in
+            if !back { allBack = false }
+            waiting -= 1
+            guard waiting == 0 else { return }
+            Tones.play(.device)
+            Announcer.say(allBack ? String(localized: "Sound setting undone. Everything is back as it was.")
+                          : String(localized: "The output device from before isn't there any more, so the sound stays where it is now."))
+            log(allBack ? "Sound safety: changes undone." : "Sound safety: the earlier output device is gone.")
+        }
         reverting = true
         // Newest first, so a setting changed twice ends up as it was at the start.
-        for item in restores.reversed() { item.restore() }
+        for item in restores.reversed() { item.restore(answered) }
         reverting = false
         finish()
-        Tones.play(.device)
-        Announcer.say(String(localized: "Sound setting undone. Everything is back as it was."))
-        log("Sound safety: changes undone.")
+        answered(true)
     }
 
     /// Forgets a waiting change without keeping or undoing it (for tests).

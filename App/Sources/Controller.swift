@@ -60,6 +60,9 @@ final class Controller {
         NotificationCenter.default.addObserver(forName: Splitter.failed, object: nil, queue: .main) { [weak self] _ in
             self?.sayCouldNotStart(evenIfJustSaid: false)
         }
+        NotificationCenter.default.addObserver(forName: Splitter.rulesLeftOut, object: nil, queue: .main) { [weak self] note in
+            self?.sayRulesLeftOut(note.object as? [String] ?? [])
+        }
         NotificationCenter.default.addObserver(forName: AudioSystem.microphoneStayedLive, object: nil, queue: .main) { [weak self] note in
             guard let names = note.object as? [String], AudioSystem.isMicMuted else { return }
             log("A microphone that can't be muted turned up while muted.")
@@ -81,12 +84,14 @@ final class Controller {
         // Monday's call, nobody heard you in Tuesday's. Said once the Mac has settled.
         if AudioSystem.isMicMuted {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
-                guard AudioSystem.isMicMuted else { return }
                 let live = AudioSystem.stillLive
-                Announcer.say(live.isEmpty ? String(localized: "Your microphone is still muted from last time. Use Mute Microphone to turn it on.")
-                                           : AudioSystem.mutedWords(stillLive: live))
+                // (After the watchdog's "it has started itself again", not over it.)
+                Announcer.sayWhenQuiet(live.isEmpty ? String(localized: "Your microphone is still muted from last time. Use Mute Microphone to turn it on.")
+                                                    : AudioSystem.mutedWords(stillLive: live), after: 0, unless: { !AudioSystem.isMicMuted })
             }
         }
+        // An update can bring a built-in command on a key that one of the user's own had.
+        if let lost = preferences.dropTakenKeys() { Announcer.sayWhenQuiet(lost, after: 12) }
     }
 
     // MARK: - Engine
@@ -102,7 +107,15 @@ final class Controller {
         SplitConfiguration(speechDeviceUID: preferences.speechDeviceUID.isEmpty ? nil : preferences.speechDeviceUID,
                            callMode: preferences.callMode,
                            callAppPrefixes: preferences.callApps.map(\.bundleID),
-                           appRuleIDs: preferences.appRules.map(\.bundleID))
+                           appRuleIDs: Self.ruleOrder(preferences.appRules))
+    }
+
+    /// The app rules in the order they get a place in the mix. With more of them than there
+    /// are places, those that change something come first. (Otherwise as they are: a new
+    /// order means building the audio again, a moment's gap in the sound.)
+    static func ruleOrder(_ rules: [AppRule]) -> [String] {
+        guard rules.count > Splitter.mostAppRules else { return rules.map(\.bundleID) }
+        return (rules.filter { !$0.isDefault } + rules.filter(\.isDefault)).map(\.bundleID)
     }
 
     /// Pushes every setting to the Mixer, and starts, restarts or stops capture as needed.
@@ -184,6 +197,33 @@ final class Controller {
         Announcer.say(Controller.couldNotStartMessage)
     }
 
+    /// Says that something was turned on, once the audio that does it runs. When it can't be
+    /// started, that is said instead, and `undo` takes the wish back. ("Everything but
+    /// VoiceOver is quiet" was said with everything still to be heard, and "VoiceOver
+    /// silenced" with VoiceOver talking on, the Mac's own voice beside it.)
+    private func sayOnceRunning(_ tone: Tone, undo: (() -> Void)? = nil, _ message: @escaping () -> String) {
+        guard let splitter, splitter.couldNotStart else {
+            Tones.play(tone)
+            return Announcer.say(message())
+        }
+        splitter.retry { [weak self] runs in
+            guard let self else { return }
+            guard runs else {
+                undo?()
+                return self.sayCouldNotStart(evenIfJustSaid: true)
+            }
+            Tones.play(tone)
+            Announcer.say(message())
+        }
+    }
+
+    /// More apps with a sound setting of their own are playing than there is room for.
+    private func sayRulesLeftOut(_ bundleIDs: [String]) {
+        let names = bundleIDs.compactMap { id in preferences.appRules.first { $0.bundleID == id && !$0.isDefault }?.name }
+        guard !names.isEmpty else { return }
+        Announcer.say(String(localized: "Only \(Splitter.mostAppRules) apps can have sound settings of their own at the same time. Without them for now: \(ListFormatter.localizedString(byJoining: names))."))
+    }
+
     func stopForQuit() {
         splitter?.stopAndWait(seconds: 1.5)
     }
@@ -261,8 +301,16 @@ final class Controller {
     /// menu, by every spoken description and by presets that switch on their own, and must
     /// never wait on the sound system.
     private var speechDeviceName: String? {
-        let uid = preferences.speechDeviceUID
-        return uid.isEmpty ? nil : AudioSystem.known.outputs.first { $0.uid == uid }?.name
+        let known = AudioSystem.known
+        return Self.speechDevice(chosen: preferences.speechDeviceUID, output: known.outputUID, among: known.outputs)
+    }
+
+    /// The device speech goes to, when it isn't the one the Mac plays on already. (AirPods
+    /// chosen for speech become the Mac's output when they connect: both sides then play in
+    /// them, split left and right, and the app went on saying there were two devices.)
+    static func speechDevice(chosen uid: String, output: String, among devices: [OutputDevice]) -> String? {
+        guard !uid.isEmpty, uid != output else { return nil }
+        return devices.first { $0.uid == uid }?.name
     }
 
     /// "Speech left, other sounds right", "Audio split off", and so on.
@@ -296,6 +344,10 @@ final class Controller {
     /// Says what is on, for the status shortcut.
     func announceStatus() {
         var parts = [describeSplit()]
+        // With the split on, its own sentence says so.
+        if activeSide == nil, engineNeeded, splitter?.couldNotStart == true {
+            parts.append(String(localized: "The sound couldn't be started, so what follows has no effect yet"))
+        }
         if activeSide != nil {
             if let use = headsetMicrophoneInTheWay, HeadsetMicrophone.explanation(of: use, voiceCommandsOn: preferences.voiceCommand) != nil {
                 parts.append(String(localized: "Headset microphone in use, so both ears may sound the same"))
@@ -344,8 +396,14 @@ final class Controller {
     func toggleQuiet() {
         quietAll.toggle()
         update()
-        Tones.play(quietAll ? .quiet : .unquiet)
-        Announcer.say(quietAll ? String(localized: "Everything but VoiceOver is quiet") : String(localized: "Other sounds back"))
+        guard quietAll else {
+            Tones.play(.unquiet)
+            return Announcer.say(String(localized: "Other sounds back"))
+        }
+        sayOnceRunning(.quiet, undo: { [weak self] in
+            self?.quietAll = false
+            self?.update()
+        }) { String(localized: "Everything but VoiceOver is quiet") }
     }
 
     // MARK: - Commands
@@ -477,8 +535,14 @@ final class Controller {
     func toggleSilence() {
         speechSilenced.toggle()
         update()
-        Tones.play(speechSilenced ? .quiet : .unquiet)
-        Announcer.say(speechSilenced ? String(localized: "VoiceOver silenced. Read item speaks on request.") : String(localized: "VoiceOver speaking"))
+        guard speechSilenced else {
+            Tones.play(.unquiet)
+            return Announcer.say(String(localized: "VoiceOver speaking"))
+        }
+        sayOnceRunning(.quiet, undo: { [weak self] in
+            self?.speechSilenced = false
+            self?.update()
+        }) { String(localized: "VoiceOver silenced. Read item speaks on request.") }
     }
 
     /// Speaks the item under the VoiceOver cursor.
@@ -702,16 +766,18 @@ final class Controller {
         rule.volume = max(-30, min(6, rule.volume + delta))
         rule.muted = false
         preferences.setRule(rule)
-        Tones.play(delta > 0 ? .louder : .quieter)
-        Announcer.say(String(localized: "\(rule.name): \(Self.describe(appVolume: rule.volume))"))
+        update()
+        sayOnceRunning(delta > 0 ? .louder : .quieter) { String(localized: "\(rule.name): \(Self.describe(appVolume: rule.volume))") }
     }
 
     func toggleFrontAppMute() {
         guard var rule = frontRule() else { return Announcer.say(String(localized: "No app in front")) }
         rule.muted.toggle()
         preferences.setRule(rule)
-        Tones.play(rule.muted ? .quiet : .unquiet)
-        Announcer.say(rule.muted ? String(localized: "\(rule.name) muted") : String(localized: "\(rule.name) unmuted"))
+        update()
+        sayOnceRunning(rule.muted ? .quiet : .unquiet) {
+            rule.muted ? String(localized: "\(rule.name) muted") : String(localized: "\(rule.name) unmuted")
+        }
     }
 
     static func describe(appVolume: Int) -> String {
@@ -749,7 +815,7 @@ final class Controller {
                 switch apps.count {
                 case 0: Announcer.say(String(localized: "Nothing else is playing"))
                 case 1: Announcer.say(String(localized: "\(apps[0]) is playing"))
-                default: Announcer.say(ListFormatter.localizedString(byJoining: apps) + " are playing")
+                default: Announcer.say(String(localized: "\(ListFormatter.localizedString(byJoining: apps)) are playing"))
                 }
             }
         }
@@ -765,16 +831,27 @@ final class Controller {
             if name != nil { log("Output switched: \(AudioSystem.kind(of: defaultOutputDevice())).") }
             DispatchQueue.main.async {
                 guard let name else { return Announcer.say(String(localized: "Could not switch output")) }
-                SoundSafety.shared.note("outputDevice", String(localized: "the output device")) {
+                SoundSafety.shared.note("outputDevice", String(localized: "the output device"), restoreThen: { done in
                     AudioSystem.queue.async {
                         AudioSystem.releaseHold()
-                        AudioSystem.setDefaultOutput(before)
+                        // A headset switched off since then can't be gone back to.
+                        let back = outputDevices().contains { $0.id == before } && AudioSystem.setDefaultOutput(before)
+                        DispatchQueue.main.async { done(back) }
                     }
-                }
+                })
                 Tones.play(.device)
                 Announcer.say(String(localized: "Output: \(name)"))
             }
         }
+    }
+
+    /// "Quiet everything" and "sound back" go to that state, and say so when it is so already.
+    func quietEverything() {
+        quietAll ? Announcer.say(String(localized: "Everything but VoiceOver is already quiet.")) : toggleQuiet()
+    }
+
+    func bringSoundBack() {
+        quietAll ? toggleQuiet() : Announcer.say(String(localized: "Sound is already on."))
     }
 
     func toggleMicrophone() {

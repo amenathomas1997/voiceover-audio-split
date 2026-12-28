@@ -136,7 +136,6 @@ struct ClipboardHistoryView: View {
                 Button(String(localized: "Clear")) {
                     history.clear()
                     selection = nil
-                    Announcer.say(String(localized: "Cleared"))
                 }
                 .disabled(history.items.isEmpty)
             }

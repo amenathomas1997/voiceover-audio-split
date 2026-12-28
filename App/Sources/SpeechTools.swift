@@ -351,7 +351,9 @@ enum SitePresets {
     /// A rule for "youtube.com" also matches "www.youtube.com" and "m.youtube.com".
     static func match(host: String, in rules: [String: String]) -> String? {
         let host = host.lowercased()
-        return rules.first { site, _ in host == site || host.hasSuffix("." + site) }?.value
+        // The closest one: with rules for youtube.com and music.youtube.com, both match the
+        // second, and which came first changed from one start of the app to the next.
+        return rules.filter { site, _ in host == site || host.hasSuffix("." + site) }.max { $0.key.count < $1.key.count }?.value
     }
 
     /// "https://www.YouTube.com/watch" or "www.youtube.com" becomes "youtube.com".

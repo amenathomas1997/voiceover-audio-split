@@ -106,10 +106,7 @@ final class VoiceCommand {
     func askYesNo(_ question: String, otherwise: (() -> Void)? = nil, perform: @escaping () -> Void) {
         awaitingAnswer?.otherwise?()
         awaitingAnswer = Question(perform: perform, otherwise: otherwise, until: Date().addingTimeInterval(60 + Self.answerTime), request: nil)
-        // The keys answer too, unless a sound change is waiting on them already.
-        if Hotkeys.answerOwner.isEmpty || Hotkeys.answerOwner == Self.answerKeys {
-            Hotkeys.setAnswer(for: Self.answerKeys) { [weak self] yes in self?.answered(byKey: yes) }
-        }
+        takeAnswerKeys()
         let key = Preferences.shared.modifier.title
         let words = question + " " + (Hotkeys.answerOwner == Self.answerKeys
             ? String(localized: "Say yes or no, or press \(key) Return for yes, \(key) Escape for no.")
@@ -135,6 +132,12 @@ final class VoiceCommand {
                 self.stopIfNotWanted()
             }
         }
+    }
+
+    /// The keys answer too, unless a sound change is waiting on them already.
+    private func takeAnswerKeys() {
+        guard Hotkeys.answerOwner.isEmpty || Hotkeys.answerOwner == Self.answerKeys else { return }
+        Hotkeys.setAnswer(for: Self.answerKeys) { [weak self] yes in self?.answered(byKey: yes) }
     }
 
     /// The question is over, however it ended: nothing waits, and the keys are let go.
@@ -418,6 +421,8 @@ final class VoiceCommand {
         let keep = (wanted, oneShotUntil, awaitingAnswer)
         stop()
         (oneShotUntil, awaitingAnswer) = (keep.1, keep.2)
+        // The question goes on waiting, so the keys it named must go on answering it.
+        if awaitingAnswer != nil { takeAnswerKeys() }
         guard keep.0 || keep.1 != nil || keep.2 != nil else { return }
         guard allowed else {
             // It keeps stopping: not again at once. Always-on listening tries later, quietly.
@@ -434,13 +439,19 @@ final class VoiceCommand {
         }
     }
 
-    /// Listening couldn't start: voice commands stay off this time, and say so once.
+    /// Told that the microphone couldn't be started, and not yet that it works again.
+    private var toldOff = false
+
+    /// Listening couldn't start: says so once. With voice commands turned on, it is tried
+    /// again (see `retryLater`), and that is said: the app used to say they were off, and
+    /// opened the microphone minutes later without a word.
     private func failedToListen(quiet: Bool = false) {
         microphone = nil
         isListening = false
-        if !quiet {
-            Announcer.say(String(localized: "Voice commands couldn't start the microphone, so they're off for now. The rest of the app works as usual. Try turning voice commands on again in Settings."))
-        }
+        guard !quiet else { return }
+        toldOff = wanted
+        Announcer.say(wanted ? String(localized: "Voice commands couldn't start the microphone. The app keeps trying, and says so when they work again. The rest of the app works as usual.")
+                             : String(localized: "The microphone couldn't be started, so I can't hear you. Try again in a moment."))
     }
 
     /// What the microphone had delivered when the present recognition task began.
@@ -712,8 +723,13 @@ final class VoiceCommand {
         if let request = VoiceCommands.findRequest(in: command), !request.isEmpty {
             guard !callCouldSayIt else { return refuseOnSpeakers() }
             log("Voice command: find")
-            Tones.play(.status)
             let model = DoItModel.shared
+            // The first one is still being looked for: it keeps its app and its question.
+            guard !model.busy else {
+                Tones.play(.quieter)
+                return Announcer.say(String(localized: "Still working on the last request"))
+            }
+            Tones.play(.status)
             model.target = Controller.shared.lastUsedApp
             model.request = request
             model.fromVoice = true
@@ -792,6 +808,8 @@ final class VoiceCommand {
                 guard self.wanted else { return }
                 if self.isListening {
                     log("Voice command: listening again.")
+                    if self.toldOff { Announcer.say(String(localized: "Voice commands are listening again.")) }
+                    self.toldOff = false
                 } else {
                     self.retryLater(after: min(seconds * 2, 120))
                 }

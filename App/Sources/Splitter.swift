@@ -613,6 +613,15 @@ final class Splitter: @unchecked Sendable {
         bundleID.split(separator: ".", omittingEmptySubsequences: true).count >= 2
     }
 
+    /// How many apps can have a sound setting of their own at the same time: a place is left
+    /// for speech, for the other sounds and for calls.
+    static let mostAppRules = Mixer.maxSources - 3
+    /// Posted on the main thread when more apps with a rule have a sound process than there
+    /// are places: the object holds the bundle IDs left out.
+    static let rulesLeftOut = Notification.Name("VoiceOverAudioSplit.rulesLeftOut")
+    /// Those left out the last time, so it is said once. On the control queue.
+    private var leftOut: [String] = []
+
     private func plan() -> Plan {
         let processes = audioProcesses()
         var apps: [String: Set<AudioObjectID>] = [:]
@@ -624,13 +633,27 @@ final class Splitter: @unchecked Sendable {
         // as "com." matched this app and VoiceOver too.
         let me = Set(processes.filter { $0.pid == getpid() }.map(\.object))
         let speech = Set(processes.filter(isSpeechProcess).map(\.object))
-        // Leave room for the speech, other-sounds and calls taps.
-        for bundleID in configuration.appRuleIDs.filter(Self.isUsableRule).prefix(Mixer.maxSources - 3) {
+        // Leave room for the speech, other-sounds and calls taps. The places go to rules whose
+        // app is there: counted before, the tenth rule by name never worked, open or not.
+        var noRoom: [String] = []
+        for bundleID in configuration.appRuleIDs.filter(Self.isUsableRule) {
             let appPIDs = pids(of: bundleID)
             let matches = Set(processes.filter { belongs($0, to: bundleID, appPIDs: appPIDs) }.map(\.object))
                 .subtracting(claimed).subtracting(me).subtracting(speech)
-            if !matches.isEmpty { apps[bundleID] = matches }
+            guard !matches.isEmpty else { continue }
+            guard apps.count < Self.mostAppRules else {
+                noRoom.append(bundleID)
+                continue
+            }
+            apps[bundleID] = matches
             claimed.formUnion(matches)
+        }
+        if noRoom != leftOut {
+            leftOut = noRoom
+            if !noRoom.isEmpty {
+                log("No room for the sound settings of \(noRoom.count) more app(s).")
+                DispatchQueue.main.async { NotificationCenter.default.post(name: Splitter.rulesLeftOut, object: noRoom) }
+            }
         }
         let inApps = apps.values.reduce(into: Set<AudioObjectID>()) { $0.formUnion($1) }
 
@@ -839,6 +862,11 @@ final class Splitter: @unchecked Sendable {
         // be set to another pair (in Audio MIDI Setup): the ears go where the Mac sends them.
         let mainStereo = stereoChannels(plan.output)
         let speechStereo = subDevices.count > 1 ? plan.speechDevice.map(stereoChannels) : nil
+        // Out of the mix's reach, nothing would be written there with the originals muted:
+        // a silent Mac. Better to say that it couldn't start.
+        guard max(mainStereo.left, mainStereo.right) < Mixer.maxChannels else {
+            throw SplitError("the output's stereo pair is beyond channel \(Mixer.maxChannels)")
+        }
         Splitter.onMain(wait: true) {
             Mixer.sampleRate = rate > 0 ? rate : 48000
             Mixer.mainChannels = mainChannels

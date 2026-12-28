@@ -82,7 +82,9 @@ enum Captions {
     /// the user chose. (It used to be drawn at as little as half that size to fit three
     /// lines into a fixed strip: at size 96, anything longer than one line was shrunk.)
     static func lines(textSize: CGFloat, height: CGFloat) -> Int {
-        max(1, Int((height - 24) / (textSize * 1.25)))
+        // (A size of 0, from a damaged settings file, ended the app here at every start.)
+        guard textSize >= 1, height.isFinite else { return 1 }
+        return max(1, Int((height - 24) / (textSize * 1.25)))
     }
 
     /// Moves the strip after the position setting changes.

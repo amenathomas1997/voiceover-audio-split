@@ -461,19 +461,25 @@ enum MeetingHelpers {
     /// looked at and was empty is different: everything in it now is new. (Treated as the
     /// same, the first message of a meeting was never read.)
     static func newMessages(previous: [String]?, current: [String]) -> [String] {
+        newRows(previous: previous, current: current).map { current[$0] }
+    }
+
+    /// Which rows those are, by their place: by their words, an earlier message that said the
+    /// same was read again with the new one.
+    static func newRows(previous: [String]?, current: [String]) -> [Int] {
         guard let previous, !current.isEmpty else { return [] }
-        if previous.isEmpty { return Array(current.suffix(5)) }
+        if previous.isEmpty { return Array(current.indices.suffix(5)) }
         // Find where the last rows seen are in the list now; everything after is new.
         let overlap = min(3, previous.count)
         let tail = Array(previous.suffix(overlap))
         for end in stride(from: current.count, through: 1, by: -1) {
             let start = end - tail.count
-            if start >= 0, Array(current[start..<end]) == tail { return Array(current[end...]) }
+            if start >= 0, Array(current[start..<end]) == tail { return Array(end..<current.count) }
         }
-        if let last = previous.last, let index = current.lastIndex(of: last) { return Array(current[(index + 1)...]) }
+        if let last = previous.last, let index = current.lastIndex(of: last) { return Array((index + 1)..<current.count) }
         // The list scrolled past everything seen: read what wasn't seen, at most five.
         let seen = Set(previous)
-        return Array(current.filter { !seen.contains($0) }.suffix(5))
+        return Array(current.indices.filter { !seen.contains(current[$0]) }.suffix(5))
     }
 
     static func isOwnMessage(_ message: ChatMessage) -> Bool {
@@ -482,11 +488,16 @@ enum MeetingHelpers {
 
     // MARK: Spoken questions
 
-    /// For the lead's yes/no: asked before leaving.
+    /// Asked before leaving.
     static var leaveNeedsConfirmation: String {
-        let app = rank(runningCandidates(front: NSWorkspace.shared.frontmostApplication, lastUsed: nil)).first
-            .flatMap { MeetingApp(bundleID: $0.bundleID) }
-        return app.map { String(localized: "Leave the \($0.name) meeting?") } ?? String(localized: "Leave the meeting?")
+        leaveQuestion(running: runningCandidates(front: nil, lastUsed: nil).compactMap { MeetingApp(bundleID: $0.bundleID) })
+    }
+
+    /// The app is named only when it can be no other. With Teams open behind a Zoom call the
+    /// question said "Leave the Microsoft Teams meeting?", and the yes left the Zoom call.
+    static func leaveQuestion(running: [MeetingApp]) -> String {
+        guard let app = running.first, running.allSatisfy({ $0 == app }) else { return String(localized: "Leave the meeting?") }
+        return String(localized: "Leave the \(app.name) meeting?")
     }
 
     static var noMeeting: String { String(localized: "No Zoom, Teams or FaceTime meeting is open.") }
@@ -627,13 +638,20 @@ extension MeetingHelpers {
             let deadline = Date().addingTimeInterval(8)
             for window in meeting.windows where Date() < deadline {
                 for element in AX.descendants(of: window, limit: 5000, seconds: 3) where Date() < deadline {
+                    // Not what someone is typing: "I can't hear who is talking" was taken for a name.
+                    if [kAXTextFieldRole, kAXTextAreaRole].contains(AX.string(element, kAXRoleAttribute)) { continue }
                     for attribute in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXHelpAttribute] {
                         let text = AX.string(element, attribute)
                         if !text.isEmpty && text.count < 200 { texts.append(text) }
                     }
                 }
             }
-            let names = speakers(in: texts)
+            var names = speakers(in: texts)
+            // Nor what someone wrote in the chat. (Looked for only when there is an answer to check.)
+            if !names.isEmpty, let chat = chatList(for: meeting) {
+                let written = Set(chatRows(chat).flatMap { $0 })
+                names = speakers(in: texts.filter { !written.contains($0) })
+            }
             switch names.count {
             case 0: say(String(localized: "I can't tell who's talking in this app"))
             case 1: say(String(localized: "\(names[0]) is talking"))
@@ -694,6 +712,13 @@ extension MeetingHelpers {
 
     static func toggleChatAnnouncements() {
         start()
+        // Said to be on without being able to read a word of it, until now.
+        if !chatAnnounceEnabled {
+            guard Hotkeys.isTrusted else {
+                return Announcer.say(String(localized: "Allow keyboard shortcuts in Settings first; this uses the same permission."))
+            }
+            guard AX.reach != .refused else { return Announcer.say(AX.refusedMessage) }
+        }
         chatAnnounceEnabled.toggle()
         Tones.play(.status)
         Announcer.say(chatAnnounceEnabled ? String(localized: "New chat messages will be read")
@@ -1084,9 +1109,9 @@ extension MeetingHelpers {
             seenCount = all.count
             let rows = all.suffix(30).map(chatParts(of:))
             let keys = rows.map { $0.joined(separator: " | ") }
-            let fresh = Set(newMessages(previous: seen, current: keys))
+            let fresh = newRows(previous: seen, current: keys)
             seen = keys
-            let messages = rows.filter { fresh.contains($0.joined(separator: " | ")) }
+            let messages = fresh.map { rows[$0] }
                 .compactMap(chatMessage(fromParts:)).filter { !isOwnMessage($0) }
             guard !messages.isEmpty else { return }
             let text = messages.count > 3

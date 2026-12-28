@@ -229,6 +229,7 @@ struct WindowSwitcherView: View {
             model.reload()
         }
         .onChange(of: query) {
+            selection = nil // Return switches to the first, as is said.
             guard !query.isEmpty else { return speaker.cancel() }
             speaker.say(spokenSummary)
         }

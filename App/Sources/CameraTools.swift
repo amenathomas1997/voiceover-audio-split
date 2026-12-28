@@ -502,7 +502,7 @@ enum LightDetector {
             let thisRun = run
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                 guard run == thisRun, isRunning else { return }
-                player.start(channels: 1, render: render)
+                player.start(channels: 1, peak: 0.12, render: render)
             }
         }, failed: { message in
             stop(announce: false)

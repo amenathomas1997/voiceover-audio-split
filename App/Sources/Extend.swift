@@ -178,6 +178,8 @@ enum SettingsTransfer {
         "autoDescribeImages": true, "recordMicrophone": true, "clipboardHistory": true, "announceClipboard": true,
         "meetingChatAnnounce": true, "checkForUpdates": false, "confirmSoundChanges": false, "volumeLimit": false,
         "voiceCommandGuard": false,
+        // (Kept in memory only, but kept: turned off, no file turns it on again.)
+        "speechHistory": true,
     ]
 
     /// Whether a file's value for `key` is one only the user may choose.
@@ -242,6 +244,11 @@ enum SettingsTransfer {
             let limitOn = defaults.object(forKey: "volumeLimit").flatMap(readAsBool) ?? false
             let level = defaults.object(forKey: "volumeLimitLevel") as? Int ?? -6
             portable["presets"] = presetsKeepingLimit(presets, limitOn: limitOn, level: level)
+        }
+        // The same for the limit itself: at -1 decibel it is "on" and limits next to nothing.
+        if let wanted = portable["volumeLimitLevel"], defaults.object(forKey: "volumeLimit").flatMap(readAsBool) ?? false {
+            let level = defaults.object(forKey: "volumeLimitLevel") as? Int ?? -6
+            portable["volumeLimitLevel"] = (wanted as? NSNumber).map { min($0.intValue, level) } ?? level
         }
         let held = portable.filter { isHeld($0.key, $0.value, current: defaults.object(forKey: $0.key)) }
         let applied = portable.filter { held[$0.key] == nil }

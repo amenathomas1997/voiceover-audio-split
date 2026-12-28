@@ -243,7 +243,22 @@ final class AudioHub: ObservableObject {
     // MARK: Playing
 
     private var itemStatus: NSKeyValueObservation?
-    private var endObserver: Any?
+    private var endObservers: [NSObjectProtocol] = []
+    /// What is loaded, and whether it has played to its end or stopped working: Play then
+    /// has to start it again, not only go on. (It said "Playing", and nothing played.)
+    enum Ending { case none, finished, failed }
+    private(set) var ending = Ending.none
+    private var loaded: (url: URL, title: String)?
+
+    private func playFailed(_ item: AVPlayerItem, saying message: String) {
+        // One that was replaced meanwhile, or that both signs report.
+        guard player.currentItem === item, ending != .failed else { return }
+        ending = .failed
+        playing = false
+        // (Nothing plays, so there is no sound for a hearing setting to miss.)
+        soundNote = nil
+        Announcer.say(message)
+    }
 
     private func play(_ url: URL, title: String) {
         let item = AVPlayerItem(url: url)
@@ -252,18 +267,23 @@ final class AudioHub: ObservableObject {
         itemStatus = item.observe(\.status) { [weak self] item, _ in
             guard item.status == .failed else { return }
             DispatchQueue.main.async {
-                self?.playing = false
-                // (Nothing plays, so there is no sound for a hearing setting to miss.)
-                self?.soundNote = nil
-                Announcer.say(String(localized: "\(title) can't be played right now. Try another one."))
+                self?.playFailed(item, saying: String(localized: "\(title) can't be played right now. Try another one."))
             }
         }
-        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
-        endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item,
-                                                             queue: .main) { [weak self] _ in
-            self?.playing = false
-            Announcer.say(String(localized: "Finished: \(title)"))
-        }
+        endObservers.forEach(NotificationCenter.default.removeObserver)
+        endObservers = [
+            NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
+                self?.playing = false
+                self?.ending = .finished
+                Announcer.say(String(localized: "Finished: \(title)"))
+            },
+            // A station that breaks off in the middle went quiet without a word.
+            NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
+                self?.playFailed(item, saying: String(localized: "\(title) stopped: the connection was lost. Press Play to try again."))
+            },
+        ]
+        ending = .none
+        loaded = (url, title)
         hasPlayer = true
         itemNumber += 1
         shaper = nil
@@ -282,6 +302,11 @@ final class AudioHub: ObservableObject {
 
     func togglePlay() {
         guard nowPlaying != nil else { return Announcer.say(String(localized: "Nothing is playing. Open the audio hub to choose something.")) }
+        if !playing, ending == .failed, let loaded { return play(loaded.url, title: loaded.title) }
+        if !playing, ending == .finished {
+            ending = .none
+            player.seek(to: .zero)
+        }
         if playing { player.pause() } else { player.play() }
         playing.toggle()
         // (Whether the sound comes through the shaper can only be seen while it plays.)
@@ -304,7 +329,10 @@ final class AudioHub: ObservableObject {
     }
 
     func skip(seconds: Double) {
-        guard hasPlayer, let item = player.currentItem, item.duration.isNumeric else { return }
+        guard hasPlayer, let item = player.currentItem, item.duration.isNumeric else {
+            return Announcer.say(String(localized: "This can't be skipped: it is live, or still loading."))
+        }
+        if seconds < 0 { ending = .none }
         let target = CMTimeAdd(player.currentTime(), CMTime(seconds: seconds, preferredTimescale: 600))
         player.seek(to: target)
     }

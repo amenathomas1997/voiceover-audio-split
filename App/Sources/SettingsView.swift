@@ -119,7 +119,8 @@ struct SettingsView: View {
     @State private var restoring: RestoreChoice?
     @State private var presetAppToAdd = ""
     @State private var apiKey = ""
-    @State private var hasAPIKey = APIKey.isSet
+    /// Looked up when the page with the key is shown, not on the main thread.
+    @State private var hasAPIKey = false
     @State private var newSite = ""
     @AccessibilityFocusState private var headingFocused: Bool
 
@@ -174,7 +175,9 @@ struct SettingsView: View {
             preferences.callApps = CallApp.defaults
         case .keys:
             preferences.customKeys = [:]
+            let lost = preferences.dropTakenKeys()
             KeyMap.update(custom: preferences.customKeys, userCommands: preferences.userCommands)
+            return Announcer.say([choice.done, lost].compactMap { $0 }.joined(separator: " "))
         }
         Announcer.say(choice.done)
     }
@@ -345,6 +348,10 @@ struct SettingsView: View {
                         Announcer.say(String(localized: "Removed"))
                     }
                 }
+            }
+            if preferences.appRules.count > Splitter.mostAppRules {
+                Text(String(localized: "These settings work for up to \(Splitter.mostAppRules) apps playing at the same time."))
+                    .helpText()
             }
             // The button under the menu: side by side, German had room for "Geöffnete Ap…" only.
             VStack(alignment: .leading) {
@@ -592,6 +599,7 @@ struct SettingsView: View {
             Text(hasAPIKey ? String(localized: "An Anthropic API key is saved in your Keychain.") :
                     String(localized: "The assistant and image descriptions use Claude. Paste an API key from console.anthropic.com. Requests are billed to that account."))
             SecureField(hasAPIKey ? String(localized: "Replace API key") : String(localized: "API key"), text: $apiKey)
+                .task { hasAPIKey = await Task.detached { APIKey.isSet }.value }
             HStack {
                 Button(String(localized: "Save key")) {
                     let saved = APIKey.save(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -601,9 +609,9 @@ struct SettingsView: View {
                 }
                 .disabled(apiKey.isEmpty)
                 Button(String(localized: "Remove key")) {
-                    APIKey.save("")
-                    hasAPIKey = false
-                    Announcer.say(String(localized: "Key removed"))
+                    let removed = APIKey.save("")
+                    hasAPIKey = APIKey.isSet
+                    Announcer.say(removed ? String(localized: "Key removed") : String(localized: "The key could not be removed from your Keychain."))
                 }
                 .disabled(!hasAPIKey)
             }
@@ -694,11 +702,18 @@ struct SettingsView: View {
                 if newKey != Key.none, let other = KeyMap.commandForKey[newKey], other != command {
                     keys[other.rawValue] = oldKey
                     moved = Self.keyMoved(other: other.title, to: Key.named(oldKey)?.name)
+                } else if newKey != Key.none, let id = KeyMap.userCommandForKey[newKey],
+                          let index = preferences.userCommands.firstIndex(where: { $0.id == id }) {
+                    // One of the user's own commands had it: swapped in the same way, and said.
+                    preferences.userCommands[index].key = oldKey == Key.none ? nil : oldKey
+                    moved = Self.keyMoved(other: preferences.userCommands[index].name, to: Key.named(oldKey)?.name)
                 }
                 defer { if let moved { Announcer.say(moved) } }
                 keys[command.rawValue] = newKey
                 // Keep only real changes, so restoring a default key leaves nothing saved.
                 preferences.customKeys = keys.filter { id, key in key != (Command(rawValue: id)?.defaultKey ?? Key.none) }
+                // The old key may be another command's usual one, which then takes it back.
+                if let lost = preferences.dropTakenKeys() { moved = lost }
                 KeyMap.update(custom: preferences.customKeys, userCommands: preferences.userCommands)
             })
     }

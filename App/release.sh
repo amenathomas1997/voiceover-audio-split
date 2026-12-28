@@ -21,6 +21,16 @@ if [[ "$(ioreg -n Root -d1 2>/dev/null || true)" == *'"CGSSessionScreenIsLocked"
   exit 1
 fi
 
+# What testers get is what was committed, not whatever is being worked on in this folder.
+if [[ "${1:-}" == "upload" ]]; then
+  UNCOMMITTED="$(git status --porcelain --untracked-files=no -- ..; git status --porcelain -- .)"
+  if [[ -n "$UNCOMMITTED" ]]; then
+    echo "These changes are not committed, so nothing was built:" >&2
+    echo "$UNCOMMITTED" | sort -u >&2
+    exit 1
+  fi
+fi
+
 DESTINATION=export
 [[ "${1:-}" == "upload" ]] && DESTINATION=upload
 BUILD_NUMBER=$(date +%Y%m%d%H%M)

@@ -90,6 +90,12 @@ enum Tones {
 
     static func play(_ tone: Tone) {
         guard Preferences.shared.playTones else { return }
+        playCue(tone)
+    }
+
+    /// For a tone that has to be heard whatever the setting: the one that says when to speak
+    /// in Microphone Check, which with tones turned off never came.
+    static func playCue(_ tone: Tone) {
         // Made here, on the caller's thread: it reads the one-ear setting.
         let sound = buffer(for: tone)
         enqueue {
@@ -204,7 +210,9 @@ enum Tones {
 
     /// The output volume that keeps the tones at or under the volume limit's ceiling
     /// (nil while the limit is off).
-    static func volume(limit: Float?) -> Float {
+    static func volume(limit: Float?) -> Float { volume(limit: limit, peak: peak) }
+
+    static func volume(limit: Float?, peak: Float) -> Float {
         guard let limit, limit < peak else { return 1 }
         return max(0, limit / peak)
     }
@@ -381,7 +389,9 @@ final class LiveTone: @unchecked Sendable {
     /// Starts the tone, replacing any already playing. `done` hears on the main thread
     /// whether it's playing. `outputChanged`, when given, is called on the main thread if the
     /// output device changes while it plays; without it, the tone carries on on the new output.
-    func start(sampleRate: Double = 44100, channels: AVAudioChannelCount,
+    /// `peak` is the loudest it gets, of full volume: it is held to the volume limit, which
+    /// the app's own sound never passes through. (Nil for a sound that keeps to it itself.)
+    func start(sampleRate: Double = 44100, channels: AVAudioChannelCount, peak: Float? = nil,
                render: @escaping AVAudioSourceNodeRenderBlock,
                outputChanged: (() -> Void)? = nil, done: ((Bool) -> Void)? = nil) {
         let mine = generation.withLock { count -> Int in
@@ -391,7 +401,7 @@ final class LiveTone: @unchecked Sendable {
         queue.async {
             self.close()
             let playing = self.isCurrent(mine)
-                && self.open(sampleRate: sampleRate, channels: channels, render: render, outputChanged: outputChanged, mine: mine)
+                && self.open(sampleRate: sampleRate, channels: channels, peak: peak, render: render, outputChanged: outputChanged, mine: mine)
             if let done { DispatchQueue.main.async { done(playing) } }
         }
     }
@@ -403,7 +413,7 @@ final class LiveTone: @unchecked Sendable {
 
     private func isCurrent(_ mine: Int) -> Bool { generation.withLock { $0 } == mine }
 
-    private func open(sampleRate: Double, channels: AVAudioChannelCount, render: @escaping AVAudioSourceNodeRenderBlock,
+    private func open(sampleRate: Double, channels: AVAudioChannelCount, peak: Float?, render: @escaping AVAudioSourceNodeRenderBlock,
                       outputChanged: (() -> Void)?, mine: Int) -> Bool {
         guard sampleRate > 0, let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: channels) else { return false }
         let engine = AVAudioEngine()
@@ -413,6 +423,8 @@ final class LiveTone: @unchecked Sendable {
         _ = Tones.caught {
             engine.attach(source)
             engine.connect(source, to: engine.mainMixerNode, format: format)
+            if let peak { engine.mainMixerNode.outputVolume = Tones.volume(limit: Mixer.limiterEnabled ? Mixer.limiterCeiling : nil, peak: peak) }
+            if UnderTests.isOn { engine.mainMixerNode.outputVolume = 0 }
             started = (try? engine.start()) != nil
         }
         guard started else { return false }

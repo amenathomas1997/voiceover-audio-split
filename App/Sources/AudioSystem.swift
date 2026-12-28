@@ -39,9 +39,11 @@ enum AudioSystem {
     /// Settings window and the spoken descriptions all use it.
     struct Known {
         var outputs: [OutputDevice] = []
+        /// The output in use.
+        var outputUID = ""
         /// How the output in use is connected, its channels and its rate (never its name).
         var outputKind = "unknown"
-        var inputName = "Microphone"
+        var inputName = String(localized: "Microphone")
         /// Who has the microphone of the headset in use open, if it is one and anyone has.
         var headsetMicrophone: HeadsetMicrophone.Use?
     }
@@ -68,8 +70,9 @@ enum AudioSystem {
         let output = defaultOutputDevice()
         let headset = HeadsetMicrophone.look(at: output)
         let fresh = Known(outputs: outputDevices(),
+                          outputUID: readString(output, kAudioDevicePropertyDeviceUID) ?? "",
                           outputKind: kind(of: output) + (headset.use == nil ? "" : ", the headset's own microphone in use"),
-                          inputName: readString(defaultInputDevice(), kAudioObjectPropertyName) ?? "Microphone",
+                          inputName: readString(defaultInputDevice(), kAudioObjectPropertyName) ?? String(localized: "Microphone"),
                           headsetMicrophone: headset.use)
         let before = knownDevices.withLockUnchecked { known in
             defer { known = fresh }
@@ -192,7 +195,7 @@ enum AudioSystem {
                 held = nil
                 return
             }
-            let taker = outputDevices().first { $0.id == current }?.name ?? "Another device"
+            let taker = outputDevices().first { $0.id == current }?.name ?? String(localized: "Another device")
             if choice.restores < 8 {
                 heldChoice.withLockUnchecked { $0?.restores += 1 }
                 log("Output taken back by another device; restoring the chosen one.")
@@ -431,7 +434,7 @@ enum AudioSystem {
         if let app = apps.first(where: { $0.processIdentifier == process.pid }), let name = app.localizedName {
             return name
         }
-        if process.bundleID.hasPrefix("com.apple.WebKit") { return "a web page" }
+        if process.bundleID.hasPrefix("com.apple.WebKit") { return String(localized: "a web page", comment: "Before \"is playing\": the sound comes from a web page") }
         let parts = process.bundleID.split(separator: ".")
         for length in stride(from: parts.count - 1, through: 2, by: -1) {
             let prefix = parts.prefix(length).joined(separator: ".")
@@ -440,6 +443,6 @@ enum AudioSystem {
             }
         }
         return NSRunningApplication(processIdentifier: process.pid)?.localizedName
-            ?? (process.bundleID.isEmpty ? "a system sound" : process.bundleID)
+            ?? (process.bundleID.isEmpty ? String(localized: "a system sound", comment: "Before \"is playing\": the sound comes from macOS itself") : process.bundleID)
     }
 }

@@ -49,7 +49,8 @@ enum Mixer {
     }
 
     static let maxSources = 12
-    static let maxChannels = 16
+    /// (Large audio interfaces have 32 or 64, and can play stereo on any pair of them.)
+    static let maxChannels = 64
     private static let maxFrames = 16384
 
     // MARK: Shared with the audio thread

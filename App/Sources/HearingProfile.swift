@@ -112,6 +112,8 @@ final class HearingTest: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var step = ""
     @Published private(set) var progress = 0
+    /// The instructions are being heard: the first tone waits for Return.
+    @Published private(set) var waitsToBegin = false
     var total: Int { HearingProfile.frequencies.count * 2 }
 
     private let player = LiveTone("listening-test")
@@ -130,8 +132,6 @@ final class HearingTest: ObservableObject {
         results = [:]
         progress = 0
         running = true
-        // Only this run's first tone: a test stopped and started again within 9 seconds
-        // would otherwise get two, and skip a frequency.
         run += 1
         let run = run
         Self.tone.amplitude = 0
@@ -143,11 +143,25 @@ final class HearingTest: ObservableObject {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { [weak self] in
                     guard let self, self.running, self.run == run else { return }
+                    // An unreadable rate is told as "couldn't play", not as a rate too low.
+                    guard rate <= 0 || Self.canTest(atRate: rate) else {
+                        return self.stop(saying: String(localized: "Your headphones are in call quality now, because their microphone is in use, so they can't play the highest tones. End the call, or let it use another microphone, then start the test again."))
+                    }
                     self.play(rate: rate, run: run)
                 }
             }
         }
     }
+
+    /// A tone can only be played at more than twice its pitch. At 16 kHz the one of 8000 hertz
+    /// is silence, counted as not heard, and was then boosted on every output.
+    nonisolated static func canTest(atRate rate: Double) -> Bool {
+        rate > 2 * (HearingProfile.frequencies.max() ?? 8000) * 1.05
+    }
+
+    /// The loudest a tone gets: ten decibels under full, or the volume limit when that is
+    /// lower. The app's own sound never passes the limiter, so it has to keep to it here.
+    nonisolated static func loudest(limit: Double?) -> Double { min(-10, limit ?? -10) }
 
     private func play(rate: Float64, run: Int) {
         // The sound starts off the main thread; the test begins once it's known to be playing.
@@ -163,16 +177,19 @@ final class HearingTest: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self, self.running, self.run == run else { return }
                 guard playing else { return self.stop(saying: String(localized: "The listening test couldn't play sound.")) }
-                Announcer.say(String(localized: "Listening test. Put on headphones and turn the volume to a comfortable level. You'll hear tones in one ear at a time, getting louder. Press Return as soon as you hear each one. Press Escape to stop."))
-                DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in
-                    guard let self, self.running, self.run == run, self.current == nil else { return }
-                    self.next()
-                }
+                Announcer.say(String(localized: "Listening test. Put on headphones and turn the volume to a comfortable level. You'll hear tones in one ear at a time, getting louder. Press Return as soon as you hear each one. Press Escape to stop. Press Return now to begin."))
+                // Not after a fixed time: nine seconds in, the first tone's name cut these
+                // words off just before how to answer and how to stop.
+                self.waitsToBegin = true
             }
         })
     }
 
     func heard() {
+        if running, waitsToBegin {
+            waitsToBegin = false
+            return next()
+        }
         // Only while a tone is playing. In the pause before it starts the level is still at
         // its quietest, so an early or doubled Return recorded perfect hearing for that tone,
         // and every other tone was then boosted against it.
@@ -188,6 +205,7 @@ final class HearingTest: ObservableObject {
         Self.tone.amplitude = 0
         player.stop()
         running = false
+        waitsToBegin = false
         current = nil
         step = ""
         if let text { Announcer.say(text) }
@@ -215,7 +233,13 @@ final class HearingTest: ObservableObject {
                 MainActor.assumeIsolated {
                     guard let self, self.running else { return }
                     self.level += 5
-                    if self.level > -10 { return self.heard() } // Not heard even loud: count it as loud.
+                    let preferences = Preferences.shared
+                    let loudest = Self.loudest(limit: preferences.volumeLimit ? Double(preferences.volumeLimitLevel) : nil)
+                    // Not heard even loud: count it as loud.
+                    if self.level > loudest {
+                        self.level = loudest
+                        return self.heard()
+                    }
                     Self.tone.amplitude = Float(pow(10, self.level / 20))
                 }
             }
@@ -269,8 +293,9 @@ struct HearingProfileView: View {
             }
             Section(String(localized: "Listening test")) {
                 if test.running {
-                    Text(String(localized: "Tone \(test.progress) of \(test.total): \(test.step)"))
-                    Button(String(localized: "I Hear It")) { test.heard() }
+                    Text(test.waitsToBegin ? String(localized: "Put on your headphones, then begin.")
+                                           : String(localized: "Tone \(test.progress) of \(test.total): \(test.step)"))
+                    Button(test.waitsToBegin ? String(localized: "Begin") : String(localized: "I Hear It")) { test.heard() }
                         .keyboardShortcut(.defaultAction)
                     Button(String(localized: "Stop the Test")) { test.stop() }
                         .keyboardShortcut(.cancelAction)

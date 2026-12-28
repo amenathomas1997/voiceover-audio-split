@@ -135,7 +135,7 @@ enum AudioMouse {
         run += 1
         let thisRun = run
         // The tone starts off the main thread; the rest waits to hear that it's playing.
-        player.start(channels: 2, render: render, done: { playing in
+        player.start(channels: 2, peak: 0.1, render: render, done: { playing in
             guard on, run == thisRun else { return }
             guard playing else {
                 on = false
@@ -175,7 +175,7 @@ enum AudioMouse {
         if resting {
             resting = false
             let thisRun = run
-            player.start(channels: 2, render: render, done: { playing in
+            player.start(channels: 2, peak: 0.1, render: render, done: { playing in
                 // Not started: the next movement tries again.
                 if on, run == thisRun, !playing { resting = true }
             })
@@ -261,14 +261,13 @@ final class TranslateModel: ObservableObject {
         }
     }
 
-    func loadVoiceOverItem() {
-        DispatchQueue.global().async {
-            let text = VoiceOverText.itemUnderCursor() ?? ""
-            DispatchQueue.main.async {
-                self.source = text
-                if text.isEmpty { self.report(String(localized: "Nothing under the VoiceOver cursor to translate")) } else { self.translate() }
-            }
-        }
+    /// What the VoiceOver cursor was on when the window was opened. Asked for by the button
+    /// itself, it was the button's own name: with VoiceOver the cursor has to be on it.
+    var noted = ""
+
+    func useNotedItem() {
+        source = noted
+        if noted.isEmpty { report(String(localized: "Nothing was under the VoiceOver cursor when this window opened.")) } else { translate() }
     }
 
     func translate() {
@@ -304,7 +303,7 @@ private struct TranslateContent: View {
                 TextField(String(localized: "Text"), text: $model.source, axis: .vertical)
                 WrappingRow {
                     Button(String(localized: "Use Clipboard")) { model.loadClipboard() }
-                    Button(String(localized: "Use Item Under VoiceOver Cursor")) { model.loadVoiceOverItem() }
+                    Button(String(localized: "Use the Item VoiceOver Was On")) { model.useNotedItem() }
                     Button(String(localized: "Translate")) { model.translate() }
                         .keyboardShortcut(.defaultAction)
                         .disabled(model.source.isEmpty)

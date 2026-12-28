@@ -76,6 +76,28 @@ enum Announcer {
         notes.withLock { $0.speakingUntil = max($0.speakingUntil, Date().addingTimeInterval(seconds)) }
     }
 
+    /// Says something nobody asked for just now once nothing else is being said: of two
+    /// announcements at the same time, the second cuts off the first. `unless` is looked at
+    /// right before, for what may have changed meanwhile.
+    static func sayWhenQuiet(_ text: String, after delay: TimeInterval, tries: Int = 5, unless: @escaping () -> Bool = { false }) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            guard !unless() else { return }
+            let busy = speakingUntil.timeIntervalSinceNow
+            if busy > 0, tries > 0 { return sayWhenQuiet(text, after: busy + 0.5, tries: tries - 1, unless: unless) }
+            say(text)
+        }
+    }
+
+    /// For what belongs to VoiceOver's own speech: said by VoiceOver, or by nobody.
+    static func sayThroughVoiceOverOnly(_ text: String) {
+        notes.withLock { $0.lastText = text }
+        guard !UnderTests.isOn else { return }
+        queue.async {
+            guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+            _ = sendToVoiceOver(text)
+        }
+    }
+
     static func say(_ text: String) {
         notes.withLock { $0.lastText = text }
         markSpeaking(text)

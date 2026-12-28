@@ -31,7 +31,7 @@ enum Diagnostics {
         Questions about its own windows answered off the main thread: \(ScreenPlace.answeredHereCount == 0 ? "none" : "\(ScreenPlace.answeredHereCount)")
         Started again by its watchdog: \(Watchdog.lastRestart)
         A lot of processor for a long time: \(Performance.highUseSummary)
-        Menu bar icon on screen: \(Thread.isMainThread ? ((NSApp.delegate as? AppDelegate)?.statusItemIsVisible == true ? "yes" : "no, hidden by a full menu bar") : "unknown")
+        Menu bar icon on screen: \(Thread.isMainThread ? ((NSApp.delegate as? AppDelegate)?.statusItemIsVisible == true ? "yes" : "no: the menu bar is full, or hidden") : "unknown")
 
         Recent log (last hour):
         \(log ?? recentLog())

@@ -584,6 +584,18 @@ final class Preferences: ObservableObject {
         appRules = rules.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
+    /// Lets go of the keys that a built-in command has taken from the user's own commands,
+    /// and says which commands have none now. Until the audit of 28 December 2026 the menu
+    /// and the palette went on naming the old key, which ran the other command.
+    func dropTakenKeys() -> String? {
+        let taken = KeyMap.taken(custom: customKeys, from: userCommands)
+        guard !taken.isEmpty else { return nil }
+        for command in taken {
+            if let index = userCommands.firstIndex(where: { $0.id == command.id }) { userCommands[index].key = nil }
+        }
+        return taken.map { SettingsView.keyMoved(other: $0.name, to: nil) }.joined(separator: " ")
+    }
+
     private var changePending = false
 
     /// A settings file from someone else, or an older version, may hold numbers outside what
@@ -596,6 +608,12 @@ final class Preferences: ObservableObject {
         if balanceStep != clamp(balanceStep, 1...6) { balanceStep = clamp(balanceStep, 1...6) }
         if balanceLimit != clamp(balanceLimit, 6...30) { balanceLimit = clamp(balanceLimit, 6...30) }
         if earBalance != clamp(earBalance, -12...12) { earBalance = clamp(earBalance, -12...12) }
+        if captionSize != clamp(captionSize, 20...96) { captionSize = clamp(captionSize, 20...96) }
+        if readerFontSize != clamp(readerFontSize, 14...96) { readerFontSize = clamp(readerFontSize, 14...96) }
+        if readerLineSpacing != clamp(readerLineSpacing, 0...40) { readerLineSpacing = clamp(readerLineSpacing, 0...40) }
+        if !(0.1...0.9).contains(readerRate) { readerRate = 0.5 }
+        if focusFrameThickness != clamp(focusFrameThickness, 2...24) { focusFrameThickness = clamp(focusFrameThickness, 2...24) }
+        if ![0, 15, 30, 60].contains(clockInterval) { clockInterval = 0 }
     }
 
     /// Saves a setting. Several changes in a row (applying a preset) are

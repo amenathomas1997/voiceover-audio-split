@@ -184,6 +184,8 @@ final class Updater {
     static let shared = Updater()
 
     private(set) var busy = false
+    /// The offer of an update is on screen, waiting for an answer.
+    private var offering = false
     private var timer: Timer?
 
     /// Checks once a day while automatic checks are on, starting soon after launch, but not
@@ -207,7 +209,11 @@ final class Updater {
     /// Asks GitHub for the newest release. Automatic checks stay quiet unless there's an update.
     func check(userInitiated: Bool) {
         guard !busy else {
-            if userInitiated { Announcer.say(String(localized: "Already checking for updates")) }
+            if userInitiated {
+                Announcer.say(offering ? String(localized: "An update is waiting for your answer, in a window of this app.")
+                                       : String(localized: "Already checking for updates"))
+                if offering { NSApp.activate() }
+            }
             return
         }
         guard !UpdateCheck.isStoreCopy else {
@@ -221,12 +227,19 @@ final class Updater {
         }
         Task {
             let release = await newerRelease(userInitiated: userInitiated)
-            busy = false
-            guard let release else { return }
             // A version the user chose to skip isn't offered again automatically.
-            if !userInitiated && Preferences.shared.skippedUpdate == release.version + (release.build ?? "") { return }
-            // The offer is a dialog that stays up until it's answered: see MainRunLoop.
-            MainRunLoop.perform { MainActor.assumeIsolated { self.offer(release, userInitiated: userInitiated) } }
+            guard let release, userInitiated || Preferences.shared.skippedUpdate != release.version + (release.build ?? "") else {
+                busy = false
+                return
+            }
+            // The offer is a dialog that stays up until it's answered: see MainRunLoop. Busy
+            // until then: another check opened a second offer on top of the first.
+            offering = true
+            MainRunLoop.perform {
+                MainActor.assumeIsolated {
+                    self.offer(release, userInitiated: userInitiated)
+                }
+            }
         }
     }
 
@@ -280,7 +293,10 @@ final class Updater {
             // the download: no button answers Return.
             alert.buttons[0].keyEquivalent = ""
         }
-        switch alert.runModal() {
+        let answer = alert.runModal()
+        busy = false
+        offering = false
+        switch answer {
         case .alertFirstButtonReturn: install(release)
         case .alertSecondButtonReturn: Preferences.shared.updateLater = Date().timeIntervalSince1970
         case .alertThirdButtonReturn: Preferences.shared.skippedUpdate = release.version + (release.build ?? "")

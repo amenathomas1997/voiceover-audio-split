@@ -368,6 +368,12 @@ enum KeyMap {
     /// Keys of the user's own commands (scripts and shortcuts), on keys no built-in command uses.
     static var userCommandForKey: [Int64: UUID] { table.withLockUnchecked { $0.users } }
 
+    /// The user's own commands whose key a built-in command has, and so has no effect.
+    static func taken(custom: [String: Int64], from userCommands: [UserCommand]) -> [UserCommand] {
+        let commands = build(custom)
+        return userCommands.filter { command in command.key.map { commands[$0] != nil } ?? false }
+    }
+
     static func update(custom: [String: Int64], userCommands: [UserCommand] = []) {
         let commands = build(custom)
         var users: [Int64: UUID] = [:]

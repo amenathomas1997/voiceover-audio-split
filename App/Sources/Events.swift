@@ -15,6 +15,8 @@ enum SystemEvents {
     private static var started = false
     private static var downloadsWatcher: DispatchSourceFileSystemObject?
     private static var knownDownloads = Set<String>()
+    /// The files themselves, whatever they are called: a renamed one is not a new download.
+    private static var knownFiles = Set<UInt64>()
     private static var pendingDownloadsScan: DispatchWorkItem?
     private static var knownDevices = Set<String>()
     private static var pendingDevicesLook: DispatchWorkItem?
@@ -75,10 +77,25 @@ enum SystemEvents {
     /// queue only.
     private static let files = DispatchQueue(label: "VoiceOverAudioSplit.downloads", qos: .utility)
 
+    /// The numbers macOS gives those files, which stay the same when a file is renamed.
+    private static func fileNumbers(of names: Set<String>) -> Set<UInt64> {
+        guard let folder = downloadsFolder else { return [] }
+        return Set(names.compactMap { name in
+            (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(name).path)[.systemFileNumber] as? NSNumber)?.uint64Value
+        })
+    }
+
+    /// Whether macOS has marked a file as having come from somewhere else, as browsers, Mail
+    /// and AirDrop have it do. A file saved, moved or unpacked there by hand has no such mark.
+    static func isDownload(_ file: URL) -> Bool {
+        getxattr(file.path, "com.apple.quarantine", nil, 0, 0, XATTR_NOFOLLOW) >= 0
+    }
+
     private static func watchDownloads() {
         guard let folder = downloadsFolder else { return }
         files.async {
             knownDownloads = finishedDownloads()
+            knownFiles = fileNumbers(of: knownDownloads)
             let descriptor = open(folder.path, O_EVTONLY)
             guard descriptor >= 0 else { return log("Can't watch the Downloads folder.") }
             let watcher = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: files)
@@ -88,8 +105,13 @@ enum SystemEvents {
                 pendingDownloadsScan?.cancel()
                 let scan = DispatchWorkItem {
                     let current = finishedDownloads(known: knownDownloads)
-                    let new = current.subtracting(knownDownloads)
+                    let added = current.subtracting(knownDownloads)
                     knownDownloads = current
+                    let new = added.filter { name in
+                        let file = folder.appendingPathComponent(name)
+                        return !fileNumbers(of: [name]).isSubset(of: knownFiles) && isDownload(file)
+                    }
+                    knownFiles.formUnion(fileNumbers(of: added))
                     guard !new.isEmpty else { return }
                     DispatchQueue.main.async {
                         guard Preferences.shared.announceDownloads else { return }
@@ -199,6 +221,12 @@ enum SystemEvents {
         return nil
     }
 
+    /// A full battery, or one that macOS holds at 80 percent, is on power and not charging.
+    static func powerWords(percent: Int, onPower: Bool, charging: Bool) -> String {
+        guard onPower else { return String(localized: "Not charging, \(percent) percent") }
+        return charging ? String(localized: "Charging, \(percent) percent") : String(localized: "On power, \(percent) percent")
+    }
+
     /// The low-battery levels that are announced.
     static let lowLevels = [20, 10, 5]
 
@@ -208,7 +236,11 @@ enum SystemEvents {
         batteryState = now
         guard Preferences.shared.announceBattery, let before else { return }
         if now.charging != before.charging {
-            Announcer.say(now.charging ? String(localized: "Charging, \(now.percent) percent") : String(localized: "Not charging, \(now.percent) percent"))
+            // macOS decides a moment after the plug goes in whether the battery is charged.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                guard let settled = batteryState, settled.charging == now.charging else { return }
+                Announcer.say(powerWords(percent: settled.percent, onPower: settled.charging, charging: SystemStatus.isCharging))
+            }
         } else if !now.charging, let level = lowLevels.last(where: { before.percent > $0 && now.percent <= $0 }) {
             Tones.play(.quieter)
             Announcer.say(String(localized: "Battery low: \(level) percent"))

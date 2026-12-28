@@ -196,7 +196,7 @@ The **Review Notes** box holds 4,000 characters. Paste the short version into it
 
 For Macs that can't use TestFlight, `./build.sh` makes `build/VoiceOver Audio Split.pkg`, which installs the app in Applications. To share it, sign it with Developer ID certificates and notarize it; see the README's "Installer package" section. The App Store and TestFlight builds don't use it.
 
-To publish a new version, raise `CURRENT_PROJECT_VERSION` (and `MARKETING_VERSION` for a new version number) in `App/project.yml`, commit and push, then run:
+To publish a new version, raise `CURRENT_PROJECT_VERSION` (and `MARKETING_VERSION` for a new version number) in `App/project.yml`, commit and push, then run (it stops when something in the folder isn't committed, or when CHANGELOG.md has nothing under "## Next"):
 
 ```
 NOTARY_PROFILE=VoiceOverAudioSplit ./build.sh publish

@@ -36,8 +36,10 @@ enum MicCheck {
     private static func start() {
         running = true
         Announcer.say(String(localized: "Microphone check. After the tone, say a sentence in your normal voice."))
-        // Give the announcement time to finish before listening.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) { audio.async { listen() } }
+        // Once the announcement has been said: on loudspeakers the end of it was measured as
+        // the voice of the person being tested.
+        let spoken = max(4.5, Announcer.speakingUntil.timeIntervalSinceNow + 0.5)
+        DispatchQueue.main.asyncAfter(deadline: .now() + spoken) { audio.async { listen() } }
     }
 
     /// Says why it couldn't listen, on the main thread.
@@ -89,7 +91,8 @@ enum MicCheck {
             return fail(String(localized: "The microphone couldn't start"))
         }
         // The tone is the cue to speak: only once the microphone is really listening.
-        DispatchQueue.main.async { Tones.play(.status) }
+        // With feedback tones turned off as well: without it nobody knew when to speak.
+        DispatchQueue.main.async { Tones.playCue(.status) }
         audio.asyncAfter(deadline: .now() + 5) {
             // The microphone may have changed in those five seconds; removing the tap then
             // can throw an Objective-C exception.

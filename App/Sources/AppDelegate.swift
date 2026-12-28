@@ -1151,6 +1151,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Says once that the icon is hidden, after two misses fifteen seconds apart, so a
     /// menu bar still settling after login can't cause a false alarm.
     private func checkStatusItemVisible(confirming: Bool = false) {
+        // Behind a locked screen or a sleeping display nothing is visible, and nobody listens.
+        // A menu bar set to hide itself is no news either.
+        guard !Away.isAway else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.checkStatusItemVisible() }
+            return
+        }
+        guard !UserDefaults.standard.bool(forKey: "_HIHideMenuBar") else { return }
         let visible = statusItemIsVisible
         log("Menu bar icon visible: \(visible), at \(statusItem?.button?.window?.frame ?? .zero)")
         guard !visible, !saidIconHidden else { return }
@@ -1160,9 +1167,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         saidIconHidden = true
         if let key = KeyMap.key(for: .menu) {
-            Announcer.say(String(localized: "The menu bar is full, so the VoiceOver Audio Split icon is hidden. The app is running: press \(preferences.modifier.title) \(key.name) to open its menu."))
+            Announcer.say(String(localized: "The VoiceOver Audio Split icon can't be seen in the menu bar right now. The app is running: press \(preferences.modifier.title) \(key.name) to open its menu."))
         } else {
-            Announcer.say(String(localized: "The menu bar is full, so the VoiceOver Audio Split icon is hidden. The app is running: choose a key for Open the Menu in Settings, Keys."))
+            Announcer.say(String(localized: "The VoiceOver Audio Split icon can't be seen in the menu bar right now. The app is running: choose a key for Open the Menu in Settings, Keys."))
         }
     }
 
@@ -1236,8 +1243,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tutorialWindow = show(tutorialWindow, title: String(localized: "Tutorial"), view: TutorialView())
     }
 
+    /// Notes what the VoiceOver cursor is on before the window takes focus, to translate it.
     func showTranslate() {
-        translateWindow = show(translateWindow, title: String(localized: "Translate"), view: TranslateView())
+        let open = { [weak self] in
+            guard let self else { return }
+            translateWindow = show(translateWindow, title: String(localized: "Translate"), view: TranslateView())
+        }
+        // Back in this app already, the item noted before stays.
+        guard NSWorkspace.shared.isVoiceOverEnabled, !NSApp.isActive else { return open() }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let item = VoiceOverText.itemUnderCursor()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            DispatchQueue.main.async {
+                TranslateModel.shared.noted = item
+                open()
+            }
+        }
     }
 
     /// Notes the control under the VoiceOver cursor before the window takes focus.

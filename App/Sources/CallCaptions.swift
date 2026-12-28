@@ -3,7 +3,7 @@
 // its own process tap, which doesn't change what you hear, and recognized on the Mac.
 // Captions show in a large-print strip at the bottom of the screen, and "Read the last
 // caption" speaks the newest one. Nothing is recorded or sent; the transcript is kept
-// in memory until captions are turned off, and can be copied.
+// in memory while captions are on and for ten minutes after, and can be copied.
 
 import AppKit
 import AVFoundation
@@ -92,6 +92,7 @@ final class CallCaptions: ObservableObject {
             return Announcer.say(String(localized: "Call captions aren't available: this Mac can't recognize speech on the device."))
         }
         self.recognizer = recognizer
+        forgetting?.cancel()
         isRunning = true
         lines = []
         partial = ""
@@ -121,7 +122,26 @@ final class CallCaptions: ObservableObject {
         panel?.orderOut(nil)
         panel = nil
         isRunning = false
-        Announcer.say(message)
+        forgetLater()
+        Announcer.say(lines.isEmpty && partial.isEmpty ? message
+                      : message + " " + String(localized: "The transcript can be copied for ten more minutes."))
+    }
+
+    /// How long what others said is kept once captions are off: long enough to copy it, and
+    /// no longer. (It was kept until the app quit, and "What did they say?" read out the end
+    /// of a private call hours later.)
+    static let keptAfter: TimeInterval = 600
+    private var forgetting: DispatchWorkItem?
+
+    private func forgetLater() {
+        forgetting?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, !self.isRunning else { return }
+            self.lines = []
+            self.partial = ""
+        }
+        forgetting = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.keptAfter, execute: work)
     }
 
     /// Speaks the newest caption.

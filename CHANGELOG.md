@@ -30,6 +30,37 @@ The same day the developer asked for a full audit of the code and one against WC
 - **Describe Image is only ever of the item you are on.** With the AI on this Mac it could be of the whole screen, or of the item you had just left. Now VoiceOver is asked at that moment, and if the cursor can't be found, no picture is taken.
 - **Describe Video never takes another app's window.** With a player that stays on top of other windows, it pictured the window behind it, and with Claude chosen it sent that.
 
+Voice, meetings and speech:
+
+- **Join My Meeting opens the meeting that is on now.** It looked at the next one first, so two minutes into a meeting it opened the one after it. Of meetings at the same time it takes the one with a link, and those you accepted before invitations you haven't answered. What's Next says which event the link belongs to.
+- **"Leave the meeting?" names an app only when no other meeting app is open.** With Teams open behind a Zoom call, it asked about Teams and left Zoom.
+- **"Where am I?", "read the chat", "what did VoiceOver say?" and "repeat that" are guarded** with a call on the loudspeakers, like the other commands that read your things aloud.
+- **Translate can translate the item you were on.** The button read its own name. The item is now noted when the window opens.
+- **Custom labels** are not said once the cursor has moved on, and go to braille only while VoiceOver is silenced.
+- **The answer keys go on working** when the microphone changes in the middle of a question. When voice commands can't start the microphone, the app says that it keeps trying, and says when they work again.
+- **Chat:** "New chat messages will be read" is only said when they can be. A message with the same words as an earlier one is read once. Who's Talking no longer takes a chat message for a person.
+- **Call captions:** what others said is forgotten ten minutes after captions are turned off, and the app says so. It was kept until the app quit.
+- A second "find" while the first is being looked for is refused, instead of spoiling the first. "What can I say?" says that nothing is sent when the AI on this Mac is used. With presets for a site and for a part of it, the closest one is used. "Quiet everything" and "sound back" say so when it is so already.
+
+Sound and microphone:
+
+- **When the sound couldn't start, every command says so**, not only the split key. "VoiceOver silenced" was said while VoiceOver went on talking, with the Mac's own voice beside it.
+- **More than nine apps can have sound settings of their own.** From the tenth on, in alphabetical order, they did nothing. Now up to nine that are playing at the same time have them, and the app says which are left out.
+- **With a speech device that is also the Mac's output**, the app no longer says that speech and other sounds are on two devices.
+- **The listening test waits for you to press Return.** After nine seconds the first tone cut off how to answer and how to stop. It keeps to the volume limit, and isn't started on headphones in call quality, where it saved a hearing loss that isn't there. The light detector, the object finder and the audio mouse keep to the limit too.
+- **Microphone Check** waits until its instruction has been said, and plays its tone with feedback tones turned off as well.
+- **Audio hub:** Play after the end starts again, and after a failure tries again. A station that breaks off says so, and a live one says that it can't be skipped.
+- "On for" in the Resource Monitor counts the time asleep. "Charging" is only said when the battery is being charged. "Download finished" is only said for files that came from elsewhere. Undoing a change of output says when the earlier device is gone. What's Playing is in your language throughout. Audio interfaces with more than 16 channels work on any stereo pair.
+
+Settings, tutorial and updates:
+
+- **The tutorial starts with the split off**, and puts yours back afterwards. With speech on the left already, its first step turned the split off and said the opposite. It stops when its window is closed, and waits for the answer to a key before "Well done".
+- **A built-in command that takes the key of one of your own commands says so**, and they swap keys.
+- **A settings file** can't raise the volume limit, turn the speech history back on, or keep the app from starting with a caption size of 0.
+- In the command palette and the window list, Return runs the first match, as is said. Opening Settings can't bring up a keychain question. "Key removed" is only said when it was. One update offer at a time. The menu bar notice says that the icon can't be seen, not that the bar is full.
+- On a locked Mac, a shortcut or Siri can't have the calendar read, a window watched or the microphone unmuted.
+- **For whoever works on the app:** `build.sh publish` and `App/release.sh upload` stop when something isn't committed; `publish` also when there are no notes under "Next".
+
 ## 1.4.11, build 202612281637, 28 December 2026
 
 Out on 28 December 2026 at 4:40 in the afternoon as the GitHub release v1.4.11, which is what the website's download and Check for Updates offer: an hour and twenty-three minutes after 1.4.10, whose picture descriptions it puts right. GitHub had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281636 it was uploaded to App Store Connect the same afternoon for the internal Team group on TestFlight, and at 4:42 it was added to the Public beta group with a note for testers about the picture descriptions, where it waits for Apple's beta review. It is not in App Review (see 1.4.9 below).

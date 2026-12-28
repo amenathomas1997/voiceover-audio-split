@@ -14,6 +14,8 @@ struct AgendaEvent: Equatable {
     var allDay = false
     /// Where a meeting link might be: the event's own link, its location and its notes.
     var texts: [String] = []
+    /// An invitation you haven't answered: it may be one nobody asked for.
+    var unanswered = false
 }
 
 enum AgendaLogic {
@@ -43,7 +45,24 @@ enum AgendaLogic {
         return nil
     }
 
-    private static func name(_ event: AgendaEvent) -> String {
+    /// The meeting to open: the first with a link among all that are on now or start within
+    /// half an hour. What is on now comes first, unless the next begins within five minutes,
+    /// and what you accepted before what you haven't answered. (Up to the audit of 28
+    /// December 2026 the next event was looked at before the one on now, so two minutes into
+    /// a meeting its link opened the one after it; and an entry without a link that started
+    /// later hid the call that was on.)
+    static func toJoin(_ events: [AgendaEvent], now: Date) -> (event: AgendaEvent, url: URL, service: String)? {
+        let near = events.filter { !$0.allDay && $0.end > now && $0.start.timeIntervalSince(now) < 30 * 60 }.sorted { $0.start < $1.start }
+        let starting = near.filter { $0.start > now }
+        let ordered = starting.filter { $0.start.timeIntervalSince(now) <= 5 * 60 } + near.filter { $0.start <= now }.reversed()
+            + starting.filter { $0.start.timeIntervalSince(now) > 5 * 60 }
+        for event in ordered.filter({ !$0.unanswered }) + ordered.filter(\.unanswered) {
+            if let link = meetingLink(in: event.texts) { return (event, link.url, link.service) }
+        }
+        return nil
+    }
+
+    static func name(_ event: AgendaEvent) -> String {
         let title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
         return title.isEmpty ? String(localized: "an event with no title") : String(title.prefix(120))
     }
@@ -80,8 +99,8 @@ enum Agenda {
     /// A meeting link just mentioned: asking again while it stands opens it.
     private static var offered: (url: URL, service: String, title: String, until: Date)?
 
-    /// Says what's on now and next. Asked again within twenty seconds of hearing about a
-    /// meeting link, opens the link.
+    /// Says what's on now and next. Asked again within twenty seconds of having heard about
+    /// a meeting link, opens the link.
     static func whatsNext() {
         if let offer = offered, offer.until > Date() { return open(offer.url, service: offer.service, title: offer.title) }
         offered = nil
@@ -91,13 +110,12 @@ enum Agenda {
                 let now = Date()
                 let (current, next) = AgendaLogic.pick(events, now: now)
                 var text = AgendaLogic.describe(current: current, next: next, now: now)
-                // The link of what's on now, or of what starts within half an hour.
-                let soon = next.flatMap { $0.start.timeIntervalSince(now) < 30 * 60 ? $0 : nil }
-                for event in [soon, current].compactMap({ $0 }) {
-                    guard let link = AgendaLogic.meetingLink(in: event.texts) else { continue }
-                    offered = (link.url, link.service, event.title, Date().addingTimeInterval(20))
-                    text += " " + String(localized: "It has a \(link.service) link: use the command again to open it.")
-                    break
+                // The link of what's on now, or of what starts within half an hour. Open for as
+                // long as it takes to hear all of this, and twenty seconds more.
+                if let meeting = AgendaLogic.toJoin(events, now: now) {
+                    let name = AgendaLogic.name(meeting.event)
+                    text += " " + String(localized: "\(name) has a \(meeting.service) link: use the command again to open it.")
+                    offered = (meeting.url, meeting.service, name, Date().addingTimeInterval(Announcer.speakingSeconds(text) + 20))
                 }
                 Announcer.say(text)
             }
@@ -109,13 +127,8 @@ enum Agenda {
     static func join() {
         withAccess {
             events { events in
-                let now = Date()
-                let (current, next) = AgendaLogic.pick(events, now: now)
-                let soon = next.flatMap { $0.start.timeIntervalSince(now) < 30 * 60 ? $0 : nil }
-                for event in [soon, current].compactMap({ $0 }) {
-                    if let link = AgendaLogic.meetingLink(in: event.texts) {
-                        return open(link.url, service: link.service, title: event.title)
-                    }
+                if let meeting = AgendaLogic.toJoin(events, now: Date()) {
+                    return open(meeting.url, service: meeting.service, title: AgendaLogic.name(meeting.event))
                 }
                 Announcer.say(String(localized: "No meeting with a link is on now or starts in the next half hour."))
             }
@@ -157,10 +170,11 @@ enum Agenda {
             let found = store.events(matching: predicate).compactMap { event -> AgendaEvent? in
                 // Not the ones that were called off, or that you said no to.
                 if event.status == .canceled { return nil }
-                if event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined { return nil }
+                let answer = event.attendees?.first(where: \.isCurrentUser)?.participantStatus
+                if answer == .declined { return nil }
                 let texts = [event.url?.absoluteString, event.location, event.notes].compactMap { $0 }
                 return AgendaEvent(title: event.title ?? "", start: event.startDate, end: event.endDate,
-                                   allDay: event.isAllDay, texts: texts)
+                                   allDay: event.isAllDay, texts: texts, unanswered: answer == .pending)
             }
             Task { @MainActor in done(found) }
         }

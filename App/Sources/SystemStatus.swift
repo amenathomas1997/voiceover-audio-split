@@ -30,6 +30,16 @@ enum SystemStatus {
         return [time, battery(), network(), output(), microphone()].compactMap { $0 }.joined(separator: ". ")
     }
 
+    /// Whether the battery is being charged now, which isn't the same as being on power.
+    static var isCharging: Bool {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return false }
+        return sources.contains { source in
+            let description = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any]
+            return description?[kIOPSIsChargingKey] as? Bool ?? false
+        }
+    }
+
     static func battery() -> String? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return nil }

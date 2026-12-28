@@ -46,6 +46,21 @@ if [[ -n "${NOTARY_PROFILE:-}" || "${1:-}" == "publish" ]]; then
   fi
 fi
 
+# What is published is what was committed: an edit left in the folder would be built, signed
+# and offered to everyone, with the release's tag on a commit that doesn't have it.
+if [[ "${1:-}" == "publish" ]]; then
+  UNCOMMITTED="$(git status --porcelain --untracked-files=no; git status --porcelain -- App Installer)"
+  if [[ -n "$UNCOMMITTED" ]]; then
+    echo "These changes are not committed, so nothing was built:" >&2
+    echo "$UNCOMMITTED" | sort -u >&2
+    exit 1
+  fi
+  if ! awk '/^## Next/{on=1; next} /^## /{on=0} on' CHANGELOG.md | grep -q '[^[:space:]]'; then
+    echo "CHANGELOG.md has no notes under \"## Next\", so the release would go out without any." >&2
+    exit 1
+  fi
+fi
+
 APP_NAME="VoiceOver Audio Split"
 PROJECT="App/VoiceOverAudioSplit.xcodeproj"
 ENTITLEMENTS="App/Resources/VoiceOverAudioSplit.entitlements"

@@ -37,6 +37,15 @@ enum ResourceMonitor {
 
     // MARK: Spoken
 
+    /// How long ago the Mac was started, the time asleep included. (`systemUptime` stands
+    /// still while it sleeps: a MacBook started ten days ago was "on for 2 days".)
+    static func timeSinceStart(now: Date = Date()) -> TimeInterval {
+        var started = timeval()
+        var size = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.boottime", &started, &size, nil, 0) == 0, started.tv_sec > 0 else { return ProcessInfo.processInfo.systemUptime }
+        return max(0, now.timeIntervalSince1970 - TimeInterval(started.tv_sec))
+    }
+
     /// The short version: processor, memory, the startup disk, the battery and the uptime.
     static func summary() async -> String {
         var parts: [String] = []
@@ -48,7 +57,7 @@ enum ResourceMonitor {
             parts.append(String(localized: "\(bytes(disk.free, .file)) free on \(disk.name)"))
         }
         if let battery = SystemStatus.battery() { parts.append(battery) }
-        parts.append(String(localized: "On for \(uptimeWords(ProcessInfo.processInfo.systemUptime))"))
+        parts.append(String(localized: "On for \(uptimeWords(timeSinceStart()))"))
         return parts.joined(separator: ". ") + "."
     }
 
@@ -76,7 +85,7 @@ enum ResourceMonitor {
             let health = batteryHealth().map { " " + $0 } ?? ""
             return battery + "." + health
         case .system:
-            let uptime = uptimeWords(ProcessInfo.processInfo.systemUptime)
+            let uptime = uptimeWords(timeSinceStart())
             return String(localized: "\(macOSVersion()) on \(hardwareWords()). On for \(uptime).")
         case .network:
             return networkWords()

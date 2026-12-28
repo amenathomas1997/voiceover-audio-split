@@ -468,7 +468,7 @@ private enum FinderTone {
 
     /// Off the main thread (see LiveTone); a tone already playing is replaced.
     static func start() {
-        player.start(sampleRate: sampleRate, channels: 2, render: render)
+        player.start(sampleRate: sampleRate, channels: 2, peak: 0.12, render: render)
     }
 
     static func stop() {

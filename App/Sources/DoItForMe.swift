@@ -24,6 +24,8 @@ final class DoItModel: ObservableObject {
     /// Asked by voice, with no window open: a press is confirmed by a spoken yes.
     var fromVoice = false
     private var pendingElement: AXUIElement?
+    /// The app looked in for the request being worked on. (`target` can change meanwhile.)
+    private var working: NSRunningApplication?
     /// The app the waiting control belongs to.
     private var pendingApp: NSRunningApplication?
     /// When the offer had been read out: an offer is good for a while, not for ever.
@@ -59,13 +61,15 @@ final class DoItModel: ObservableObject {
 
     func run() {
         let request = request.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !busy else { return }
         let voice = fromVoice
         fromVoice = false
-        guard !request.isEmpty, !busy else { return }
+        guard !request.isEmpty else { return }
         guard Hotkeys.isTrusted else { return note(String(localized: "Allow keyboard shortcuts in Settings first; this uses the same permission.")) }
         guard AX.reach != .refused else { return note(AX.refusedMessage) }
         guard let target, !target.isTerminated else { return note(String(localized: "Open the app first, then choose Do It for Me.")) }
         fromVoice = voice
+        working = target
         busy = true
         forgetPress()
         log.append(String(localized: "You: \(request)"))
@@ -98,7 +102,7 @@ final class DoItModel: ObservableObject {
         guard let element, choice.action != "none" else { return finish(choice.say) }
         if choice.action == "press" {
             pendingElement = element
-            pendingApp = target
+            pendingApp = working
             pendingPress = name
             busy = false
             log.append(choice.say)
@@ -123,7 +127,7 @@ final class DoItModel: ObservableObject {
     /// Brings the app back to the front and puts the VoiceOver cursor on the control.
     private func moveThere(_ element: AXUIElement, saying text: String) {
         NSApp.hide(nil)
-        target?.activate()
+        working?.activate()
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.6) {
             let moved = AX.moveVoiceOverCursor(to: element)
             DispatchQueue.main.async {

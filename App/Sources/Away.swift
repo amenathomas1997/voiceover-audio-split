@@ -71,6 +71,9 @@ enum Away {
         let times = lockTimes.withLock { $0 }
         return wasLocked(at: moment, lockedAt: times.locked, unlockedAt: times.unlocked)
     }
+    /// Whether the screen is locked now.
+    static var isLocked: Bool { isAway && held.withLock { $0.state.locked } }
+
     nonisolated(unsafe) private static var observers: [NSObjectProtocol] = []
 
     /// True while there is nobody to listen. For any thread; costs next to nothing.

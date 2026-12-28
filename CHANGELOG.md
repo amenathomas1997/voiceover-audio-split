@@ -2,7 +2,7 @@
 
 ## Next
 
-Not released yet.
+Pictures are described as soon as VoiceOver lands on them, what you can do with the picture is said after the description, and the question for the Downloads folder says what it is for.
 
 On 28 December 2026 the developer asked for automatic image descriptions to come much sooner, and to be followed by what can be done with the picture.
 

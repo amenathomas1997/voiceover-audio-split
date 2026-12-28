@@ -23468,6 +23468,28 @@
         }
       }
     },
+    "I can't find any writing in it that I can read. If there is some, make the picture larger, and describe it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich finde darauf keinen Text, den ich lesen kann. Falls es welchen gibt, vergrößere das Bild und lass es noch einmal beschreiben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No encuentro ningún texto que pueda leer. Si lo hay, amplía la imagen y vuelve a describirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je n'y trouve aucun texte lisible. S'il y en a, agrandissez l'image et décrivez-la à nouveau."
+          }
+        }
+      }
+    },
     "I can't recognize %@ as an object, so I'll look for the words. Turn the camera slowly. The tone gets higher and faster as they come into view." : {
       "localizations" : {
         "de" : {
@@ -25746,6 +25768,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sélecteur d'éléments"
+          }
+        }
+      }
+    },
+    "Its writing can't be read yet. Try again in half a minute." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text darauf kann noch nicht gelesen werden. Versuche es in einer halben Minute noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su texto todavía no se puede leer. Inténtalo de nuevo dentro de medio minuto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son texte ne peut pas encore être lu. Réessayez dans trente secondes."
           }
         }
       }
@@ -53017,6 +53061,28 @@
         }
       }
     },
+    "The writing in it is too small to read. Make the picture larger, and describe it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text darauf ist zu klein zum Lesen. Vergrößere das Bild und lass es noch einmal beschreiben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto que contiene es demasiado pequeño para leerlo. Amplía la imagen y vuelve a describirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte qu'elle contient est trop petit pour être lu. Agrandissez l'image et décrivez-la à nouveau."
+          }
+        }
+      }
+    },
     "Their progress and session reports are removed too. Export their report first if you need it." : {
       "localizations" : {
         "de" : {
@@ -60485,6 +60551,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bravo. %@"
+          }
+        }
+      }
+    },
+    "What I can read in it is: %@. The rest is too small to read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das kann ich darauf lesen: %@. Der Rest ist zu klein zum Lesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que puedo leer es: %@. El resto es demasiado pequeño para leerlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voici ce que je peux y lire : %@. Le reste est trop petit pour être lu."
           }
         }
       }

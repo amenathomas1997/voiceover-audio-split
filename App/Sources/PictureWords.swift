@@ -34,10 +34,27 @@ enum PictureWords {
     /// What is said about a picture: what it shows, then its writing. Writing is only
     /// spoken of when the model saw some too: recognition finds letters in fences and
     /// leaves now and then.
-    static func said(scene: String, hasWriting: Bool, lines: [Line]) -> String {
+    static func said(scene: String, hasWriting: Bool, lines: [Line], upTo most: Int = most) -> String {
         guard hasWriting, !lines.isEmpty else { return scene }
+        let (text, isAll) = joined(lines, upTo: most)
+        guard !text.isEmpty else { return PictureActions.announcement(scene, then: String(localized: "There is writing in it that is too small to read.")) }
+        return PictureActions.announcement(scene, then: isAll ? String(localized: "It says: \(text).") : String(localized: "It says: \(text), and more."))
+    }
+
+    /// The same for someone who asked for it with a key.
+    static let mostWhenAsked = 1000
+
+    /// Whether nearly all the writing in a picture can be read: then the model on this Mac
+    /// reads it right too. (A window has a tiny word somewhere now and then.)
+    static func isReadable(_ lines: [Line]) -> Bool {
+        let all = lines.reduce(0) { $0 + $1.text.count }, clear = lines.filter(\.isClear).reduce(0) { $0 + $1.text.count }
+        return all > 0 && Double(clear) >= Double(all) * 0.8
+    }
+
+    /// The lines that can be read, as one text without a mark at its end, and whether that
+    /// is all there is.
+    static func joined(_ lines: [Line], upTo most: Int) -> (text: String, isAll: Bool) {
         let clear = lines.filter(\.isClear).map(\.text)
-        guard !clear.isEmpty else { return PictureActions.announcement(scene, then: String(localized: "There is writing in it that is too small to read.")) }
         var text = "", taken = 0
         for line in clear {
             // The first line in any case, cut if need be.
@@ -47,7 +64,7 @@ enum PictureWords {
             taken += 1
         }
         while let last = text.last, ".,:; ".contains(last) { text.removeLast() }
-        return PictureActions.announcement(scene, then: taken < lines.count ? String(localized: "It says: \(text), and more.") : String(localized: "It says: \(text)."))
+        return (text, taken == lines.count)
     }
 
     static let reader = Reader(recognize: recognize)
@@ -83,10 +100,13 @@ enum PictureWords {
         }
 
         /// The writing in `picture`. Nil when it could not be read in time or at all yet,
-        /// which is not the same as none.
-        func read(_ picture: CGImage, within limit: TimeInterval = 1) async -> [Line]? {
+        /// which is not the same as none. `gettingReadyWithin` is for someone who asked for
+        /// it and waits: that long it may take to get ready.
+        func read(_ picture: CGImage, within limit: TimeInterval = 1, gettingReadyWithin patience: TimeInterval = 0) async -> [Line]? {
+            prepare()
+            let began = Date()
+            while !isReady, Date().timeIntervalSince(began) < patience, !Task.isCancelled { try? await Task.sleep(nanoseconds: 50_000_000) }
             guard isReady else {
-                prepare()
                 log("Auto describe: the text reader isn't ready yet, so any writing was left out.")
                 return nil
             }

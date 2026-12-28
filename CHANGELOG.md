@@ -1,5 +1,18 @@
 # Changelog
 
+## Next
+
+The longer description that comes with a key, and the answers to questions about it, no longer make up writing that is too small to read.
+
+On 28 December 2026, after 1.4.11 had put the automatic descriptions right, the developer asked for the same in the longer description. It had the same fault: of a letter too small to read, Apple's model said that the library is open "between nine and ten every day", and asked what a record's label says, it gave titles that are not on it.
+
+- **The picture's writing is read first, by macOS' own text recognition.** What it finds decides how the model on this Mac is asked.
+  - On nearly every button, dialog and window the writing can be read. The model answers freely there, as before, and is given the words.
+  - Where it can't be read, the model only says what it sees. The words that can be read are added, or that the writing is too small.
+- **Questions about writing that can't be read are answered honestly.** The app says what it can read, or that the writing is too small and to make the picture larger. It tells such a question from one about colors, people or places, which the model answers as before. That was right for all 28 questions it was tried with, in four languages.
+- **Only the AI on this Mac is asked differently.** With an Anthropic key and Claude chosen, nothing has changed. Identifying money has not changed either.
+- **For whoever works on the app:** `--check-ai` of a Debug build now also has a readable and a tiny sign described, and asks two questions about each.
+
 ## 1.4.11, build 202612281637, 28 December 2026
 
 Out on 28 December 2026 at 4:40 in the afternoon as the GitHub release v1.4.11, which is what the website's download and Check for Updates offer: an hour and twenty-three minutes after 1.4.10, whose picture descriptions it puts right. GitHub had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281636 it was uploaded to App Store Connect the same afternoon for the internal Team group on TestFlight, and at 4:42 it was added to the Public beta group with a note for testers about the picture descriptions, where it waits for Apple's beta review. It is not in App Review (see 1.4.9 below).

@@ -89,6 +89,7 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 ## Optional AI (needs an Anthropic API key)
 
 - [ ] Right Option + I describes an image, and follow-up questions work.
+- [ ] With the AI on this Mac: press Right Option + I on a small photo in Photos' grid with writing in it (a sign, a page), and ask what it says. You hear only words that are really there, or that the writing is too small to read, never made-up ones. Ask what color something is: that is answered. Then press it on a button and on a dialog: their words are read out right.
 - [ ] Right Option + Left Bracket describes a video without leaving it.
 
 ## New in this version

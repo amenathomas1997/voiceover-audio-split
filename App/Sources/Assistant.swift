@@ -406,6 +406,8 @@ final class AssistantModel: ObservableObject {
     var showWindow: (() -> Void)?
     /// The API conversation, appended to only (never edited), so earlier turns stay valid.
     private var messages: [[String: Any]] = []
+    /// What the picture in the conversation is of.
+    private var picture = PictureTalk.Kind.underCursor
 
     func newConversation() {
         turns = []
@@ -437,6 +439,9 @@ final class AssistantModel: ObservableObject {
         busy = true
         Announcer.say(String(localized: "Describing"))
         let opensWindow = target == .voiceOverCursor
+        picture = opensWindow ? .underCursor : .video
+        // While the picture is taken, so that it is ready when that is done.
+        if AI.usesOnDevice { PictureWords.reader.prepare() }
         Task { @MainActor in
             do {
                 let png: Data
@@ -491,7 +496,10 @@ final class AssistantModel: ObservableObject {
     private func send(_ content: [[String: Any]]) async {
         let message: [String: Any] = ["role": "user", "content": content]
         do {
-            let reply = try await Claude.send(messages + [message])
+            let all = messages + [message]
+            // The model on this Mac makes up writing it can't read, so that is seen to first.
+            let reply = AI.usesOnDevice && all.contains(where: Claude.hasImage)
+                ? try await PictureTalk.send(all, about: picture) : try await Claude.send(all)
             messages.append(message)
             messages.append(["role": "assistant", "content": reply.content])
             finish(reply.text)

@@ -404,6 +404,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     let began = Date(), words = try? await AutoDescribe.words(for: picture)
                     log("Check: automatic description, letters of \(Int(size)) in \(picture.width) by \(picture.height) pixels, \(String(format: "%.1f", Date().timeIntervalSince(began))) s = \(words?.text ?? "failed")\(words?.isComplete == false ? " (without its writing)" : "")")
                 }
+                // The longer description and questions about it, of a sign that can be read
+                // and of one that can't: nothing on the small one may be told.
+                for size in [40.0, 5.0] {
+                    let sign = NSImage(size: NSSize(width: 300, height: 200), flipped: false) { rect in
+                        NSColor.systemYellow.setFill(); rect.fill()
+                        ("Opens Friday\nat 7:45" as NSString).draw(in: rect.insetBy(dx: 16, dy: 16), withAttributes: [.font: NSFont.boldSystemFont(ofSize: size)])
+                        return true
+                    }
+                    guard let png = sign.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:]) else { continue }
+                    var talk: [[String: Any]] = []
+                    for question in ["Describe this. It is what my VoiceOver cursor is on.", "When does it open?", "What color is it?"] {
+                        let text: [String: Any] = ["type": "text", "text": question]
+                        let image: [String: Any] = ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": png.base64EncodedString()]]
+                        talk.append(["role": "user", "content": talk.isEmpty ? [image, text] : [text]])
+                        let began = Date(), reply = try? await PictureTalk.send(talk, about: .underCursor)
+                        log("Check: letters of \(Int(size)), \(question) \(String(format: "%.1f", Date().timeIntervalSince(began))) s = \(reply?.text ?? "failed")")
+                        talk.append(["role": "assistant", "content": reply?.content ?? []])
+                    }
+                }
                 let choice = try? await Claude.send([["role": "user", "content": "Request: the search field\n\nControls:\n[0] button: Back\n[1] search field: Search\n[2] link: Help"]],
                                                     system: DoItModel.system)
                 log("Check: AI control choice = \(choice?.text.prefix(200) ?? "failed")")

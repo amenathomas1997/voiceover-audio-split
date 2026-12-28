@@ -264,7 +264,7 @@ From 1.4.2 the entitlements carry `com.apple.security.temporary-exception.mach-l
 3. Guideline 5.1.1(ii): the question for the Downloads folder needs a reason, with an example (`NSDownloadsFolderUsageDescription`; there was none).
 4. Guideline 2.4.5: explain how the app's use of Accessibility helps people with disabilities.
 
-On 28 December the owner chose to ask Apple to reconsider before taking the exception out. If the answer is still no, the next paragraph is the way on.
+On 28 December the owner chose to ask Apple to reconsider before taking the exception out, and a reply to all four points was sent that afternoon. If the answer is still no, the next paragraph is the way on.
 
 If App Review refuses it: take the entitlement out of the App Store build only (a second entitlements file for `App/release.sh`), keep it in the website build, and take the features above out of the App Store description. The app already says so when macOS refuses (`AX.reach`), and the diagnostics report has the line "Other apps' controls can be read".
 

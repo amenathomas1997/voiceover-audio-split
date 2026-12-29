@@ -15,7 +15,7 @@ VoiceOver Audio Split does not collect, store or share any personal information.
 - **Microphone.** The microphone check listens for about five seconds and measures how loud your voice and the background are. The sound is never recorded or saved.
 - **Downloads folder.** If download announcements are on, the app notices new files in your Downloads folder and says their names. It never opens or reads them unless you ask it to open the latest download.
 - **Screen.** Reading the front window, Screen OCR and describing a video take a picture of that window, or with Screen OCR of the whole screen, of the screen. Window and Screen OCR text is recognized on your Mac with Apple's Vision framework and nothing leaves the Mac; the picture is discarded as soon as the text is recognized, and the text is kept only until the next capture or until the app quits. Video descriptions send the picture to Anthropic, the same as image descriptions.
-- **Websites.** If you set presets for websites, the app asks Safari or Chrome for the address of the current tab every two seconds while the browser is in front, and compares it with your list on your Mac. The addresses checked this way are never stored or sent anywhere. (A place marker you set on a web page is different: it keeps that page's address on your Mac, so the marker can be found again.)
+- **Websites.** If you set presets for websites, the app asks Safari or Chrome for the address of the current tab every two seconds while the browser is in front, and compares it with your list on your Mac. In the lessons about Safari, it asks Safari for the address and the number of tabs, to notice that you have done the task. The addresses checked this way are never stored or sent anywhere. (A place marker you set on a web page is different: it keeps that page's address on your Mac, so the marker can be found again.)
 - **Clipboard.** Say Clipboard, the Text Analyzer, Doc Reader and Translate read the clipboard only when you use them. If you turn on "Say what you copy", the app checks whether the clipboard changed twice a second and speaks the start of what was copied, except passwords and other items a password manager marks as concealed. It's never stored or sent.
 - **Translation.** Translate uses Apple's on-device translation. Text isn't sent anywhere, though macOS may download a language the first time.
 - **Your commands.** Scripts and Shortcuts you add run only when you press their key or choose them. They can do whatever they were written to do, so only add scripts you trust.
@@ -72,7 +72,7 @@ Like any internet request, these services can see your IP address. The app keeps
 | Downloads folder (read only) | Saying when a download finishes, and opening the latest download |
 | Camera | Camera framing check, Scan and Read, color identifier, light detector, barcode and QR code reader, medicine label reader, money identifier |
 | Automation (VoiceOver) | Speaking announcements in your VoiceOver voice, speech history, captions, Read Item, the focus frame, restarting VoiceOver, and moving the VoiceOver cursor for place markers and Do It for Me |
-| Automation (Safari, Chrome) | Presets for websites, only if you set any |
+| Automation (Safari, Chrome) | Presets for websites, only if you set any, and the lessons about Safari, which check the page you open |
 | Files you choose | Opening files in Doc Reader and Scan and Read, and saving text |
 
 You can turn any of these off in System Settings > Privacy & Security. Features that need them will tell you what is missing.

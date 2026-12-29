@@ -222,7 +222,7 @@ enum ScreenPicture {
                 : String(localized: "VoiceOver's cursor couldn't be found, so no picture was taken. Try again in a moment."))
         }
         // Asked while the picture is taken: the cursor may be elsewhere afterwards.
-        async let isPhoto = Task.detached { cursor.map(AutoDescribe.isPicture) ?? false }.value
+        async let isPhoto = Task.detached { cursor.map { AutoDescribe.isPicture(under: $0) } ?? false }.value
         let image = try await taken(of: cursor, from: content)
         guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
             throw Failure(message: String(localized: "Couldn't capture the screen."))

@@ -41,7 +41,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .microphone: String(localized: "The microphone check, and voice commands if you turn them on.")
         case .speech: String(localized: "Voice commands and call captions, if you use them. Recognized on your Mac.")
         case .camera: String(localized: "Scan and Read, the camera readers, the object finder and the framing check.")
-        case .automation: String(localized: "Presets for websites. Only needed if you use them.")
+        case .automation: String(localized: "Presets for websites, and the Safari lessons, which check the page you open. Only needed if you use them.")
         }
     }
 

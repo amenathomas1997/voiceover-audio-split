@@ -477,7 +477,11 @@ enum KeyMap {
         for command in commands {
             if let key = custom[command.rawValue], key != Key.none { map[key] = command }
         }
-        for command in commands where custom[command.rawValue] == nil {
+        // A command that gave its key to one that is left out here has it back.
+        let leftOut = Set(Command.allCases).subtracting(commands).compactMap { custom[$0.rawValue] }
+        for command in commands {
+            let own = custom[command.rawValue]
+            guard own == nil || (own == Key.none && command.defaultKey.map(leftOut.contains) == true) else { continue }
             if let key = command.defaultKey, map[key] == nil { map[key] = command }
         }
         return map

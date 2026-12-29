@@ -543,7 +543,9 @@ struct SettingsView: View {
             Text(String(localized: "Prefer not to keep the microphone on? Leave this off and give Listen for a Voice Command a key in Command keys: press it, then say the command without Audio Split."))
                 .helpText()
             Toggle(String(localized: "Don't take risky voice commands while a call plays through speakers"), isOn: $preferences.voiceCommandGuard)
-            Text(String(localized: "With a call on loudspeakers, the microphone hears the other people too. While that's so, unmuting, turning on the camera, recording, leaving, switching the output and Find aren't done by voice alone. Pressing the Listen for a Voice Command key first still works, and so do headphones."))
+            Text(Edition.readsOtherApps
+                 ? String(localized: "With a call on loudspeakers, the microphone hears the other people too. While that's so, unmuting, turning on the camera, recording, leaving, switching the output and Find aren't done by voice alone. Pressing the Listen for a Voice Command key first still works, and so do headphones.")
+                 : String(localized: "With a call on loudspeakers, the microphone hears the other people too. While that's so, unmuting, recording and switching the output aren't done by voice alone. Pressing the Listen for a Voice Command key first still works, and so do headphones."))
                 .helpText()
             Button(String(localized: "Hear the Voice Commands")) { Announcer.say(VoiceCommands.whatCanISay()) }
         }
@@ -768,6 +770,11 @@ struct SettingsView: View {
                 }
                 defer { if let moved { Announcer.say(moved) } }
                 keys[command.rawValue] = newKey
+                // Nor may a command this copy leaves out keep a claim to either key: back in a
+                // copy that has it, two commands would have the same one.
+                for other in Command.allCases where !other.isOffered {
+                    if let key = keys[other.rawValue], key != Key.none, key == newKey || key == oldKey { keys[other.rawValue] = Key.none }
+                }
                 // Keep only real changes, so restoring a default key leaves nothing saved.
                 preferences.customKeys = keys.filter { id, key in key != (Command(rawValue: id)?.defaultKey ?? Key.none) }
                 // The old key may be another command's usual one, which then takes it back.

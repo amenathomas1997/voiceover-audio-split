@@ -78,7 +78,7 @@ Keep the Mac open and unlocked from the first step to the last, about twenty min
 > • Describe images and videos, ask questions about what's on screen, or identify money, with Apple Intelligence on your Mac, or with Claude and your own Anthropic API key. Everything else works without it.
 >
 > BUILT FOR THE KEYBOARD
-> • Every command is Right Option and a key, and you can change any key. A command palette finds every command by typing, and a setup guide walks you through each permission.
+> • The main commands are Right Option and a key. You can change any key, and give a key to any other command. A command palette finds every command by typing, and a setup guide walks you through each permission.
 >
 > PRIVATE BY DESIGN
 > • No accounts, no analytics, no tracking. Audio is processed on your Mac and never recorded.
@@ -133,8 +133,8 @@ The **Review Notes** box holds 4,000 characters. Paste the short version into it
 > - Accessibility: global shortcuts with the right Option key so a blind person can use the app from anywhere without a mouse (only the app's own shortcuts are acted on; other keys pass through and are never stored); and clicking the text the user chose in Screen OCR. The app does not read other apps' controls.
 > - System audio recording (Core Audio process taps): VoiceOver's speech and other apps' sound are captured separately and played straight back into different ears; call captions recognize call audio on the Mac. Nothing is recorded or stored.
 > - Apple Events to VoiceOver (temporary exception for com.apple.VoiceOver): VoiceOver ignores announcements from background apps, so the app asks VoiceOver to speak its status messages in the user's own voice, and reads VoiceOver's last phrase and cursor position for speech history, captions and the focus frame, with VoiceOver's documented AppleScript commands.
-> - Apple Events to Safari and Chrome (temporary exception): only if the user sets presets for websites; the app asks for the current tab's address to switch the audio preset. Addresses are not stored or sent.
-> - Screen recording: only when the user asks to describe an image, read the front window's text (recognized on the Mac), use Screen OCR, or record the screen (saved in the user's Movies folder; the microphone is left out unless the user turns it on).
+> - Apple Events to Safari and Chrome (temporary exception): only if the user sets presets for websites (the current tab's address switches the audio preset) or does the Safari lessons (which check the page the learner opened). Addresses are not stored or sent.
+> - Screen recording: only when the user asks to describe an image or video, read the front window's text or watch it for changes (recognized on the Mac), use Screen OCR, or record the screen (saved in the user's Movies folder; the microphone is left out unless the user turns it on).
 > - Microphone and Speech Recognition: a five-second microphone check; optional voice commands (off by default, recognized on the Mac only); the user's voice in a screen recording if turned on. Audio is never stored or sent.
 > - Camera: reading text, barcodes, colors, light and finding objects, all on the Mac. Pictures are never saved; one picture goes to Anthropic only for the optional money identifier, with the user's own key and consent.
 > - Downloads folder (read-only): Settings > Voice and announcements > "Say when a download finishes", and menu > Everyday Tools > Open Latest Download. Movies folder: menu > Everyday Tools > Record the Screen saves the user's own recordings there, and Open the Recordings Folder opens them. User-selected files: opening documents and saving text where the user chooses.
@@ -161,7 +161,7 @@ The **Review Notes** box holds 4,000 characters. Paste the short version into it
 > - Watching a window (started by the user) takes a picture of one window every few seconds with the Screen Recording permission and recognizes its text on the Mac; nothing is kept.
 > - App Intents: the main commands are offered to Siri and Shortcuts; they run the same commands as the keyboard shortcuts.
 > - Clipboard: "say what you copy" and the clipboard history (the last 20 items, in memory only) are off until the user turns them on, and skip what password managers mark as concealed.
-> - Apple Events to Safari and Chrome (temporary exception): only if the user sets presets for websites; the app asks the browser for the current tab's address to switch the user's audio preset. Addresses are not stored or sent.
+> - Apple Events to Safari and Chrome (temporary exception): if the user sets presets for websites, the app asks the browser for the current tab's address to switch the user's audio preset. In the lessons about Safari, it asks Safari for the address and the number of tabs, to notice when the learner has done the task. Addresses are not stored or sent.
 > - Microphone: a five-second microphone check before calls that reports the voice and background noise levels. Nothing is recorded.
 > - Speech Recognition and Microphone (optional, off by default): if the user turns on voice commands in Settings, the app listens for the wake word "Audio Split" followed by a command (such as "quiet everything" or "turn on VoiceOver"), and for "Launch VoiceOver training" to open its lessons, using SFSpeechRecognizer with requiresOnDeviceRecognition, through the built-in microphone. Audio is never recorded, stored or sent. A question for the assistant goes to Anthropic as text only if the user has chosen Claude and entered an API key. Commands that change something important ask for a spoken yes first.
 > - Downloads folder (read-only): announcing when a download finishes and opening the latest download.
@@ -263,7 +263,7 @@ To upload for the App Store:
 
 1. `App/release.sh upload appstore`. The script reads the signature back before it uploads, and stops if the exception is in it.
 2. Then `App/release.sh upload`, right after. TestFlight gives testers the build with the highest number, and everyone in the internal Team group gets every upload: without a full build above it, the App Store copy would take the commands away from them. Never add the App Store copy to the Public beta group.
-3. On the version page, choose the build from step 1. The two have the same version number; the App Store copy is the one with the lower build number.
+3. On the version page, choose the build from step 1, and under App Sandbox Information delete the entry for `com.apple.security.temporary-exception.mach-lookup.local-name` if one is still there. The two have the same version number; the App Store copy is the one with the lower build number.
 
 To check a build: `open -n <app> --args --check-other-apps` on a Debug copy logs whether other apps' controls can be read and how many windows the window switcher finds; `codesign -d --entitlements - <app>` shows whether a built app carries the exception. To run the tests in the App Store copy, add `CODE_SIGN_ENTITLEMENTS=Resources/AppStore.entitlements` to the xcodebuild line: the tests that fail there should all be about commands it leaves out. Not at the same time as the ordinary run, since both use the development copy's settings.
 

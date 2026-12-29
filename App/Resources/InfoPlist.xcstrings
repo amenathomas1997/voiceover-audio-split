@@ -34,25 +34,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver Audio Split lässt VoiceOver Änderungen mit deiner VoiceOver-Stimme ansagen und fragt Safari oder Chrome, welche Website geöffnet ist, wenn du Voreinstellungen für Websites festlegst."
+            "value" : "VoiceOver Audio Split lässt VoiceOver Änderungen mit deiner VoiceOver-Stimme ansagen. Wenn du Voreinstellungen für Websites festlegst oder die Lektionen über Safari machst, fragt es außerdem Safari oder Chrome, welche Website geöffnet ist."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "VoiceOver Audio Split asks VoiceOver to announce changes in your VoiceOver voice, and, if you set presets for websites, asks Safari or Chrome which website is open."
+            "value" : "VoiceOver Audio Split asks VoiceOver to announce changes in your VoiceOver voice. If you set presets for websites, or do the lessons about Safari, it also asks Safari or Chrome which website is open."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver Audio Split pide a VoiceOver que anuncie los cambios con tu voz de VoiceOver y, si configuras preajustes para sitios web, pregunta a Safari o Chrome qué sitio web está abierto."
+            "value" : "VoiceOver Audio Split pide a VoiceOver que anuncie los cambios con tu voz de VoiceOver. Si configuras preajustes para sitios web o haces las lecciones sobre Safari, también pregunta a Safari o Chrome qué sitio web está abierto."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver Audio Split demande à VoiceOver d’annoncer les changements avec votre voix VoiceOver et, si vous définissez des préréglages pour des sites web, demande à Safari ou Chrome quel site est ouvert."
+            "value" : "VoiceOver Audio Split demande à VoiceOver d’annoncer les changements avec votre voix VoiceOver. Si vous définissez des préréglages pour des sites web, ou si vous suivez les leçons sur Safari, il demande aussi à Safari ou Chrome quel site est ouvert."
           }
         }
       }

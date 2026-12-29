@@ -39189,24 +39189,24 @@
         }
       }
     },
-    "Presets for websites. Only needed if you use them." : {
+    "Presets for websites, and the Safari lessons, which check the page you open. Only needed if you use them." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voreinstellungen für Websites. Nur nötig, wenn du sie verwendest."
+            "value" : "Voreinstellungen für Websites und die Safari-Lektionen, die prüfen, welche Seite du öffnest. Nur nötig, wenn du sie verwendest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preajustes para sitios web. Solo si los usas."
+            "value" : "Preajustes para sitios web y las lecciones de Safari, que comprueban la página que abres. Solo si los usas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Préréglages pour les sites web. Seulement si vous les utilisez."
+            "value" : "Préréglages pour les sites web, et les leçons sur Safari, qui vérifient la page que vous ouvrez. Seulement si vous les utilisez."
           }
         }
       }
@@ -63848,6 +63848,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En USB, branchez la plage, et VoiceOver la détecte généralement tout seul. En Bluetooth, allumez la plage et mettez-la en mode jumelage, puis ouvrez Utilitaire VoiceOver avec VO F8, choisissez Braille, puis Plages, et utilisez le bouton Ajouter. Les étapes peuvent différer légèrement selon votre version et votre plage."
+          }
+        }
+      }
+    },
+    "With a call on loudspeakers, the microphone hears the other people too. While that's so, unmuting, recording and switching the output aren't done by voice alone. Pressing the Listen for a Voice Command key first still works, and so do headphones." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einem Anruf über die Lautsprecher hört das Mikrofon auch die anderen Personen. Solange das so ist, werden Stummschaltung aufheben, Aufnehmen und Ausgabe wechseln nicht allein per Sprache ausgeführt. Wenn du zuerst die Taste für „Auf einen Sprachbefehl hören“ drückst, geht es weiterhin, ebenso mit Kopfhörern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con una llamada por los altavoces, el micrófono también oye a las demás personas. Mientras sea así, activar el micrófono, grabar y cambiar la salida no se hacen solo con la voz. Pulsar antes la tecla de Escuchar un comando de voz sigue funcionando, y los audífonos también."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec un appel sur les haut-parleurs, le micro entend aussi les autres personnes. Tant que c'est le cas, réactiver le micro, enregistrer et changer de sortie ne se font pas à la voix seule. Appuyer d'abord sur la touche Écouter une commande vocale fonctionne toujours, tout comme un casque."
           }
         }
       }

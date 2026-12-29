@@ -184,6 +184,9 @@ enum SettingsTransfer {
         "speechHistory": true,
     ]
 
+    /// Of those, the ones the App Store copy has no switch for (Edition.swift).
+    static let needsOtherApps: Set<String> = ["autoDescribeImages", "meetingChatAnnounce"]
+
     /// Whether a file's value for `key` is one only the user may choose.
     static func isHeld(_ key: String, _ value: Any, current: Any?) -> Bool {
         if key == "aiProvider" {
@@ -228,7 +231,7 @@ enum SettingsTransfer {
     /// settings on the classroom Mac, for the presets and shortcuts, replaced a student's
     /// lessons done, missed keys and practice schedule without a word.
     @discardableResult
-    static func importData(_ data: Data, into defaults: UserDefaults = .standard) throws -> (applied: Int, held: Int, lessonsLeftOut: Bool, values: [String: Any]) {
+    static func importData(_ data: Data, into defaults: UserDefaults = .standard, readsOtherApps: Bool = Edition.readsOtherApps) throws -> (applied: Int, held: Int, lessonsLeftOut: Bool, values: [String: Any]) {
         guard let settings = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               settings["formatVersion"] != nil else { throw CocoaError(.fileReadCorruptFile) }
         var portable = settings.filter { portableKeys.contains($0.key) }
@@ -257,7 +260,9 @@ enum SettingsTransfer {
         write(applied, into: defaults)
         if !held.isEmpty { log("Settings import: \(held.count) privacy or safety settings were left as they are.") }
         if lessonsLeftOut { log("Settings import: lesson progress was left out, because there is more than one student.") }
-        return (applied.count, held.count, lessonsLeftOut, applied)
+        // Where a copy has no switch for one, there is nothing to tell the user to turn on.
+        let told = held.filter { readsOtherApps || !needsOtherApps.contains($0.key) }
+        return (applied.count, told.count, lessonsLeftOut, applied)
     }
 
     static func write(_ values: [String: Any], into defaults: UserDefaults) {

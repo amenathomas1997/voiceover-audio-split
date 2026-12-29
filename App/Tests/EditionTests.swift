@@ -39,6 +39,34 @@ final class EditionTests: XCTestCase {
         let store = KeyMap.build(custom, from: Command.offered(readsOtherApps: false))
         XCTAssertEqual(store[13], .playing, "the command it belongs to by default has it again")
         XCTAssertEqual(store[123], .speechLeft)
+        // As Settings saves it: choosing the key took it from the command that had it.
+        let swapped = [Command.windowSwitcher.rawValue: Int64(13), Command.playing.rawValue: Key.none]
+        XCTAssertEqual(KeyMap.build(swapped)[13], .windowSwitcher)
+        XCTAssertEqual(KeyMap.build(swapped, from: Command.offered(readsOtherApps: false))[13], .playing)
+        // A command whose key was taken away on purpose stays without one.
+        XCTAssertNil(KeyMap.build([Command.playing.rawValue: Key.none], from: Command.offered(readsOtherApps: false))[13])
+    }
+
+    /// Without the question what is under the cursor, a photo counted as a dialog, and the
+    /// model was free to make up the writing in it.
+    func testWhatIsAsBigAsAPictureCountsAsOne() {
+        func photo(_ width: CGFloat, _ height: CGFloat) -> Bool {
+            AutoDescribe.isPicture(under: CGRect(x: 0, y: 0, width: width, height: height), readsOtherApps: false)
+        }
+        XCTAssertTrue(photo(203, 305))
+        XCTAssertFalse(photo(120, 30), "a button")
+    }
+
+    /// The message sends you to Settings for these: not for a switch that isn't there.
+    func testAnImportNamesOnlySwitchesThatAreThere() throws {
+        XCTAssertTrue(SettingsTransfer.needsOtherApps.isSubset(of: SettingsTransfer.notByFile.keys))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "EditionTests"))
+        defer { defaults.removePersistentDomain(forName: "EditionTests") }
+        let file = try PropertyListSerialization.data(fromPropertyList: ["formatVersion": 1, "autoDescribeImages": true, "meetingChatAnnounce": true,
+                                                                        "clipboardHistory": true], format: .xml, options: 0)
+        XCTAssertEqual(try SettingsTransfer.importData(file, into: defaults, readsOtherApps: true).held, 3)
+        XCTAssertEqual(try SettingsTransfer.importData(file, into: defaults, readsOtherApps: false).held, 1)
+        XCTAssertNil(defaults.object(forKey: "autoDescribeImages"), "never switched on by a file")
     }
 
     func testVoiceCommandsOfTheAppStoreCopy() {

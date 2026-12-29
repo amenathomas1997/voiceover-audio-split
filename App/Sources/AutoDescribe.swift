@@ -350,7 +350,10 @@ enum AutoDescribe {
 
     /// Whether what the cursor is on is a picture by itself, for the longer description,
     /// which the user asked for with a key. Not on the main thread.
-    static func isPicture(under cursor: CGRect) -> Bool {
+    static func isPicture(under cursor: CGRect, readsOtherApps: Bool = Edition.readsOtherApps) -> Bool {
+        // A copy that can't ask what the control is takes all that is as big as a picture
+        // for one: of a photo the model is never to answer freely (PictureTalk).
+        guard readsOtherApps else { return isPictureSized(cursor.size) }
         guard let element = AX.element(atMiddleOf: cursor) else { return false }
         return picture(at: element, cursor: cursor, known: nil) != nil
     }

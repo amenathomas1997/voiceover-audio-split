@@ -40,14 +40,19 @@ if [[ "${1:-}" == "upload" ]]; then
 fi
 
 DESTINATION=export
-[[ "${1:-}" == "upload" ]] && DESTINATION=upload
 EXCEPTION=com.apple.security.temporary-exception.mach-lookup.local-name
 ENTITLEMENTS=Resources/VoiceOverAudioSplit.entitlements
 STORE=""
-if [[ "${1:-}" == "appstore" || "${2:-}" == "appstore" ]]; then
-  STORE=yes
-  ENTITLEMENTS=Resources/AppStore.entitlements
-fi
+# A mistyped word must not make the other copy: "upload appstroe" would have uploaded the
+# one that App Review refuses, without a word.
+case "$*" in
+  "") ;;
+  "upload") DESTINATION=upload ;;
+  "appstore") STORE=yes ;;
+  "upload appstore") DESTINATION=upload; STORE=yes ;;
+  *) echo "Usage: ./release.sh [upload] [appstore]" >&2; exit 1 ;;
+esac
+[[ -n "$STORE" ]] && ENTITLEMENTS=Resources/AppStore.entitlements
 python3 Tools/check_entitlements.py
 BUILD_NUMBER=$(date +%Y%m%d%H%M)
 
@@ -62,7 +67,7 @@ xcodebuild -project VoiceOverAudioSplit.xcodeproj -scheme VoiceOverAudioSplit -c
 
 # Read back what was really signed: the wrong one of the two would be refused by App
 # Review, or take commands away from everyone on TestFlight.
-SIGNED="$(codesign -d --entitlements - --xml "build/VoiceOverAudioSplit.xcarchive/Products/Applications/VoiceOver Audio Split.app" 2>/dev/null)"
+SIGNED="$(codesign -d --entitlements - --xml "build/VoiceOverAudioSplit.xcarchive/Products/Applications/VoiceOver Audio Split.app" 2>/dev/null || true)"
 [[ "$SIGNED" == *com.apple.security.app-sandbox* ]] || { echo "The archive's entitlements can't be read." >&2; exit 1; }
 CARRIES=""
 [[ "$SIGNED" == *"$EXCEPTION"* ]] && CARRIES=yes
@@ -97,5 +102,5 @@ if [[ "$DESTINATION" == upload ]]; then
   [[ -n "$STORE" ]] && echo "This is the App Store copy. Run ./release.sh upload next, so testers keep the full one."
   echo "Uploaded build $BUILD_NUMBER. It appears in App Store Connect > TestFlight after processing (usually 5 to 30 minutes)."
 else
-  echo "Exported build $BUILD_NUMBER to build/export. Run ./release.sh upload to send it to TestFlight."
+  echo "Exported build $BUILD_NUMBER to build/export. Run ./release.sh upload${STORE:+ appstore} to upload one like it."
 fi

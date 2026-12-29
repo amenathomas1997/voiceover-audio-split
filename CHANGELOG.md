@@ -1,6 +1,8 @@
 # Changelog
 
-## Next
+## 1.4.12, build 202612282143, 29 December 2026
+
+Out on 29 December 2026 at 9:58 in the morning as the GitHub release v1.4.12, which is what the website's download and Check for Updates offer. GitHub ran every step of its checks on this very commit, and all passed. As build 202612282144 it was uploaded to App Store Connect the evening before, for the internal Team group on TestFlight. The developer had tried 1.4.12 up to the build before it, 202612281925, and found that it works well; what came after that is only finding "the 7 a.m. alarm" written with dots, and how lists and cancellations name the day. It is not in the Public beta group and not in App Review (see 1.4.9 below).
 
 The longer description that comes with a key, and the answers to questions about it, no longer make up writing that is too small to read.
 

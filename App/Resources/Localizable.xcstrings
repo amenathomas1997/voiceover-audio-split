@@ -34552,6 +34552,28 @@
         }
       }
     },
+    "Nothing was changed, because one that is set can't be changed or paused. Cancel it, and set a new one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts geändert, denn was schon eingestellt ist, lässt sich nicht ändern oder anhalten. Brich es ab und stelle es neu ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se cambió nada, porque uno que ya está puesto no se puede cambiar ni poner en pausa. Cancélalo y pon uno nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a été modifié, car un rappel ou un minuteur déjà réglé ne peut être ni modifié ni mis en pause. Annulez-le, puis réglez-en un nouveau."
+          }
+        }
+      }
+    },
     "Nothing was under the VoiceOver cursor when this window opened." : {
       "localizations" : {
         "de" : {

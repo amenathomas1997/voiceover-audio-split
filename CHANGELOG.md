@@ -18,7 +18,7 @@ On 28 December 2026, after 1.4.11 had put the automatic descriptions right, the 
 
 ### What the audit of 28 December 2026 found
 
-The same day the developer asked for a full audit of the code and one against WCAG 2.2 at level AAA, and then for everything found to be fixed. The serious ones:
+The same day the developer asked for a full audit of the code and one against WCAG 2.2 at level AAA, and then for everything found to be fixed. The record is in docs/AUDIT-2026-12-28.md. The serious ones:
 
 - **A reminder is set for the day you say, or not at all.** The only day the app knew was tomorrow: "remind me on Friday at 3 pm to call the doctor" was set for the next 3 o'clock, that same day, and the confirmation sounded right.
   - Days of the week, dates, "in 2 days", "the day after tomorrow", "tomorrow morning at 6", "tonight at 8", "ten to four", "halb vier", "midi et demi" and "a quarter of an hour" are now understood, in English, Spanish, French and German.

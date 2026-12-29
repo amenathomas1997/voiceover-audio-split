@@ -72,18 +72,18 @@ enum Tones {
 
     /// Runs a sound's work on the queue, unless the queue is stuck behind an output that
     /// isn't answering: a tone seconds late, or a dozen at once when it finally answers, is
-    /// worse than none.
-    private static func enqueue(_ work: @escaping () -> Void) {
+    /// worse than none. `patience` is how late it may be, and `leftOut` is told when it was.
+    private static func enqueue(patience: TimeInterval = 1.5, leftOut: (() -> Void)? = nil, _ work: @escaping () -> Void) {
         let asked = Date()
         let room = waiting.withLock { count -> Bool in
             guard count < 3 else { return false }
             count += 1
             return true
         }
-        guard room else { return }
+        guard room else { leftOut?(); return }
         queue.async {
             waiting.withLock { $0 -= 1 }
-            guard Date().timeIntervalSince(asked) < 1.5 else { return }
+            guard Date().timeIntervalSince(asked) < patience else { leftOut?(); return }
             work()
         }
     }
@@ -94,12 +94,15 @@ enum Tones {
     }
 
     /// For a tone that has to be heard whatever the setting: the one that says when to speak
-    /// in Microphone Check, which with tones turned off never came.
-    static func playCue(_ tone: Tone) {
+    /// in Microphone Check, which with tones turned off never came. `then` is told whether
+    /// it was played, on the queue of the tones.
+    static func playCue(_ tone: Tone, patience: TimeInterval = 1.5, then: ((Bool) -> Void)? = nil) {
         // Made here, on the caller's thread: it reads the one-ear setting.
         let sound = buffer(for: tone)
-        enqueue {
-            guard start(player, sound) else { return }
+        enqueue(patience: patience, leftOut: { then?(false) }) {
+            let plays = start(player, sound)
+            then?(plays)
+            guard plays else { return }
             // Release the audio device shortly after the last tone.
             stopWork?.cancel()
             let work = DispatchWorkItem {

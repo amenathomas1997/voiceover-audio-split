@@ -17,6 +17,7 @@ enum SystemEvents {
     private static var knownDownloads = Set<String>()
     /// The files themselves, whatever they are called: a renamed one is not a new download.
     private static var knownFiles = Set<UInt64>()
+    private static var knownMarks = Set<String>()
     private static var pendingDownloadsScan: DispatchWorkItem?
     private static var knownDevices = Set<String>()
     private static var pendingDevicesLook: DispatchWorkItem?
@@ -85,17 +86,34 @@ enum SystemEvents {
         })
     }
 
-    /// Whether macOS has marked a file as having come from somewhere else, as browsers, Mail
-    /// and AirDrop have it do. A file saved, moved or unpacked there by hand has no such mark.
-    static func isDownload(_ file: URL) -> Bool {
-        getxattr(file.path, "com.apple.quarantine", nil, 0, 0, XATTR_NOFOLLOW) >= 0
+    /// The mark macOS puts on a file that came from somewhere else, as browsers, Mail and
+    /// AirDrop have it do; nil for one that was saved or moved there by hand. The same for
+    /// two files that came with the same download: what is unpacked from a zip file is given
+    /// the zip file's mark. (Its parts are flags, the time, the app and a number of its own.)
+    static func downloadMark(of file: URL) -> String? {
+        var bytes = [UInt8](repeating: 0, count: 1024)
+        let count = getxattr(file.path, "com.apple.quarantine", &bytes, bytes.count, 0, XATTR_NOFOLLOW)
+        guard count >= 0 else { return nil }
+        let parts = String(decoding: bytes.prefix(count), as: UTF8.self).split(separator: ";", omittingEmptySubsequences: false)
+        if parts.count > 3, !parts[3].isEmpty { return String(parts[3]) }
+        return parts.dropFirst().joined(separator: ";")
     }
+
+    private static func downloadMarks(of names: Set<String>) -> Set<String> {
+        guard let folder = downloadsFolder else { return [] }
+        return Set(names.compactMap { downloadMark(of: folder.appendingPathComponent($0)) })
+    }
+
+    /// Whether a file that is new in the folder is a new download: marked as one, and not
+    /// with the mark of a download that was there before.
+    static func isNewDownload(mark: String?, known: Set<String>) -> Bool { mark.map { !known.contains($0) } ?? false }
 
     private static func watchDownloads() {
         guard let folder = downloadsFolder else { return }
         files.async {
             knownDownloads = finishedDownloads()
             knownFiles = fileNumbers(of: knownDownloads)
+            knownMarks = downloadMarks(of: knownDownloads)
             let descriptor = open(folder.path, O_EVTONLY)
             guard descriptor >= 0 else { return log("Can't watch the Downloads folder.") }
             let watcher = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: files)
@@ -109,9 +127,10 @@ enum SystemEvents {
                     knownDownloads = current
                     let new = added.filter { name in
                         let file = folder.appendingPathComponent(name)
-                        return !fileNumbers(of: [name]).isSubset(of: knownFiles) && isDownload(file)
+                        return !fileNumbers(of: [name]).isSubset(of: knownFiles) && isNewDownload(mark: downloadMark(of: file), known: knownMarks)
                     }
                     knownFiles.formUnion(fileNumbers(of: added))
+                    knownMarks.formUnion(downloadMarks(of: added))
                     guard !new.isEmpty else { return }
                     DispatchQueue.main.async {
                         guard Preferences.shared.announceDownloads else { return }
@@ -252,7 +271,7 @@ enum SystemEvents {
     private static var clockObservers: [NSObjectProtocol] = []
 
     /// Schedules the next announcement on the chosen boundary (every 15, 30 or 60 minutes).
-    static func updateClock() {
+    static func updateClock(after earliest: Date = Date()) {
         // A timer set before the Mac slept fires late by as long as it slept, off the
         // boundary ("9:23"), and the real one is skipped: set it again on waking and when
         // the clock or time zone changes.
@@ -266,14 +285,17 @@ enum SystemEvents {
         clockTimer?.invalidate()
         clockTimer = nil
         let interval = Preferences.shared.clockInterval
-        guard interval > 0, let next = nextClockTime(after: Date(), every: interval) else { return }
+        guard interval > 0, let next = nextClockTime(after: earliest, every: interval) else { return }
         let timer = Timer(fire: next, interval: 0, repeats: false) { _ in
             // Only on time: a timer that fired late anyway (the Mac was busy waking) says nothing.
-            if abs(Date().timeIntervalSince(next)) < 90 {
+            let now = Date(), onTime = abs(now.timeIntervalSince(next)) < 90
+            if onTime {
                 Tones.play(.preset)
-                Announcer.say(DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .short))
+                // The time it was set for: a few thousandths of a second early, the clock on
+                // the Mac still says 9:59, and ten o'clock would be said right after it.
+                Announcer.say(DateFormatter.localizedString(from: max(now, next), dateStyle: .none, timeStyle: .short))
             }
-            updateClock()
+            updateClock(after: onTime ? max(now, next) : now)
         }
         RunLoop.main.add(timer, forMode: .common)
         clockTimer = timer

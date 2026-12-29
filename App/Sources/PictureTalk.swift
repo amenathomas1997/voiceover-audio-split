@@ -93,9 +93,10 @@ enum PictureTalk {
         case .freely(let words):
             text = try await OnDeviceAI.respond(parts(of: messages, with: words), instructions: OnDeviceAI.instructions(Claude.system, for: messages))
         case .withoutWriting:
-            text = try await OnDeviceAI.seen(in: picture.image, asking: question)
+            text = try await OnDeviceAI.seen(in: picture.image, asking: question, after: before(last: messages))
         case .look:
-            let request = isDescription ? kind.question : "The user asks about this picture: \"\(question.prefix(500))\" Answer that from what you can clearly see."
+            let request = isDescription ? kind.question
+                : before(last: messages) + "The user asks about this picture: \"\(question.prefix(500))\" Answer that from what you can clearly see, without repeating what you have already told them."
             let seen = try await OnDeviceAI.look(at: picture.image, asking: request, inDetail: true)
             let said = PictureWords.said(scene: seen.scene, hasWriting: seen.hasWriting, lines: lines ?? [], upTo: PictureWords.mostWhenAsked)
             text = lines == nil && seen.hasWriting ? PictureActions.announcement(said, then: notYet) : said
@@ -103,6 +104,23 @@ enum PictureTalk {
             text = words
         }
         return ([["type": "text", "text": text]], text)
+    }
+
+    /// What was said about the picture so far, for a question that stands on it: after "Is
+    /// there a dog?", "What is it doing?" went to the model without a word of what "it" is.
+    static func before(last messages: [[String: Any]]) -> String {
+        guard let shown = messages.lastIndex(where: Claude.hasImage), shown < messages.count - 1 else { return "" }
+        var said: [String] = []
+        for index in (shown + 1)..<(messages.count - 1) {
+            let text = OnDeviceAI.parts(of: [messages[index]]).compactMap { part -> String? in
+                if case .text(let text) = part { return text }
+                return nil
+            }.joined(separator: " ")
+            guard !text.isEmpty else { continue }
+            said.append((messages[index]["role"] as? String == "assistant" ? "You told them: " : "They asked: ") + "\"\(text.prefix(400))\"")
+        }
+        // (The newest few: "it" is what was spoken of last.)
+        return said.isEmpty ? "" : "What was said about this picture before. " + said.suffix(5).joined(separator: " ") + "\n\n"
     }
 
     /// The conversation as always, with the words from the picture right before the last

@@ -46,17 +46,18 @@ enum AgendaLogic {
     }
 
     /// The meeting to open: the first with a link among all that are on now or start within
-    /// half an hour. What is on now comes first, unless the next begins within five minutes,
-    /// and what you accepted before what you haven't answered. (Up to the audit of 28
+    /// half an hour. What is on now comes first, unless the next begins within five minutes.
+    /// Of those, what you accepted comes before what you haven't answered; but one that is on
+    /// comes before any that is further off. (Up to the audit of 28
     /// December 2026 the next event was looked at before the one on now, so two minutes into
     /// a meeting its link opened the one after it; and an entry without a link that started
     /// later hid the call that was on.)
     static func toJoin(_ events: [AgendaEvent], now: Date) -> (event: AgendaEvent, url: URL, service: String)? {
         let near = events.filter { !$0.allDay && $0.end > now && $0.start.timeIntervalSince(now) < 30 * 60 }.sorted { $0.start < $1.start }
         let starting = near.filter { $0.start > now }
-        let ordered = starting.filter { $0.start.timeIntervalSince(now) <= 5 * 60 } + near.filter { $0.start <= now }.reversed()
-            + starting.filter { $0.start.timeIntervalSince(now) > 5 * 60 }
-        for event in ordered.filter({ !$0.unanswered }) + ordered.filter(\.unanswered) {
+        let atHand = starting.filter { $0.start.timeIntervalSince(now) <= 5 * 60 } + near.filter { $0.start <= now }.reversed()
+        let later = starting.filter { $0.start.timeIntervalSince(now) > 5 * 60 }
+        for event in [atHand, later].flatMap({ $0.filter { !$0.unanswered } + $0.filter(\.unanswered) }) {
             if let link = meetingLink(in: event.texts) { return (event, link.url, link.service) }
         }
         return nil

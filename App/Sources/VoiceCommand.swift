@@ -347,12 +347,14 @@ final class VoiceCommand {
         switch opened {
         case .failure(.none):
             if !quiet {
+                toldOff = wanted
                 log("Voice command: no built-in microphone; not listening, to keep Bluetooth headsets at full quality.")
                 Announcer.say(String(localized: "Voice command waits for a built-in or wired microphone, so your Bluetooth headphones keep their full sound quality."))
             }
             return
         case .failure(.device):
             if !quiet {
+                toldOff = wanted
                 log("Voice command: couldn't choose the built-in microphone.")
                 Announcer.say(String(localized: "Voice command couldn't use the built-in microphone."))
             }
@@ -627,7 +629,8 @@ final class VoiceCommand {
         let words = VoiceCommands.normalize(text).replacingOccurrences(of: "don t", with: "dont")
         guard words.split(separator: " ").count <= 4 else { return nil }
         let yes = VoiceCommands.says(words, any: VoiceCommands.yes), no = VoiceCommands.says(words, any: VoiceCommands.no)
-        if VoiceCommands.says(words, any: VoiceCommands.not) {
+        // "I can't confirm" holds "confirm".
+        if VoiceCommands.says(words, any: VoiceCommands.not + ["can t", "cant", "cannot", "won t", "wont", "couldn t", "wouldn t", "shouldn t"]) {
             // "Kein Problem", "pas de problème": not a no either.
             return VoiceCommands.says(words, any: ["problem", "problems", "probleme", "problema"]) ? nil : false
         }

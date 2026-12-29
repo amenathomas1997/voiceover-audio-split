@@ -121,8 +121,20 @@ enum Pictures {
     /// A small fingerprint of a picture: how bright it is in each square of a grid, from
     /// 0 to 255. The same picture caught twice, or at another size, gives nearly the same
     /// numbers; another picture doesn't.
-    static func fingerprint(of image: CGImage) -> [UInt8]? {
-        let side = fingerprintSide
+    static func fingerprint(of image: CGImage) -> [UInt8]? { squares(of: image, side: fingerprintSide) }
+
+    /// The same, fine enough to tell two slides apart that differ in a line of their text.
+    static func detail(of image: CGImage) -> [UInt8]? { squares(of: image, side: detailSide) }
+    static let detailSide = 128
+
+    /// Whether two such looks show the same down to the writing. A picture that nothing has
+    /// happened to is drawn the same each time; a few squares are for a cursor that blinks.
+    static func sameInDetail(_ one: [UInt8]?, _ other: [UInt8]?) -> Bool {
+        guard let one, let other, one.count == other.count, !one.isEmpty else { return false }
+        return zip(one, other).reduce(0) { $0 + (abs(Int($1.0) - Int($1.1)) > 16 ? 1 : 0) } <= 8
+    }
+
+    private static func squares(of image: CGImage, side: Int) -> [UInt8]? {
         var squares = [UInt8](repeating: 0, count: side * side)
         let drawn = squares.withUnsafeMutableBytes { bytes -> Bool in
             guard let context = CGContext(data: bytes.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,

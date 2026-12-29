@@ -326,39 +326,103 @@ enum MoneyReader {
                                        options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.8])
     }
 
-    /// Whether the value in an answer stands in the picture: every number the answer names
-    /// is among those read there. True for an answer without one ("no money to be seen").
+    /// Whether the value in an answer stands in the picture: every value the answer names is
+    /// among the numbers read there. True for an answer without one ("no money to be seen").
     /// The AI on this Mac makes up writing it can't make out, and what a note is worth is
     /// writing (see PictureWords.swift). The numbers may be written out on either side.
+    /// How many there are ("two 20 euro notes") and what they come to ("40 in total") stand
+    /// on no note: the count is left out, and the total has to be that of the ones named.
     static func isBorneOut(_ answer: String, by lines: [String], locale: Locale = .current) -> Bool {
-        let named = values(in: answer, locale: locale)
-        let read = lines.reduce(into: Set<Int>()) { $0.formUnion(values(in: $1, locale: locale)) }
-        return named.isSubset(of: read)
+        let read = lines.reduce(into: Set<Int>()) { found, line in
+            for number in numbers(in: line, locale: locale) where !number.isOnlyACount { found.insert(number.value) }
+        }
+        var pieces = 1, total = 0
+        for number in numbers(in: answer, locale: locale) {
+            if number.isCount { pieces = max(1, number.value); continue }
+            if number.isOnlyACount { continue }
+            if read.contains(number.value) {
+                total += pieces * number.value
+                pieces = 1
+            } else if total == 0 || number.value != total {
+                return false
+            }
+        }
+        return true
     }
 
-    /// The numbers in a text, in figures or as words for what notes and coins are worth.
-    static func values(in text: String, locale: Locale) -> Set<Int> {
-        // Not how far away to hold it ("about 20 centimeters from the camera").
-        var found = Set(text.matches(of: /[0-9]+(?![0-9]|\s*(?:cm|centi|zenti|centí|inch|pouce|pulgada|zoll))/.ignoresCase()).compactMap { Int($0.output) })
-        let words = Set(text.lowercased().split { !$0.isLetter }.map(String.init))
+    /// A number in a text, in figures or as a word.
+    struct Number: Equatable {
+        var value: Int
+        /// It says how many there are: "2 notes", "two 20 euro notes", "2 x 20".
+        var isCount = false
+        /// A word that no note or coin has on it ("three"): never a value.
+        var isOnlyACount = false
+    }
+
+    /// What notes and coins are called when they are counted, in the app's languages.
+    private static let piecesOfMoney: Set<String> = [
+        "notes", "banknotes", "bills", "coins", "billets", "pièces", "billetes", "monedas", "scheine", "geldscheine", "banknoten", "münzen",
+    ]
+
+    /// The numbers in a text, in order. "1,000", "1.000" and "1 000" are a thousand.
+    static func numbers(in text: String, locale: Locale) -> [Number] {
+        let words = numberWords(for: locale)
+        // Each token, and whether nothing but a space, a hyphen, an "x" or a currency sign
+        // stands between it and the one before.
+        var tokens: [(text: String, value: Int?, isWord: Bool, joined: Bool, priced: Bool)] = []
+        var end = text.startIndex
+        for match in text.matches(of: /[0-9]{1,3}(?:[.,\u{A0}\u{202F}\ ][0-9]{3})+(?![0-9])|[0-9]+|\p{L}+/) {
+            let token = String(match.output), between = text[end..<match.range.lowerBound]
+            let joined = between.allSatisfy { $0.isWhitespace || "-×€$£¥".contains($0) }
+            end = match.range.upperBound
+            // "$20 bills": with the sign before it, it is what they are worth.
+            let priced = between.last.map { "€$£¥".contains($0) } ?? false
+            if token.first?.isNumber == true {
+                // (Nought, as in "0.50 euros", is no value of its own.)
+                let value = Int(token.filter(\.isNumber)).flatMap { $0 == 0 ? nil : $0 }
+                tokens.append((token, value, false, joined, priced))
+            } else {
+                let word = token.lowercased()
+                tokens.append((word, words[word], true, joined, priced))
+            }
+        }
+        var found: [Number] = []
+        for (index, token) in tokens.enumerated() {
+            guard let value = token.value else { continue }
+            var next = index + 1
+            // "2 x 20", "two times 20"
+            if tokens.indices.contains(next), ["x", "times", "fois", "mal", "por"].contains(tokens[next].text), tokens[next].joined { next += 1 }
+            let after = tokens.indices.contains(next) ? tokens[next] : nil
+            // Not how far away to hold it ("about 20 centimeters from the camera").
+            if !token.isWord, let after, after.joined, ["cm", "centi", "zenti", "centí", "inch", "pouce", "pulgada", "zoll"].contains(where: after.text.hasPrefix) { continue }
+            let counts = value < 100 && !token.priced && !(token.joined && found.last?.isCount == true) && after.map { $0.joined && ($0.value != nil || piecesOfMoney.contains($0.text)) } == true
+            found.append(Number(value: value, isCount: counts, isOnlyACount: token.isWord && ![2, 5, 10, 20, 50, 100].contains(value)))
+        }
+        return found
+    }
+
+    /// The numbers written out, in the user's language and in English: what notes and coins
+    /// are worth, and how many there may be.
+    private static func numberWords(for locale: Locale) -> [String: Int] {
+        var words: [String: Int] = [:]
         for language in [locale, Locale(identifier: "en_US")] {
             let format = NumberFormatter()
             format.locale = language
             format.numberStyle = .spellOut
             // Not "one": in many languages that is "a" as well.
-            for value in [2, 5, 10, 20, 50] {
-                if let word = format.string(from: value as NSNumber)?.lowercased(), words.contains(word) { found.insert(value) }
+            for value in Array(2...10) + [20, 50] {
+                if let word = format.string(from: value as NSNumber)?.lowercased() { words[word] = value }
             }
         }
+        words["hundred"] = 100
         // Not "cent" in English, where it is a coin.
-        let hundreds: Set<String> = switch locale.language.languageCode?.identifier {
-        case "fr": ["hundred", "cent"]
-        case "es": ["hundred", "cien"]
-        case "de": ["hundred", "hundert", "einhundert"]
-        default: ["hundred"]
+        switch locale.language.languageCode?.identifier {
+        case "fr": words["cent"] = 100
+        case "es": words["cien"] = 100
+        case "de": words["hundert"] = 100; words["einhundert"] = 100
+        default: break
         }
-        if !words.isDisjoint(with: hundreds) { found.insert(100) }
-        return found
+        return words
     }
 
     private static func ask(_ jpeg: Data) {
@@ -367,7 +431,9 @@ enum MoneyReader {
         Task {
             let content: [[String: Any]] = [
                 ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]],
-                ["type": "text", "text": "Identify the money in this camera picture: the currency and the value of each banknote or coin, and the total if there are several. Answer in one short sentence. Write each value in figures. If no money is visible or you're not sure, say so and suggest how to hold it."],
+                // (The AI on this Mac is not asked for the total: its answer is checked against
+                // what can be read on the money, and a sum stands nowhere on it.)
+                ["type": "text", "text": "Identify the money in this camera picture: the currency and the value of each banknote or coin\(onThisMac ? "" : ", and the total if there are several"). Answer in one short sentence. Write each value in figures. If no money is visible or you're not sure, say so and suggest how to hold it."],
             ]
             var answer: String
             do {

@@ -649,7 +649,7 @@ extension MeetingHelpers {
             var names = speakers(in: texts)
             // Nor what someone wrote in the chat. (Looked for only when there is an answer to check.)
             if !names.isEmpty, let chat = chatList(for: meeting) {
-                let written = Set(chatRows(chat).flatMap { $0 })
+                let written = Set(chatRows(chat, last: 500, seconds: 4).flatMap { $0 })
                 names = speakers(in: texts.filter { !written.contains($0) })
             }
             switch names.count {
@@ -1019,8 +1019,12 @@ extension MeetingHelpers {
     }
 
     /// The texts of the last rows of a chat list, one array per message.
-    private static func chatRows(_ list: AXUIElement, last: Int = 30) -> [[String]] {
-        rows(of: list).suffix(last).map(chatParts(of:))
+    private static func chatRows(_ list: AXUIElement, last: Int = 30, seconds: TimeInterval = 15) -> [[String]] {
+        let deadline = Date().addingTimeInterval(seconds)
+        // The newest first, so those are the ones read if the time runs out.
+        var texts: [[String]] = []
+        for row in rows(of: list).suffix(last).reversed() where Date() < deadline { texts.append(chatParts(of: row)) }
+        return texts.reversed()
     }
 
     /// The texts in one row of a chat list.

@@ -195,10 +195,12 @@ final class Tutorial: ObservableObject {
     /// The split as it was before the tutorial, which starts with it off: its first key
     /// turned off a split that was on the left already, and "VoiceOver is in your left ear"
     /// was said after it.
+    /// Kept until it is really back: started again before that, the tutorial took the split
+    /// for one that had been off.
     private var splitBefore: Side?
 
     func start() {
-        if !active { splitBefore = Controller.shared.activeSide }
+        if !active, splitBefore == nil { splitBefore = Controller.shared.activeSide }
         if Controller.shared.activeSide != nil { Controller.shared.setSide(nil) }
         index = 0
         active = true
@@ -214,7 +216,12 @@ final class Tutorial: ObservableObject {
 
     func repeatStep() { speakCurrent() }
 
-    func skip() { advance(saying: nil) }
+    func skip() {
+        // A "Well done" on its way is for the step just left, and the next one listens at once.
+        run += 1
+        advancing = false
+        advance(saying: nil)
+    }
 
     func stop() {
         active = false
@@ -226,13 +233,23 @@ final class Tutorial: ObservableObject {
 
     /// The split as it was before, once the last words have been said.
     private func restoreSplit() {
+        guard splitBefore != nil else { return }
+        let thisRun = run, left = Controller.shared.activeSide
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(1, Announcer.speakingUntil.timeIntervalSinceNow + 0.5)) {
+            guard self.run == thisRun, let before = self.splitBefore else { return }
+            self.splitBefore = nil
+            // Whatever a step had made of it. (A split on the right was left on the left when
+            // the tutorial ended after its first step.) A side chosen since then stays.
+            let now = Controller.shared.activeSide
+            if now == left, now != before { Controller.shared.setSide(before) }
+        }
+    }
+
+    /// Quitting in the middle: the split is on again at the next start.
+    func putSplitBackForQuit() {
         guard let before = splitBefore else { return }
         splitBefore = nil
-        let thisRun = run
-        DispatchQueue.main.asyncAfter(deadline: .now() + max(1, Announcer.speakingUntil.timeIntervalSinceNow + 0.5)) {
-            guard self.run == thisRun, Controller.shared.activeSide == nil else { return }
-            Controller.shared.setSide(before)
-        }
+        Controller.shared.rememberSide(before)
     }
 
     /// Whether a step's key did what the step is about. The key for the left ear turns the

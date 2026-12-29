@@ -73,6 +73,7 @@ enum VoiceCommands {
         "esta", "estan", "estoy", "estaba", "es", "son", "tengo", "hay", "que", "por que", "como", "donde", "cuando", "cual", "quien",
         "est", "est ce", "ai", "ai je", "suis", "suis je", "etait", "sont", "quel", "quelle", "pourquoi", "comment", "ou", "quand", "qui", "que",
         "ist", "sind", "bin", "war", "hat", "habe", "hab", "was", "warum", "wie", "wo", "wann", "welche", "welcher", "wer", "lauft",
+        "will my", "will the", "y a t il", "gibt es",
     ]
 
     static func isQuestion(_ command: String) -> Bool {
@@ -287,7 +288,10 @@ enum VoiceCommands {
             VoiceAction(name: String(localized: "Mute my microphone"),
                         phrases: phrases("mute my microphone|mute microphone|mute the mic|mute my mic|mic off",
                                          String(localized: "mute my microphone|mute microphone", comment: "Voice command phrases, separated by |"))) {
-                if !AudioSystem.isMicMuted { controller.toggleMicrophone() } else { Announcer.say(String(localized: "Your microphone is already muted.")) }
+                guard AudioSystem.isMicMuted else { return controller.toggleMicrophone() }
+                // With one that can't be muted still live, "already muted" is not the truth.
+                let live = AudioSystem.stillLive
+                Announcer.say(live.isEmpty ? String(localized: "Your microphone is already muted.") : AudioSystem.mutedWords(stillLive: live))
             },
             VoiceAction(name: String(localized: "Unmute"),
                         phrases: phrases("unmute|unmute my microphone|unmute microphone|mic on",

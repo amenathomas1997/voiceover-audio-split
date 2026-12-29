@@ -32,8 +32,7 @@ enum PDFPages {
     static func isLikelyScan(letters: Int, pictures: [(width: Int, height: Int)], page: CGSize) -> Bool {
         guard letters < fewLetters else { return false }
         if letters == 0 { return true }
-        let pixels = pictures.reduce(0.0) { $0 + Double($1.width) * Double($1.height) }
-        return pixels >= Double(page.width * page.height)
+        return isCovered(by: pictures, page: page)
     }
 
     static func isLikelyScan(_ page: PDFPage) -> Bool {
@@ -42,20 +41,44 @@ enum PDFPages {
         return isLikelyScan(letters: letters, pictures: pictures(on: page), page: page.bounds(for: .mediaBox).size)
     }
 
+    /// Whether the pictures on a page are about as large as the page: a page of a scan, not
+    /// an illustration on an empty one.
+    static func isCovered(by pictures: [(width: Int, height: Int)], page: CGSize) -> Bool {
+        pictures.reduce(0.0) { $0 + Double($1.width) * Double($1.height) } >= Double(page.width * page.height)
+    }
+
     /// The size, in pixels, of every picture a page draws.
     static func pictures(on page: PDFPage) -> [(width: Int, height: Int)] {
-        var resources: CGPDFDictionaryRef?, objects: CGPDFDictionaryRef?
-        guard let dictionary = page.pageRef?.dictionary, CGPDFDictionaryGetDictionary(dictionary, "Resources", &resources), let resources,
-              CGPDFDictionaryGetDictionary(resources, "XObject", &objects), let objects else { return [] }
+        // What a page draws with can stand with the group of pages it belongs to, which is
+        // where some programs put it for all of them.
+        var node = page.pageRef?.dictionary, levels = 0
+        while let dictionary = node, levels < 20 {
+            var resources: CGPDFDictionaryRef?, parent: CGPDFDictionaryRef?
+            if CGPDFDictionaryGetDictionary(dictionary, "Resources", &resources), let resources { return pictures(in: resources, depth: 0) }
+            node = CGPDFDictionaryGetDictionary(dictionary, "Parent", &parent) ? parent : nil
+            levels += 1
+        }
+        return []
+    }
+
+    /// The pictures among what is drawn with, those inside a drawing of its own included: many
+    /// scanners wrap the page's picture in one.
+    private static func pictures(in resources: CGPDFDictionaryRef, depth: Int) -> [(width: Int, height: Int)] {
+        var objects: CGPDFDictionaryRef?
+        guard CGPDFDictionaryGetDictionary(resources, "XObject", &objects), let objects else { return [] }
         var found: [(width: Int, height: Int)] = []
         CGPDFDictionaryApplyBlock(objects, { _, object, _ in
             var stream: CGPDFStreamRef?
             guard CGPDFObjectGetValue(object, .stream, &stream), let stream, let about = CGPDFStreamGetDictionary(stream) else { return true }
-            var kind: UnsafePointer<CChar>?
-            var width: CGPDFInteger = 0, height: CGPDFInteger = 0
-            if CGPDFDictionaryGetName(about, "Subtype", &kind), let kind, String(cString: kind) == "Image",
-               CGPDFDictionaryGetInteger(about, "Width", &width), CGPDFDictionaryGetInteger(about, "Height", &height) {
-                found.append((width, height))
+            var name: UnsafePointer<CChar>?
+            guard CGPDFDictionaryGetName(about, "Subtype", &name), let name else { return true }
+            var width: CGPDFInteger = 0, height: CGPDFInteger = 0, inside: CGPDFDictionaryRef?
+            switch String(cString: name) {
+            case "Image":
+                if CGPDFDictionaryGetInteger(about, "Width", &width), CGPDFDictionaryGetInteger(about, "Height", &height) { found.append((width, height)) }
+            case "Form":
+                if depth < 3, CGPDFDictionaryGetDictionary(about, "Resources", &inside), let inside { found += pictures(in: inside, depth: depth + 1) }
+            default: break
             }
             return true
         }, nil)
@@ -88,19 +111,28 @@ enum PictureFile {
     static func each<Result>(in url: URL, while goOn: () -> Bool = { true }, _ work: (CGImage) -> Result) -> [Result] {
         if UTType(filenameExtension: url.pathExtension)?.conforms(to: .tiff) == true,
            let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 1 {
-            var results: [Result] = [], widest = 0
+            var results: [Result] = [], last: CGImage?
             for index in 0..<CGImageSourceGetCount(source) where goOn() {
                 autoreleasepool {
                     guard let picture = picture(index, of: source) else { return }
-                    // Some hold the same page again at smaller sizes.
-                    widest = max(widest, picture.width)
-                    if picture.width * 2 > widest { results.append(work(picture)) }
+                    // Some hold the same page again at smaller sizes. (The same page: by its
+                    // size alone a till receipt after a letter was left out, without a word.)
+                    if let last, isSmallerCopy(picture, of: last) { return }
+                    last = picture
+                    results.append(work(picture))
                 }
             }
             return results
         }
         guard goOn(), let picture = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return [] }
         return [work(picture)]
+    }
+
+    static func isSmallerCopy(_ picture: CGImage, of page: CGImage) -> Bool {
+        guard picture.width * 10 <= page.width * 6, page.height > 0, picture.height > 0 else { return false }
+        let shape = Double(page.width) / Double(page.height), its = Double(picture.width) / Double(picture.height)
+        guard abs(shape - its) <= shape * 0.03, let one = Pictures.fingerprint(of: page), let other = Pictures.fingerprint(of: picture) else { return false }
+        return Pictures.alike(one, other)
     }
 
     /// One picture of a file at its full size, turned upright if the file says so.

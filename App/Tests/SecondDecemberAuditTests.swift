@@ -48,7 +48,8 @@ final class SecondAuditVoiceTests: XCTestCase {
 
     /// "Don't do it" holds "do it", and was taken as a yes to "Leave the meeting?".
     func testANotIsNeverAYes() {
-        for said in ["don't do it", "do not do it", "Don't do it!", "not okay", "please don't do it", "not yet", "pas d'accord", "je ne confirme pas"] {
+        for said in ["don't do it", "do not do it", "Don't do it!", "not okay", "please don't do it", "not yet", "pas d'accord", "je ne confirme pas",
+                     "I can't confirm", "can't do it", "I won't confirm"] {
             XCTAssertNotEqual(VoiceCommand.answer(in: said), true, said)
         }
         XCTAssertEqual(VoiceCommand.answer(in: "don't do it"), false)
@@ -119,6 +120,7 @@ final class SecondAuditMeetingTests: XCTestCase {
         XCTAssertEqual(joined([event("Room", 10, 40, link: false), event("Call", 10, 40)]), "Call")
         XCTAssertEqual(joined([event("Spam", -1, 30, unanswered: true), event("Accepted", -10, 40)]), "Accepted")
         XCTAssertEqual(joined([event("Spam", -1, 30, unanswered: true)]), "Spam")
+        XCTAssertEqual(joined([event("Unanswered", -1, 30, unanswered: true), event("Accepted", 28, 58)]), "Unanswered", "that is the one that is on")
     }
 
     /// Teams was open behind a Zoom call: "Leave the Microsoft Teams meeting?", and Zoom's was left.
@@ -210,8 +212,25 @@ final class SecondAuditSoundTests: XCTestCase {
         try Data("x".utf8).write(to: file)
         // (A sandboxed app's own files get the mark from macOS: taken off first.)
         removexattr(file.path, "com.apple.quarantine", XATTR_NOFOLLOW)
-        if getxattr(file.path, "com.apple.quarantine", nil, 0, 0, XATTR_NOFOLLOW) < 0 { XCTAssertFalse(SystemEvents.isDownload(file)) }
-        XCTAssertFalse(SystemEvents.isDownload(file.appendingPathExtension("gone")))
+        if getxattr(file.path, "com.apple.quarantine", nil, 0, 0, XATTR_NOFOLLOW) < 0 { XCTAssertNil(SystemEvents.downloadMark(of: file)) }
+        XCTAssertNil(SystemEvents.downloadMark(of: file.appendingPathExtension("gone")))
+        XCTAssertFalse(SystemEvents.isNewDownload(mark: nil, known: []))
+        XCTAssertTrue(SystemEvents.isNewDownload(mark: "one", known: ["two"]))
+        XCTAssertFalse(SystemEvents.isNewDownload(mark: "one", known: ["one"]), "unpacked from a download that was announced already")
+    }
+
+    /// "Command S" with the layer open silenced VoiceOver, and saved nothing.
+    func testAnotherAppsShortcutLeavesTheLayer() {
+        func leaves(_ flags: CGEventFlags, _ own: ShortcutModifier) -> Bool { Hotkeys.leavesLayer(flags, own: own, capsLockHeld: false) }
+        XCTAssertTrue(leaves(.maskCommand, .option))
+        XCTAssertTrue(leaves([.maskControl, .maskAlternate], .option), "the VO keys")
+        XCTAssertTrue(leaves(.maskAlternate, .command))
+        XCTAssertFalse(leaves([], .option))
+        XCTAssertFalse(leaves(.maskShift, .option))
+        XCTAssertFalse(leaves(.maskAlternate, .option), "the app's own modifier may still be held")
+        XCTAssertFalse(leaves(.maskCommand, .command))
+        XCTAssertTrue(Hotkeys.leavesLayer(.maskAlphaShift, own: .option, capsLockHeld: true), "Caps Lock as the VO key")
+        XCTAssertFalse(Hotkeys.leavesLayer(.maskAlphaShift, own: .option, capsLockHeld: false), "Caps Lock only switched on")
     }
 
     /// "Everything is back as it was" was said of a device that had been switched off.
@@ -339,6 +358,14 @@ final class SecondAuditPictureTests: XCTestCase {
         XCTAssertFalse(borneOut("Das ist ein Zwanzig-Euro-Schein.", ["10 EURO"], german))
         XCTAssertTrue(borneOut("Das ist ein 20-Euro-Schein.", ["20"], german))
         XCTAssertFalse(borneOut("One hundred dollars.", ["20"]))
+        // How many there are, and what they come to, stand on no note.
+        XCTAssertTrue(borneOut("Two 20 euro notes, 40 euros in total.", ["20", "EURO", "20"]))
+        XCTAssertTrue(borneOut("A 20 euro note and a 10 euro note, 30 euros in total.", ["20", "10"]))
+        XCTAssertFalse(borneOut("A 20 euro note and a 10 euro note, 50 euros in total.", ["20", "10"]))
+        XCTAssertFalse(borneOut("Two 50 euro notes.", ["20", "EURO"]))
+        XCTAssertTrue(borneOut("Zwei 20-Euro-Scheine.", ["20"], german))
+        XCTAssertTrue(borneOut("This is a 1,000 yen note.", ["1000", "YEN"]))
+        XCTAssertFalse(borneOut("This is a 1,000 yen note.", ["10000", "YEN"]))
         XCTAssertTrue(borneOut("No money is visible. Hold it about 20 centimeters from the camera.", []), "how to hold it is no value")
     }
 
@@ -509,6 +536,61 @@ final class SecondAuditPictureTests: XCTestCase {
         XCTAssertEqual(PictureFile.each(in: url) { TextRecognition.text(in: $0) }, ["Page one", "Page two", "Page three"])
         var asked = 0
         XCTAssertEqual(PictureFile.each(in: url, while: { asked += 1; return asked == 1 }) { $0.width }.count, 1)
+    }
+
+    /// A till receipt after a letter was left out as a smaller copy of it, without a word.
+    func testOnlyASmallerCopyOfTheSamePageIsLeftOut() throws {
+        let letter = try page(["Dear Amena", "this is a letter"], width: 1200, height: 600)
+        let receipt = try page(["Milk 2.10"], width: 400, height: 600), small = try page(["Dear Amena", "this is a letter"], width: 600, height: 300, x: 50, size: 20)
+        XCTAssertFalse(PictureFile.isSmallerCopy(receipt, of: letter))
+        let context = try XCTUnwrap(CGContext(data: nil, width: 600, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue))
+        context.interpolationQuality = .high
+        context.draw(letter, in: CGRect(x: 0, y: 0, width: 600, height: 300))
+        XCTAssertTrue(PictureFile.isSmallerCopy(try XCTUnwrap(context.makeImage()), of: letter))
+        XCTAssertEqual(small.width, 600)
+    }
+
+    /// Some programs put a page's picture inside a drawing, and what all pages draw with into
+    /// the group they belong to: such a scan was taken for an empty page.
+    func testAPictureInsideADrawingOfTheGroupIsFound() throws {
+        let objects = ["<< /Type /Catalog /Pages 2 0 R >>",
+                       "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] /Resources << /XObject << /F1 5 0 R >> >> >>",
+                       "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+                       "<< /Length 6 >>\nstream\n/F1 Do\nendstream",
+                       "<< /Type /XObject /Subtype /Form /BBox [0 0 600 800] /Resources << /XObject << /I1 6 0 R >> >> /Length 6 >>\nstream\n/I1 Do\nendstream",
+                       "<< /Type /XObject /Subtype /Image /Width 1700 /Height 2200 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\n0\nendstream"]
+        var file = "%PDF-1.4\n", places: [Int] = []
+        for (index, object) in objects.enumerated() {
+            places.append(file.utf8.count)
+            file += "\(index + 1) 0 obj\n\(object)\nendobj\n"
+        }
+        let table = file.utf8.count
+        file += "xref\n0 7\n0000000000 65535 f \n" + places.map { String(format: "%010d 00000 n \n", $0) }.joined()
+            + "trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n\(table)\n%%EOF\n"
+        let page = try XCTUnwrap(PDFDocument(data: Data(file.utf8))?.page(at: 0))
+        let found = PDFPages.pictures(on: page)
+        XCTAssertEqual(found.map(\.width), [1700])
+        XCTAssertTrue(PDFPages.isCovered(by: found, page: CGSize(width: 600, height: 800)))
+        XCTAssertFalse(PDFPages.isCovered(by: [(200, 100)], page: CGSize(width: 600, height: 800)), "a drawing on an empty page")
+    }
+
+    /// Two slides that differ in one line look alike from afar, and not up close.
+    func testAChangedLineIsSeenInTheDetail() throws {
+        let one = try page(["Sales in 2025", "Up by ten percent"]), same = try page(["Sales in 2025", "Up by ten percent"])
+        let other = try page(["Sales in 2025", "Down a bit in May"])
+        XCTAssertTrue(Pictures.sameInDetail(Pictures.detail(of: one), Pictures.detail(of: same)))
+        XCTAssertFalse(Pictures.sameInDetail(Pictures.detail(of: one), Pictures.detail(of: other)))
+        XCTAssertFalse(Pictures.sameInDetail(nil, Pictures.detail(of: other)))
+    }
+
+    /// "What is it doing?" went to the model without a word of what "it" is.
+    func testAFollowUpQuestionKnowsWhatWasSaid() {
+        let picture: [String: Any] = ["role": "user", "content": [["type": "image"], ["type": "text", "text": "Describe this picture."]]]
+        XCTAssertEqual(PictureTalk.before(last: [picture]), "", "nothing was said yet")
+        let words = PictureTalk.before(last: [picture, ["role": "assistant", "content": "A brown dog."], ["role": "user", "content": "What is it doing?"]])
+        XCTAssertTrue(words.contains("You told them: \"A brown dog.\""), words)
+        XCTAssertFalse(words.contains("What is it doing?"), "that is the question itself")
     }
 
     func testTwoColumnsAreReadOneAfterTheOther() throws {
@@ -798,14 +880,15 @@ final class SecondAuditLessonTests: XCTestCase {
 
     // MARK: Keys
 
-    /// "[" is Option 5 on a German keyboard, and there is no "`" key: neither step could be
+    /// There is no "[" of its own on a German keyboard, and there is no "`" key: neither step could be
     /// answered, whatever was pressed.
     func testBracketAndGraveAccentCanBePressedOnEveryKeyboard() {
         let back = KeyCombo(code: 33, vo: false, command: true), windows = KeyCombo(code: 50, vo: false, command: true)
         XCTAssertTrue(back.matches(keyCode: 33, flags: .maskCommand, letter: "[", capsLockHeld: false))
         XCTAssertTrue(back.matches(keyCode: 33, flags: .maskCommand, letter: nil, capsLockHeld: false), "ü on a German keyboard")
         XCTAssertTrue(back.matches(keyCode: 33, flags: .maskCommand, letter: "^", capsLockHeld: false), "a French one")
-        XCTAssertTrue(back.matches(keyCode: 23, flags: [.maskCommand, .maskAlternate], letter: "[", capsLockHeld: false), "Option 5")
+        XCTAssertFalse(back.matches(keyCode: 23, flags: [.maskCommand, .maskAlternate], letter: "[", capsLockHeld: false),
+                       "Option 5 is another shortcut in the Mac's apps: the key beside P is taught")
         XCTAssertTrue(windows.matches(keyCode: 50, flags: .maskCommand, letter: "<", capsLockHeld: false))
         XCTAssertFalse(windows.matches(keyCode: 12, flags: .maskCommand, letter: "q", capsLockHeld: false))
         XCTAssertFalse(back.matches(keyCode: 33, flags: [], letter: "[", capsLockHeld: false), "Command is still asked for")
@@ -1099,6 +1182,32 @@ final class SecondAuditAccessTests: XCTestCase {
         Announcer.say("Something else")
         practice.sayAgain()
         XCTAssertTrue(Announcer.lastText.contains(Drill.all[0].task), Announcer.lastText)
+    }
+
+    /// VoiceOver's own words are waited for, however long they are, and the praise after them.
+    func testPraiseWaitsForWhatVoiceOverSays() {
+        let praise = "Good."
+        XCTAssertEqual(LessonRunner.stillToSay(phrase: nil, praise: praise, after: 3.5), 0)
+        XCTAssertEqual(LessonRunner.stillToSay(phrase: praise, praise: praise, after: 3.5), 0, "the last thing said was the praise")
+        XCTAssertEqual(LessonRunner.stillToSay(phrase: "Close, button", praise: praise, after: 30), 0)
+        let long = String(repeating: "Subscribe to the newsletter, checkbox, not checked. ", count: 4)
+        XCTAssertGreaterThan(LessonRunner.stillToSay(phrase: long, praise: praise, after: 3.5), 3)
+        XCTAssertEqual(LessonRunner.stillToSay(phrase: String(repeating: long, count: 20), praise: praise, after: 3.5), 12)
+    }
+
+    /// Quitting in the middle of the tutorial, which has the split off, left it off for good.
+    func testQuittingDuringTheTutorialKeepsTheSplit() {
+        let before = Controller.shared.activeSide, tutorial = Tutorial()
+        defer { UserDefaults.standard.set(before?.rawValue, forKey: "activeSide") }
+        Controller.shared.rememberSide(.right)
+        tutorial.start()
+        XCTAssertNil(Controller.shared.activeSide)
+        tutorial.skip()
+        XCTAssertEqual(tutorial.index, 1)
+        tutorial.putSplitBackForQuit()
+        XCTAssertEqual(Controller.shared.activeSide, .right)
+        UserDefaults.standard.removeObject(forKey: "activeSide")
+        tutorial.stop()
     }
 
     /// What speaks on a clock of its own waits until the last words have been said.

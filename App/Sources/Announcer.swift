@@ -257,7 +257,7 @@ enum Announcer {
     }
 
     /// The last thing VoiceOver said; nil when it doesn't answer. On the announcer's queue.
-    private static func lastPhrase() -> String? {
+    static func lastPhrase() -> String? {
         var answer: String?
         Sparing.ask(VoiceOverText.bundleID) { answer = VoiceOverText.run("return content of last phrase", logErrors: false, keep: true) }
         return answer

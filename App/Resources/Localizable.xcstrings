@@ -5466,6 +5466,82 @@
         }
       }
     },
+    "%lld tasks. While practicing, VoiceOver keys are caught here, so nothing moves. Escape stops." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Aufgabe. Während der Übung werden VoiceOver-Tasten hier abgefangen, sodass sich nichts bewegt. Escape beendet die Übung."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Aufgaben. Während der Übung werden VoiceOver-Tasten hier abgefangen, sodass sich nichts bewegt. Escape beendet die Übung."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld task. While practicing, VoiceOver keys are caught here, so nothing moves. Escape stops."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tasks. While practicing, VoiceOver keys are caught here, so nothing moves. Escape stops."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tarea. Mientras practicas, las teclas de VoiceOver se capturan aquí, así que nada se mueve. Escape detiene la práctica."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tareas. Mientras practicas, las teclas de VoiceOver se capturan aquí, así que nada se mueve. Escape detiene la práctica."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exercice. Pendant l'entraînement, les touches VoiceOver sont interceptées ici, donc rien ne bouge. Échap arrête l'entraînement."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exercices. Pendant l'entraînement, les touches VoiceOver sont interceptées ici, donc rien ne bouge. Échap arrête l'entraînement."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld tasks. While practicing, VoiceOver keys are caught here, so nothing moves. R says the task again, and Escape stops." : {
       "localizations" : {
         "de" : {
@@ -24183,6 +24259,28 @@
         }
       }
     },
+    "I couldn't find that alarm, so nothing was cancelled." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich konnte diesen Wecker nicht finden, daher wurde nichts abgebrochen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No encontré esa alarma, así que no se canceló nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je n'ai pas trouvé cette alarme, donc rien n'a été annulé."
+          }
+        }
+      }
+    },
     "I couldn't find that button in %@." : {
       "localizations" : {
         "de" : {
@@ -33278,6 +33376,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun problème à parcourir"
+          }
+        }
+      }
+    },
+    "No reminder was set, because I can't work out a time before something else. Say the time itself, for example: remind me at 2:50 PM to leave." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde keine Erinnerung eingerichtet, weil ich keine Zeit vor etwas anderem ausrechnen kann. Nenne die Uhrzeit selbst, zum Beispiel: Erinnere mich um 14 Uhr 50 an den Bus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se programó ningún recordatorio, porque no puedo calcular una hora antes de otra cosa. Di la hora misma, por ejemplo: recuérdame a las 14:50 salir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun rappel n'a été programmé, car je ne peux pas calculer une heure avant autre chose. Dites l'heure elle-même, par exemple : rappelle-moi à 14 h 50 de partir."
           }
         }
       }
@@ -47266,24 +47386,24 @@
         }
       }
     },
-    "Some pages are pictures of text, which is not in it. For those, use Scan and Read." : {
+    "Some pages may be pictures of text, which is not in it. For those, use Scan and Read." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Einige Seiten sind Bilder von Text, und dieser Text ist nicht enthalten. Nutze dafür „Scannen und Lesen“."
+            "value" : "Einige Seiten sind vielleicht Bilder von Text, und dieser Text ist nicht enthalten. Nutze dafür „Scannen und Lesen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Algunas páginas son imágenes de texto, y ese texto no está incluido. Para ellas, usa Escanear y leer."
+            "value" : "Algunas páginas pueden ser imágenes de texto, y ese texto no está incluido. Para ellas, usa Escanear y leer."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Certaines pages sont des images de texte, et ce texte n'y figure pas. Pour celles-ci, utilisez Numériser et lire."
+            "value" : "Certaines pages sont peut-être des images de texte, et ce texte n'y figure pas. Pour celles-ci, utilisez Numériser et lire."
           }
         }
       }
@@ -47664,6 +47784,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parle de nouveau"
+          }
+        }
+      }
+    },
+    "Speak now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprich jetzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Habla ahora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parlez maintenant."
           }
         }
       }
@@ -49782,6 +49924,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrêter le test"
+          }
+        }
+      }
+    },
+    "Stopped before the end of the file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor dem Ende der Datei angehalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se detuvo antes del final del archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêté avant la fin du fichier."
           }
         }
       }
@@ -53688,6 +53852,28 @@
         }
       }
     },
+    "The one that just went off is already done, so nothing was cancelled. To cancel another, say which, for example: cancel the 10 minute timer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was gerade geklingelt hat, ist schon beendet, daher wurde nichts abgebrochen. Um etwas anderes abzubrechen, sag, was, zum Beispiel: Stoppe den 10 Minuten Timer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El que acaba de sonar ya terminó, así que no se canceló nada. Para cancelar otro, di cuál, por ejemplo: cancela el temporizador de 10 minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celui qui vient de sonner est déjà terminé, donc rien n'a été annulé. Pour en annuler un autre, dites lequel, par exemple : annule le minuteur de 10 minutes."
+          }
+        }
+      }
+    },
     "The output device from before isn't there any more, so the sound stays where it is now." : {
       "localizations" : {
         "de" : {
@@ -54929,6 +55115,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une page web d'entraînement se trouve en bas de cette fenêtre. Amenez-y le curseur VoiceOver avec VO Flèche droite, puis entrez-y avec VO Maj Flèche bas. Une fois dedans, appuyez sur Retour pour continuer."
+          }
+        }
+      }
+    },
+    "There's no alarm to cancel." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt keinen Wecker zum Abbrechen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ninguna alarma que cancelar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n'y a aucune alarme à annuler."
           }
         }
       }
@@ -62276,6 +62484,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site web, par exemple youtube.com"
+          }
+        }
+      }
+    },
+    "Welcome to VoiceOver Lessons. Are you learning on your own, or with a trainer? Choose it in this window, under How are you learning, or press Return to keep learning %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen bei den VoiceOver-Lektionen. Lernst du allein oder mit Trainerin oder Trainer? Wähle es in diesem Fenster unter „Wie lernst du?“ aus, oder drücke den Zeilenschalter, um weiter %@ zu lernen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te damos la bienvenida a las lecciones de VoiceOver. ¿Aprendes por tu cuenta o con alguien que te enseña? Elígelo en esta ventana, en ¿Cómo vas a aprender?, o pulsa Retorno para seguir aprendiendo %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bienvenue dans les leçons VoiceOver. Apprenez-vous en autonomie ou avec un formateur ? Choisissez-le dans cette fenêtre, sous Comment apprenez-vous, ou appuyez sur Retour pour continuer %@."
           }
         }
       }

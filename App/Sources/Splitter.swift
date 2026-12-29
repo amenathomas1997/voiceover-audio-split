@@ -619,8 +619,10 @@ final class Splitter: @unchecked Sendable {
     /// Posted on the main thread when more apps with a rule have a sound process than there
     /// are places: the object holds the bundle IDs left out.
     static let rulesLeftOut = Notification.Name("VoiceOverAudioSplit.rulesLeftOut")
-    /// Those left out the last time, so it is said once. On the control queue.
-    private var leftOut: [String] = []
+    /// Those left out the last time, so it is said once. On the control queue. (For the app,
+    /// not for one splitter: muting an app makes a new one, and it was said again each time,
+    /// over "Spotify muted".)
+    nonisolated(unsafe) private static var leftOut: [String] = []
 
     private func plan() -> Plan {
         let processes = audioProcesses()
@@ -648,8 +650,8 @@ final class Splitter: @unchecked Sendable {
             apps[bundleID] = matches
             claimed.formUnion(matches)
         }
-        if noRoom != leftOut {
-            leftOut = noRoom
+        if noRoom != Self.leftOut {
+            Self.leftOut = noRoom
             if !noRoom.isEmpty {
                 log("No room for the sound settings of \(noRoom.count) more app(s).")
                 DispatchQueue.main.async { NotificationCenter.default.post(name: Splitter.rulesLeftOut, object: noRoom) }
@@ -786,7 +788,18 @@ final class Splitter: @unchecked Sendable {
         }
     }
 
-    /// Whether the audio couldn't be built the last time it was tried. For any thread.
+    /// Tells, on the main thread, whether the audio runs, once the start or change under way
+    /// is over. One that has been stopped meanwhile tells nothing: another took its place.
+    func whenStarted(_ then: @escaping (Bool) -> Void) {
+        Splitter.control.async { [self] in
+            guard running else { return }
+            let runs = failedPlan == nil
+            DispatchQueue.main.async { then(runs) }
+        }
+    }
+
+    /// Whether the audio couldn't be built the last time it was tried. For any thread. (Not
+    /// known yet of one that was only just made: ask `whenStarted`.)
     var couldNotStart: Bool { failed.withLock { $0 } }
 
     private func makeTap(_ description: CATapDescription, name: String) throws -> String {

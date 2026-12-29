@@ -276,13 +276,7 @@ enum AudioSystem {
                 var addr = address(selector)
                 AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, queue) { _, _ in
                     lookSoon()
-                    if isMicMuted {
-                        let known = liveNames.withLock { $0 }
-                        muteAll()
-                        // One that can't be muted, plugged in while the app says you are muted.
-                        let new = liveNames.withLock { $0 }.filter { !known.contains($0) }
-                        if !new.isEmpty { DispatchQueue.main.async { NotificationCenter.default.post(name: microphoneStayedLive, object: new) } }
-                    }
+                    if isMicMuted { muteNewcomers() }
                     // A microphone turned down while muted, and unplugged before unmuting, comes back at its volume.
                     else {
                         let saved = savedVolumes, switched = switchedOff
@@ -337,8 +331,36 @@ enum AudioSystem {
         remember(inputDevices().map { (device: $0, done: setMuted($0, true)) }, muting: true)
     }
 
+    /// While muted: mutes what has turned up, and tells of one that can't be muted.
+    private static func muteNewcomers() {
+        let known = liveNames.withLock { $0 }
+        func newOnes() -> [String] { liveNames.withLock { $0 }.filter { !known.contains($0) } }
+        muteAll()
+        guard !newOnes().isEmpty else { return }
+        // A headset that was connected this moment may not have its mute ready yet: only
+        // one that refuses a second time is told of.
+        queue.asyncAfter(deadline: .now() + 0.7) {
+            guard isMicMuted else { return }
+            muteAll()
+            let new = newOnes()
+            if !new.isEmpty { DispatchQueue.main.async { NotificationCenter.default.post(name: microphoneStayedLive, object: new) } }
+        }
+    }
+
+    /// iPhones whose microphone is watched for being opened. On the devices queue.
+    private static var watchedPhones = Set<AudioDeviceID>()
+
+    /// An iPhone's microphone that refused counts from the moment an app opens it, which
+    /// changes nothing about the devices: it was live for a whole call without a word.
+    private static func watch(phone device: AudioDeviceID) {
+        guard watchedPhones.insert(device).inserted else { return }
+        var addr = address(kAudioDevicePropertyDeviceIsRunningSomewhere)
+        AudioObjectAddPropertyListenerBlock(device, &addr, queue) { _, _ in if isMicMuted { muteNewcomers() } }
+    }
+
     private static func remember(_ results: [(device: AudioDeviceID, done: Bool)], muting: Bool) {
         let inUse = defaultInputDevice()
+        if muting { for result in results where !result.done && isPhone(result.device) { watch(phone: result.device) } }
         let names = muting ? results.filter { !$0.done && matters($0.device, inUse: inUse) }.map {
             readString($0.device, kAudioObjectPropertyName) ?? deviceUID($0.device)
         } : []
@@ -347,9 +369,18 @@ enum AudioSystem {
 
     /// An iPhone nearby is listed as a microphone all day long: it counts once it is used.
     private static func matters(_ device: AudioDeviceID, inUse: AudioDeviceID) -> Bool {
-        let transport = readValue(device, kAudioDevicePropertyTransportType, default: UInt32(0))
-        guard transport == kAudioDeviceTransportTypeContinuityCaptureWired || transport == kAudioDeviceTransportTypeContinuityCaptureWireless else { return true }
+        guard isPhone(device) else { return true }
         return device == inUse || readValue(device, kAudioDevicePropertyDeviceIsRunningSomewhere, default: UInt32(0)) != 0
+    }
+
+    private static func isPhone(_ device: AudioDeviceID) -> Bool {
+        let transport = readValue(device, kAudioDevicePropertyTransportType, default: UInt32(0))
+        return transport == kAudioDeviceTransportTypeContinuityCaptureWired || transport == kAudioDeviceTransportTypeContinuityCaptureWireless
+    }
+
+    /// Whether a device is still there, of whatever kind. On the devices queue.
+    static func isThere(_ device: AudioDeviceID) -> Bool {
+        readArray(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDevices, of: AudioDeviceID.self).contains(device)
     }
 
     /// "Microphone muted", with any that isn't.

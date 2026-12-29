@@ -11,7 +11,7 @@ On 28 December 2026, after 1.4.11 had put the automatic descriptions right, the 
   - Where it can't be read, the model only says what it sees. The words that can be read are added, or that the writing is too small.
 - **Questions about writing that can't be read are answered honestly.** The app says what it can read, or that the writing is too small and to make the picture larger. It tells such a question from one about colors, people or places, and from one that only asks for more. Those two are answered from what can be seen, in a form that leaves no room for made-up words. (The first build of 1.4.12, 202612281702, still let "Tell me more" go to the model freely, and it made up a date, opening hours and a signature.)
 - **The photo you are on is described, never the whole grid.** The log of the developer's Mac showed the VoiceOver cursor on Photos' grid as a whole: the app found the photo in the middle of it, and then took a picture of everything, 1093 by 982 points instead of 203 by 305. A description of that sounds like none of the photos. This has been so since 1.4.7, and may well be part of the random descriptions reported for 1.4.10. A picture now counts when it is about as wide or as high as the cursor, or in a single cell, link or button.
-- **Only the AI on this Mac is asked differently.** With an Anthropic key and Claude chosen, nothing has changed. Identifying money has not changed either.
+- **Only the AI on this Mac is asked differently.** With an Anthropic key and Claude chosen, nothing has changed.
 - **For whoever works on the app:** `--check-ai` of a Debug build now also has a readable and a tiny sign described, and asks two questions about each.
 
 ### What the audit of 28 December 2026 found
@@ -19,10 +19,11 @@ On 28 December 2026, after 1.4.11 had put the automatic descriptions right, the 
 The same day the developer asked for a full audit of the code and one against WCAG 2.2 at level AAA, and then for everything found to be fixed. The serious ones:
 
 - **A reminder is set for the day you say, or not at all.** The only day the app knew was tomorrow: "remind me on Friday at 3 pm to call the doctor" was set for the next 3 o'clock, that same day, and the confirmation sounded right.
-  - Days of the week, dates, "in 2 days", "the day after tomorrow", "tomorrow morning at 6", "tonight at 8", "ten to four", "halb vier" and "a quarter of an hour" are now understood, in English, Spanish, French and German.
-  - What can't be set is refused with the reason: a reminder that should repeat, a time that has passed, or a day such as "next month".
+  - Days of the week, dates, "in 2 days", "the day after tomorrow", "tomorrow morning at 6", "tonight at 8", "ten to four", "halb vier", "midi et demi" and "a quarter of an hour" are now understood, in English, Spanish, French and German.
+  - What can't be set is refused with the reason: a reminder that should repeat, a time that has passed, "ten minutes before my meeting", or a day such as "next month", "the last Friday of the month" or "New Year's Eve".
+  - "Is my alarm set for 7?" and "don't set an alarm for 7" set nothing. Both used to set one.
   - The confirmation always names the day, "today" as well. A missed reminder from an earlier day is said with its day.
-- **"Cancel the reminder to call the doctor" cancels that one.** It cancelled whatever had been set last, a timer included. With none like it, nothing is cancelled, and the app says so.
+- **"Cancel the reminder to call the doctor" cancels that one.** It cancelled whatever had been set last, a timer included. With none like it, nothing is cancelled, and the app says so. An alarm is a kind of its own: "cancel the alarm" leaves your reminders alone. "Stop the timer", said to one that has just gone off, doesn't cancel another that is still running.
 - **A question changes nothing.** "Is my camera on?" turned the camera on in the meeting, and "Is the mic on?" unmuted the microphone. Both now get an answer. A question or a "don't" never sets off a command that changes something.
 - **"Don't do it" is a no.** It was taken as a yes, for example to "Leave the Zoom meeting?".
 - **A microphone that can't be muted is named.** Plugged in while you were muted, or used by an app though it is not the Mac's own choice, it went on being heard while the menu and System Status said "Microphone muted".
@@ -32,7 +33,7 @@ The same day the developer asked for a full audit of the code and one against WC
 
 Voice, meetings and speech:
 
-- **Join My Meeting opens the meeting that is on now.** It looked at the next one first, so two minutes into a meeting it opened the one after it. Of meetings at the same time it takes the one with a link, and those you accepted before invitations you haven't answered. What's Next says which event the link belongs to.
+- **Join My Meeting opens the meeting that is on now.** It looked at the next one first, so two minutes into a meeting it opened the one after it. Of meetings that are on at the same time it takes the one with a link, and one you accepted before one you haven't answered. What's Next says which event the link belongs to.
 - **"Leave the meeting?" names an app only when no other meeting app is open.** With Teams open behind a Zoom call, it asked about Teams and left Zoom.
 - **"Where am I?", "read the chat", "what did VoiceOver say?" and "repeat that" are guarded** with a call on the loudspeakers, like the other commands that read your things aloud.
 - **Translate can translate the item you were on.** The button read its own name. The item is now noted when the window opens.
@@ -50,11 +51,11 @@ Sound and microphone:
 - **The listening test waits for you to press Return.** After nine seconds the first tone cut off how to answer and how to stop. It keeps to the volume limit, and isn't started on headphones in call quality, where it saved a hearing loss that isn't there. The light detector, the object finder and the audio mouse keep to the limit too.
 - **Microphone Check** waits until its instruction has been said, and plays its tone with feedback tones turned off as well.
 - **Audio hub:** Play after the end starts again, and after a failure tries again. A station that breaks off says so, and a live one says that it can't be skipped.
-- "On for" in the Resource Monitor counts the time asleep. "Charging" is only said when the battery is being charged. "Download finished" is only said for files that came from elsewhere. Undoing a change of output says when the earlier device is gone. What's Playing is in your language throughout. Audio interfaces with more than 16 channels work on any stereo pair.
+- "On for" in the Resource Monitor counts the time asleep. "Charging" is only said when the battery is being charged. "Download finished" is only said for files that came from elsewhere, and once for all that is unpacked from one. Undoing a change of output says when the earlier device is gone. What's Playing is in your language throughout. Audio interfaces with more than 16 channels work on any stereo pair.
 
 Settings, tutorial and updates:
 
-- **The tutorial starts with the split off**, and puts yours back afterwards. With speech on the left already, its first step turned the split off and said the opposite. It stops when its window is closed, and waits for the answer to a key before "Well done".
+- **The tutorial starts with the split off**, and puts yours back afterwards, also when you skip a step or quit in the middle. With speech on the left already, its first step turned the split off and said the opposite. It stops when its window is closed, and waits for the answer to a key before "Well done".
 - **A built-in command that takes the key of one of your own commands says so**, and they swap keys.
 - **A settings file** can't raise the volume limit, turn the speech history back on, or keep the app from starting with a caption size of 0.
 - In the command palette and the window list, Return runs the first match, as is said. Opening Settings can't bring up a keychain question. "Key removed" is only said when it was. One update offer at a time. The menu bar notice says that the icon can't be seen, not that the bar is full.
@@ -64,11 +65,11 @@ Settings, tutorial and updates:
 Pictures, camera and documents:
 
 - **What the text recognition isn't sure of isn't said as fact.** Letters were believed by their size alone. In a picture description, unsure words now count as writing that can't be read. The model is also asked in the strict form for a photo with writing in it, not only where the writing is too small.
-- **"Not sure" when identifying money.** The AI on this Mac names a banknote or coin only when the number it says can also be read in the picture; otherwise the answer starts with "Not sure". The answer about one note isn't said once you hold up the next.
+- **"Not sure" when identifying money.** The AI on this Mac names a banknote or coin only when the number it says can also be read in the picture; otherwise the answer starts with "Not sure". How many there are, and what they come to, are checked as well. The answer about one note isn't said once you hold up the next.
 - **An automatic description goes with its own picture.** Two pictures that differ only in their writing counted as the same one, and the first one's description was said for both. With the speech history or captions on, the app could go on without knowing where the cursor is; now it asks in turn.
-- **A picture question that failed offers no follow-up**, which was answered without any picture. New Conversation really ends the earlier one: its answer isn't spoken any more, and its picture isn't sent along.
+- **A question after a picture description that failed** is asked with the picture again. It was answered without any. A follow-up such as "What is it doing?" now goes to the AI on this Mac together with what was said before. New Conversation really ends the earlier one: its answer isn't spoken any more, and its picture isn't sent along.
 - **Watch This Window** keeps new lines that come while something else in the window is still changing. They were lost.
-- **Scanned pages with a stamp or a line of real text are read whole.** Only the stamp was read, and the page left out without a word. Every page of a TIFF is read, not one. Two columns are read one after the other.
+- **Scanned pages with a stamp or a line of real text are read whole.** Only the stamp was read, and the page left out without a word. Every page of a TIFF is read, not one, and only a smaller copy of the same page is left out. Two columns are read one after the other.
 - **A PDF with a password says that it is locked**, instead of that it holds no text. Make a File Accessible names the pages on which nothing could be read.
 - **Text in Japanese, Chinese, Korean, Arabic and Thai is found** by Scan and Read and Screen OCR. They looked for English writing only.
 - Closing the Scan and Read window stops the reading of a file. A page turned on its side keeps its headings. A Word file with only a title is told that it has no headings. The barcode reader copies the code when it is scanned, not when the product's answer comes seconds later. In Compare and Research It, a slower earlier answer no longer overwrites the newer one. Quitting while a recording is being saved waits until the film is complete.
@@ -77,7 +78,7 @@ Lessons and practice:
 
 - **Lesson 15 taught the wrong keys for the speech settings.** They are VO Command Shift with the arrows, not VO Command, by Apple's own guide for macOS 14, 15 and 27. In Practice, "VO Shift Command N", which the guide's lists of commands don't have, gave way to VO Shift N, the hint for the item.
 - **The second Escape has time.** It counted for a second and a half, less than "Press Escape again to stop the lesson" takes to say. Now it counts until five seconds after the sentence.
-- **A task done in the lessons window doesn't ask you to come back.** After Play or Subscribe you heard "Come back with Command Tab, then press Return", and that Return skipped the next step. The typing task waits until you pause; it was done at the second letter.
+- **A task done in the lessons window doesn't ask you to come back.** After Play or Subscribe you heard "Come back with Command Tab, then press Return", and that Return skipped the next step. The typing task waits for two words and a pause; it was done at the second letter.
 - **VoiceOver's own menus keep their keys**, in the welcome too: the rotor, the item chooser, the menus, find, the help menu, the verbosity rotor and keyboard help. Return on an item in the rotor chose your way of learning.
 - **Without single letters and numbers** (the switch in the lessons window), the lesson names its buttons instead of keys that do nothing, and VO with the arrows, VO Space and Tab reach them during a practice step too.
 - **Command Left Bracket and Command Grave Accent can be pressed on German, French and Spanish keyboards**, which have no such keys. The key in the same place counts, and the lesson says how it is marked.
@@ -89,7 +90,7 @@ Lessons and practice:
 What the check against WCAG 2.2, up to level AAA, found:
 
 - **More time.**
-  - The layer key waits 20 seconds for the next key instead of 4, and says "Layer cancelled" when they are over. In Settings, Keys, it can wait for as long as you like.
+  - The layer key waits 20 seconds for the next key instead of 4, and says "Layer cancelled" when they are over. A shortcut of another app, such as Command S, closes the layer with a tone and does what it always does. In Settings, Keys, it can wait for as long as you like.
   - Lessons let you hear the keys and the task to the end before they go on. Return after a right answer goes on at once.
   - The medicine label reader, Watch a window, new chat messages and the camera's guidance wait until the last words have been said. They used to cut off their own words, and count them as heard.
   - The 10 seconds for hearing a password on the clipboard begin when the app has finished saying so.

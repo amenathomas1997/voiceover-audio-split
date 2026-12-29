@@ -106,10 +106,12 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] Hearing profile: the listening test plays tones in the correct ear, and Return records each one; with the profile on, the boosted frequencies sound clearer and nothing distorts.
 - [ ] Contracted braille: Save as Braille with "Contracted (grade 2)" makes a .brf file that reads correctly on an embosser or notetaker.
 - [ ] "Audio Split, set a timer for 1 minute": after a minute you hear the tones and the reminder, also after the Mac slept. "Remind me at (time) to (something)" works. "Remind me on Friday at 3 pm to call" is confirmed with Friday's date, "remind me every day at 9" is refused with the reason, and "cancel the reminder to call" cancels that one.
+- [ ] "Audio Split, is my alarm set for 7?" sets nothing. With a reminder and an alarm set, "cancel the alarm" cancels the alarm and leaves the reminder.
+- [ ] Set two timers, for 1 minute and for 20. When the first goes off, say "Audio Split, stop the timer": you hear that it is already done, and the other goes on.
 - [ ] In a meeting with your camera off, say "Audio Split, is my camera on?": you hear "Your video is off", and it stays off. To "Leave the meeting?" say "don't do it": you hear "Cancelled".
 - [ ] Mute the microphone with the app, then plug in a USB microphone that has no mute of its own: you hear which one can still be heard, and System Status says so too.
 - [ ] Listening test (Hearing Profile): the instructions are said to the end, and the first tone comes only after Return.
-- [ ] With the split on the left, start the tutorial: it says the split is off for the tutorial, the first key puts speech on the left, and at the end your split is back. Close its window in the middle: it says no more.
+- [ ] With the split on the left, start the tutorial: it says the split is off for the tutorial, the first key puts speech on the left, and at the end your split is back. Close its window in the middle: it says no more. The same with the split on the right: it is on the right again afterwards.
 - [ ] Translate: with the cursor on a text in another app, open Translate and press "Use the Item VoiceOver Was On": that text is translated
 - [ ] Clipboard history (turn it on in Settings, Everyday tools): copy three things, open Clipboard History, and copy the oldest back.
 - [ ] Switch to a Window: the list names every open window; typing filters it; Return brings that window to the front.
@@ -133,6 +135,10 @@ These need a person, a camera or another keyboard: the unit tests cannot tell.
 - [ ] With Caps Lock as the VO key: the Go On button goes on.
 - [ ] With a German, French or Spanish keyboard: lesson 11, Go back a page, and lesson 4, Switch to another window of this app, can both be answered.
 - [ ] Press the layer key and wait: after 20 seconds you hear "Layer cancelled". Then choose "Until a key is pressed" in Settings, Keys, and try it after a minute.
+- [ ] Press the layer key, then Command S in TextEdit: a tone, and the text is saved. VoiceOver isn't silenced.
+- [ ] Unpack a zip file in Downloads that was announced before: nothing is said about a finished download.
+- [ ] Microphone Check: the tone comes, then you speak, and the result follows. The microphone's orange dot goes away afterwards.
+- [ ] Automatic image descriptions, on a presentation with several slides of the same design: each slide gets its own description.
 - [ ] Doc Reader with a long text: Next Sentence without reading says the sentence. Press Read, move around with VoiceOver, and the reading isn't disturbed.
 - [ ] Settings, Keys: with the rotor's headings you get from one group of commands to the next. In Find a VoiceOver Command too.
 - [ ] Tutorial: at the step with the command palette, type in the palette. Nothing is said over it until it closes.
@@ -165,8 +171,8 @@ These need a person, a headset and a real meeting: the unit tests cannot hear.
 Lessons, practice and typing (third batch):
 
 - [ ] Keys not allowed: in System Settings, Privacy & Security, Accessibility, turn VoiceOver Audio Split off. Open VoiceOver Lessons. It must say that keys aren't allowed yet and what to do, and the window must show the same with an Open Accessibility Settings button. Turn the permission back on; within a few seconds the notice goes away. The same in Practice and the Typing Trainer.
-- [ ] Lesson buttons: in a lesson, find Go On, Say It Again, Go Back, Give a Hint, Skip This Step and Stop Lesson with VoiceOver and press each. At a question, the answers are buttons named "Answer 1: ...".
-- [ ] Lesson keys off: in the lessons window turn off "Steer lessons with single letters and numbers". In a lesson, R, B, H, S and the numbers must do nothing; Return and the buttons still work.
+- [ ] Lesson buttons: turn off "Steer lessons with single letters and numbers" (with it on, a practice step catches the VO keys). In a lesson, find Go On, Say It Again, Go Back, Give a Hint, Skip This Step and Stop Lesson with VoiceOver and press each. At a question, the answers are buttons named "Answer 1: ...".
+- [ ] Lesson keys off: in the lessons window turn off "Steer lessons with single letters and numbers". In a lesson, R, B, H, S and the numbers must do nothing; Return and the buttons still work, and the welcome names the window's buttons instead of 1 and 2.
 - [ ] Pop-up menus: in the lessons window open the Student pop-up, move with the arrows and press Return. The student changes and no lesson starts. Open it again and press Escape: the menu closes and the welcome is still there.
 - [ ] The first lesson's introduction is heard to its end before the first step begins.
 - [ ] Typing Trainer: press a wrong key. The window shows "Typed so far" and the sentence about the mistake.

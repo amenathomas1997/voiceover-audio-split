@@ -231,7 +231,7 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
                 self.show(usable, layout)
                 let loadedText = String(localized: "\(url.deletingPathExtension().lastPathComponent) loaded. \(layout.paragraphs.count) paragraphs.")
                 // A stamp or a footer on each page of a scan is text too, and "loaded" was all that was said.
-                Announcer.say(hasScans ? loadedText + " " + String(localized: "Some pages are pictures of text, which is not in it. For those, use Scan and Read.") : loadedText)
+                Announcer.say(hasScans ? loadedText + " " + String(localized: "Some pages may be pictures of text, which is not in it. For those, use Scan and Read.") : loadedText)
             }
         }
     }
@@ -241,8 +241,8 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         guard url.pathExtension.lowercased() == "pdf", let pdf = PDFDocument(url: url) else { return false }
         return (0..<pdf.pageCount).contains { index in
             guard let page = pdf.page(at: index), PDFPages.isLikelyScan(page) else { return false }
-            // An empty page at the end of a document is not worth a word.
-            return !PDFPages.pictures(on: page).isEmpty
+            // An empty page at the end of a document is not worth a word, nor one with a drawing.
+            return PDFPages.isCovered(by: PDFPages.pictures(on: page), page: page.bounds(for: .mediaBox).size)
         }
     }
 

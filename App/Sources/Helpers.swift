@@ -29,6 +29,15 @@ enum UnderTests {
     /// Still there at an ordinary start: the run was stopped part way. They are put back
     /// now, before any setting is read. (They were put back at the next run, however much
     /// later, over everything that had been changed since.)
+    ///
+    /// Not while the tests are running in another copy, whose settings these are: opened then,
+    /// the development copy put them back too soon, and the tests' own stayed at the end.
+    static func putSettingsBackAtStart() {
+        guard let name = Bundle.main.bundleIdentifier,
+              NSRunningApplication.runningApplications(withBundleIdentifier: name).allSatisfy({ $0.processIdentifier == getpid() }) else { return }
+        putSettingsBack()
+    }
+
     static func putSettingsBack(from file: URL = keptSettings, into name: String? = Bundle.main.bundleIdentifier) {
         guard let name, let kept = NSDictionary(contentsOf: file) as? [String: Any] else { return }
         UserDefaults.standard.setPersistentDomain(kept, forName: name)

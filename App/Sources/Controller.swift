@@ -191,9 +191,10 @@ final class Controller {
     }
 
     /// Says that capture couldn't start: by itself at most every half minute, and always
-    /// when the user has just asked for the split.
+    /// when the user has just asked for the split. (Once, though: a new start that fails is
+    /// told by the notification and to the one who asked.)
     private func sayCouldNotStart(evenIfJustSaid: Bool) {
-        guard evenIfJustSaid || Date().timeIntervalSince(lastFailureSaid) > 30 else { return }
+        guard Date().timeIntervalSince(lastFailureSaid) > (evenIfJustSaid ? 1 : 30) else { return }
         lastFailureSaid = Date()
         Announcer.say(Controller.couldNotStartMessage)
     }
@@ -201,28 +202,46 @@ final class Controller {
     /// Says that something was turned on, once the audio that does it runs. When it can't be
     /// started, that is said instead, and `undo` takes the wish back. ("Everything but
     /// VoiceOver is quiet" was said with everything still to be heard, and "VoiceOver
-    /// silenced" with VoiceOver talking on, the Mac's own voice beside it.)
+    /// silenced" with VoiceOver talking on, the Mac's own voice beside it. With nothing else
+    /// on, the audio is only starting at that moment, and whether it can is not known yet.)
     private func sayOnceRunning(_ tone: Tone, undo: (() -> Void)? = nil, _ message: @escaping () -> String) {
-        guard let splitter, splitter.couldNotStart else {
+        answers += 1
+        let mine = answers
+        guard let splitter else {
             Tones.play(tone)
             return Announcer.say(message())
         }
-        splitter.retry { [weak self] runs in
-            guard let self else { return }
-            guard runs else {
-                undo?()
-                return self.sayCouldNotStart(evenIfJustSaid: true)
-            }
+        var said = false
+        let sayIt = { [weak self] in
+            // A later press has its own answer, which this one would come after.
+            guard let self, !said, self.answers == mine else { return }
+            said = true
             Tones.play(tone)
             Announcer.say(message())
         }
+        let ended = { [weak self] (runs: Bool) in
+            guard !runs else { return sayIt() }
+            said = true
+            undo?()
+            self?.sayCouldNotStart(evenIfJustSaid: true)
+        }
+        splitter.couldNotStart ? splitter.retry(then: ended) : splitter.whenStarted(ended)
+        // An output that is slow to answer (a headset asleep) can hold the start up for long:
+        // the press is answered all the same, and put right if it comes to nothing.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak splitter] in
+            if let splitter, self?.splitter === splitter { sayIt() }
+        }
     }
+
+    /// Counts the answers given or on their way, so that an old one isn't said after a new one.
+    private var answers = 0
 
     /// More apps with a sound setting of their own are playing than there is room for.
     private func sayRulesLeftOut(_ bundleIDs: [String]) {
         let names = bundleIDs.compactMap { id in preferences.appRules.first { $0.bundleID == id && !$0.isDefault }?.name }
         guard !names.isEmpty else { return }
-        Announcer.say(String(localized: "Only \(Splitter.mostAppRules) apps can have sound settings of their own at the same time. Without them for now: \(ListFormatter.localizedString(byJoining: names))."))
+        // After the answer to the key that brought it about ("Spotify muted"), not over it.
+        Announcer.sayWhenQuiet(String(localized: "Only \(Splitter.mostAppRules) apps can have sound settings of their own at the same time. Without them for now: \(ListFormatter.localizedString(byJoining: names))."), after: 1.2)
     }
 
     func stopForQuit() {
@@ -231,8 +250,12 @@ final class Controller {
 
     // MARK: - Split
 
+    /// Notes the side for the next start, and changes nothing now: for quitting.
+    func rememberSide(_ side: Side) { activeSide = side }
+
     func setSide(_ side: Side?) {
         activeSide = side
+        answers += 1
         if let side { lastSide = side } else { log("Split off.") }
         // The answer goes by the picture there is. Should it be out of date, what is missing
         // from the answer follows by itself (`sayHeadsetMicrophoneTaken`).
@@ -242,7 +265,16 @@ final class Controller {
         // used to be announced as on, with its tone, at every press, and never tried again.
         guard side != nil, let splitter, splitter.couldNotStart else {
             Tones.play(tone(for: side))
-            return Announcer.say(withHeadsetNotice(describeSplit()))
+            Announcer.say(withHeadsetNotice(describeSplit()))
+            // One that has only just been started may still come to nothing, and that is told
+            // each time it was asked for. (By the notification alone, at most every half
+            // minute: a second try inside it was "Speech left", and nothing more.)
+            if side != nil {
+                splitter?.whenStarted { [weak self] runs in
+                    if !runs, self?.activeSide != nil { self?.sayCouldNotStart(evenIfJustSaid: true) }
+                }
+            }
+            return
         }
         splitter.retry { [weak self] runs in
             guard let self else { return }
@@ -396,6 +428,7 @@ final class Controller {
 
     func toggleQuiet() {
         quietAll.toggle()
+        answers += 1
         update()
         guard quietAll else {
             Tones.play(.unquiet)
@@ -471,10 +504,9 @@ final class Controller {
         case .inputHelp: InputHelp.toggle()
         case .tutorial: app?.showTutorial()
         case .translate:
-            app?.showTranslate()
             // After the window has appeared: it only reacts to requests made while it's
             // showing. (The clipboard is read off the main thread and answers a moment later.)
-            TranslateModel.shared.loadClipboard { TranslateModel.shared.translate() }
+            app?.showTranslate { TranslateModel.shared.loadClipboard { TranslateModel.shared.translate() } }
         case .audioMouse: AudioMouse.toggle()
         case .beepMode:
             preferences.beepsWhenSilenced.toggle()
@@ -535,6 +567,7 @@ final class Controller {
     /// use Read Item to hear the item under the VoiceOver cursor while silenced.
     func toggleSilence() {
         speechSilenced.toggle()
+        answers += 1
         update()
         guard speechSilenced else {
             Tones.play(.unquiet)
@@ -838,7 +871,9 @@ final class Controller {
                     AudioSystem.queue.async {
                         AudioSystem.releaseHold()
                         // A headset switched off since then can't be gone back to.
-                        let back = outputDevices().contains { $0.id == before } && AudioSystem.setDefaultOutput(before)
+                        // (Among all devices: `outputDevices` leaves out several outputs in one
+                        // and virtual ones, which can well be what the Mac was playing on.)
+                        let back = AudioSystem.isThere(before) && AudioSystem.setDefaultOutput(before)
                         DispatchQueue.main.async { done(back) }
                     }
                 })

@@ -90,10 +90,7 @@ enum MicCheck {
             _ = VOACatchException({ input.removeTap(onBus: 0) }, nil)
             return fail(String(localized: "The microphone couldn't start"))
         }
-        // The tone is the cue to speak: only once the microphone is really listening.
-        // With feedback tones turned off as well: without it nobody knew when to speak.
-        DispatchQueue.main.async { Tones.playCue(.status) }
-        audio.asyncAfter(deadline: .now() + 5) {
+        func finish() {
             // The microphone may have changed in those five seconds; removing the tap then
             // can throw an Objective-C exception.
             _ = VOACatchException({ input.removeTap(onBus: 0) }, nil)
@@ -109,6 +106,33 @@ enum MicCheck {
                 Announcer.say(advice(for: result) + " " + String(localized: "Using \(AudioSystem.inputDeviceName)."))
             }
         }
+        // The tone is the cue to speak: only once the microphone is really listening, and with
+        // feedback tones turned off as well: without it nobody knew when to speak. The five
+        // seconds begin with it. An output that takes long to wake (a wireless headset) had
+        // the tone left out, and what came was "I couldn't hear you"; then it is said in words.
+        var begun = false
+        let begin = { (played: Bool) in
+            audio.async {
+                guard !begun else { return }
+                begun = true
+                var wait: TimeInterval = 0
+                if !played {
+                    let words = String(localized: "Speak now.")
+                    DispatchQueue.main.async { Announcer.say(words) }
+                    // On loudspeakers its own words would be measured.
+                    wait = Announcer.speakingSeconds(words)
+                }
+                audio.asyncAfter(deadline: .now() + wait) {
+                    lock.lock()
+                    levels = []
+                    peak = 0
+                    lock.unlock()
+                    audio.asyncAfter(deadline: .now() + 5) { finish() }
+                }
+            }
+        }
+        DispatchQueue.main.async { Tones.playCue(.status, patience: 4) { begin($0) } }
+        audio.asyncAfter(deadline: .now() + 4) { begin(false) }
     }
 
     /// Speech level is the loud end of the measurements, noise the quiet end.

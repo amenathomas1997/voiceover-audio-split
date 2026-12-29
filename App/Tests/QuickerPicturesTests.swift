@@ -33,7 +33,7 @@ final class QuickerPicturesTests: XCTestCase {
         let asked = Asked(), began = Date()
         let answer = try await AutoDescribe.steady(1, lookAgainAfter: 0.05, again: { 1 }, fingerprint: look, words: model(asked, seconds: 0.4))
         XCTAssertEqual(answer.words, "words for 1")
-        XCTAssertEqual(answer.look, look(1))
+        XCTAssertEqual(answer.seen.look, look(1))
         XCTAssertLessThan(Date().timeIntervalSince(began), 0.8, "the second look runs beside the model, not after it")
         let pictures = await asked.pictures
         XCTAssertEqual(pictures, [1], "asked once")
@@ -45,7 +45,7 @@ final class QuickerPicturesTests: XCTestCase {
         var next = [2, 3, 3]
         let answer = try await AutoDescribe.steady(1, lookAgainAfter: 0.05, again: { next.removeFirst() }, fingerprint: look, words: model(asked, seconds: 0.3))
         XCTAssertEqual(answer.words, "words for 3")
-        XCTAssertEqual(answer.look, look(3), "remembered as it looked when it was described")
+        XCTAssertEqual(answer.seen.look, look(3), "remembered as it looked when it was described")
         let cancelled = await asked.cancelled
         XCTAssertEqual(Set(cancelled), [1, 2], "the model isn't left working on what is gone")
     }
@@ -67,9 +67,18 @@ final class QuickerPicturesTests: XCTestCase {
         var looks = 0
         let answer = try await AutoDescribe.steady(1, lookAgainAfter: 0.02, again: { looks += 1; return looks == 1 ? 1 : 2 }, fingerprint: look, words: model(asked, seconds: 0.2))
         XCTAssertEqual(answer.words, "words for 2")
-        XCTAssertEqual(answer.look, look(2))
+        XCTAssertEqual(answer.seen.look, look(2))
         let pictures = await asked.pictures
         XCTAssertEqual(pictures, [1, 2])
+    }
+
+    /// The next slide of the same design looks the same from afar: its words are asked for.
+    func testAnotherSlideOfTheSameDesignIsAskedAboutAgain() async throws {
+        let asked = Asked()
+        let answer = try await AutoDescribe.steady(1, lookAgainAfter: 0.02, again: { 2 }, fingerprint: { _ in Array(repeating: 40, count: 256) },
+                                                   stillFits: { _, before, now in before == now }, words: model(asked, seconds: 0.05))
+        XCTAssertEqual(answer.words, "words for 2")
+        XCTAssertEqual(answer.seen.picture, 2)
     }
 
     func testAPhotoBesideIsNotTheSamePlace() {

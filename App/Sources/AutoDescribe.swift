@@ -27,7 +27,7 @@ enum AutoDescribe {
     /// looked, since two pictures can go by the same key (see Pictures.swift).
     /// `writing` is what was read in it: two slides of the same make look the same, and
     /// what the first one says was said of the second.
-    nonisolated(unsafe) private static var cache: [String: (look: [UInt8], text: String, writing: String)] = [:]
+    nonisolated(unsafe) private static var cache: [String: (look: [UInt8], detail: [UInt8]?, text: String, writing: String)] = [:]
     nonisolated(unsafe) private static var cacheOrder: [String] = []
     nonisolated(unsafe) private static var permissionWarned = false
     /// The description being worked on, cancelled when the cursor moves on.
@@ -158,12 +158,17 @@ enum AutoDescribe {
                 // for again, since by now it may be on the next one.
                 let first = try await ScreenPicture.taken(of: picture.cursor)
                 guard !Task.isCancelled else { return }
-                let look = Pictures.fingerprint(of: first) ?? []
+                let look = Pictures.fingerprint(of: first) ?? [], detail = Pictures.detail(of: first)
                 // Nothing of the picture itself: only whether there was one to describe.
                 log("Auto describe: took \(first.width) by \(first.height) pixels, brightness \(look.min() ?? 0) to \(look.max() ?? 0).")
                 // From memory only when it is the same picture to look at: another photo
                 // can stand in the same place under the same name.
-                if let known, Pictures.alike(known.look, look), await isSame(writing: known.writing, in: first) {
+                var isKnown = false
+                if let known, Pictures.alike(known.look, look) {
+                    isKnown = Pictures.sameInDetail(known.detail, detail)
+                    if !isKnown { isKnown = await isSame(writing: known.writing, in: first) ?? false }
+                }
+                if let known, isKnown {
                     log("Auto describe: said from memory.")
                     try await wait(until: soonest, after: landed)
                     guard await stillThere(picture) else { return }
@@ -171,11 +176,16 @@ enum AutoDescribe {
                     return
                 }
                 let (words, seen) = try await steady(first, again: { try await ScreenPicture.taken(of: picture.cursor) },
-                                                    fingerprint: Pictures.fingerprint) { try await Self.words(for: $0) }
+                                                    fingerprint: Pictures.fingerprint, stillFits: { words, asked, now in
+                    // Something small has changed: is it the writing? (Another slide of the
+                    // same design was described with the words of the one before.)
+                    if Pictures.sameInDetail(Pictures.detail(of: asked), Pictures.detail(of: now)) { return true }
+                    return await isSame(writing: words.writing, in: now) ?? true
+                }) { try await Self.words(for: $0) }
                 try await wait(until: soonest, after: landed)
                 guard await stillThere(picture) else { return }
                 queue.async {
-                    if words.isComplete { remember(words.text, writing: words.writing, look: seen, for: key) }
+                    if words.isComplete { remember(words.text, writing: words.writing, look: seen.look, detail: Pictures.detail(of: seen.picture), for: key) }
                     log(String(format: "Auto describe: ready %.1f seconds after the cursor landed.", Date().timeIntervalSince(landed)))
                     finish(words.text, for: picture)
                 }
@@ -202,11 +212,11 @@ enum AutoDescribe {
         }
     }
 
-    /// Whether a picture that looks like one described before says the same, too. Nothing to
-    /// read again when nothing was read in the first.
-    private static func isSame(writing: String, in picture: CGImage) async -> Bool {
-        guard !writing.isEmpty else { return true }
-        guard let lines = await PictureWords.reader.read(ScreenPicture.plain(picture)) else { return false }
+    /// Whether a picture that looks much like one described before says the same, too. Nil
+    /// when it can't be read. (Also when nothing was read in the first: a blank slide stood
+    /// for the next one, with writing on it.)
+    private static func isSame(writing: String, in picture: CGImage) async -> Bool? {
+        guard let lines = await PictureWords.reader.read(ScreenPicture.plain(picture)) else { return nil }
         return Self.writing(of: lines) == writing
     }
 
@@ -254,11 +264,13 @@ enum AutoDescribe {
     /// which is nearly always, that costs no time: the model takes longer than the look.
     /// Once the words are there, one last look makes sure that they are about what is there
     /// now: a grid that scrolls late put another photo in the same place.
-    /// Returns the words and how the picture they are about looked.
+    /// `stillFits` is asked when that look seems the same: whether the words still fit.
+    /// Returns the words, how the picture they are about looked, and the picture itself.
     static func steady<Picture: Sendable, Answer: Sendable>(_ first: Picture, lookAgainAfter: TimeInterval = lookAgainAfter,
                                           again: () async throws -> Picture, fingerprint: (Picture) -> [UInt8]?,
-                                          words: @escaping @Sendable (Picture) async throws -> Answer) async throws -> (words: Answer, look: [UInt8]) {
-        var look = fingerprint(first) ?? []
+                                          stillFits: (Answer, Picture, Picture) async -> Bool = { _, _, _ in true },
+                                          words: @escaping @Sendable (Picture) async throws -> Answer) async throws -> (words: Answer, seen: (look: [UInt8], picture: Picture)) {
+        var look = fingerprint(first) ?? [], shown = first
         let asked = OSAllocatedUnfairLock(initialState: Task { try await words(first) })
         return try await withTaskCancellationHandler {
             var looks = 1, holdsStill = false
@@ -268,15 +280,19 @@ enum AutoDescribe {
                     // Cancelled while a new one was being asked for: that one is not left running.
                     if Task.isCancelled { last.cancel() }
                     let text = try await last.value
-                    guard looks < mostLooks else { return (text, look) }
-                    if let now = try? await again(), let newer = fingerprint(now), !Pictures.alike(look, newer), !Task.isCancelled {
+                    guard looks < mostLooks else { return (text, (look, shown)) }
+                    if let now = try? await again(), let newer = fingerprint(now) {
+                        var fits = Pictures.alike(look, newer)
+                        if fits { fits = await stillFits(text, shown, now) }
+                        guard !fits, !Task.isCancelled else { return (text, (look, shown)) }
                         log("Auto describe: the picture had changed by the time the words were there; asked again.")
                         looks += 1
                         look = newer
+                        shown = now
                         asked.withLock { $0 = Task { try await words(now) } }
                         continue
                     }
-                    return (text, look)
+                    return (text, (look, shown))
                 }
                 try? await Task.sleep(nanoseconds: UInt64(lookAgainAfter * 1_000_000_000))
                 looks += 1
@@ -287,6 +303,7 @@ enum AutoDescribe {
                     continue
                 }
                 look = newer
+                shown = now
                 asked.withLock { old in
                     old.cancel()
                     old = Task { try await words(now) }
@@ -372,9 +389,9 @@ enum AutoDescribe {
         described = nil
     }
 
-    private static func remember(_ text: String, writing: String, look: [UInt8], for key: String) {
+    private static func remember(_ text: String, writing: String, look: [UInt8], detail: [UInt8]?, for key: String) {
         if cache[key] == nil { cacheOrder.append(key) }
-        cache[key] = (look, text, writing)
+        cache[key] = (look, detail, text, writing)
         if cacheOrder.count > 100 { cache[cacheOrder.removeFirst()] = nil }
     }
 

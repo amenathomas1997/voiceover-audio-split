@@ -55,7 +55,10 @@ if [[ "${1:-}" == "publish" ]]; then
     echo "$UNCOMMITTED" | sort -u >&2
     exit 1
   fi
-  if ! awk '/^## Next/{on=1; next} /^## /{on=0} on' CHANGELOG.md | grep -q '[^[:space:]]'; then
+  # (Not through a pipe into "grep -q", which stops reading at the first line: with pipefail
+  # that counted as a failure, and long notes as none.)
+  NOTES="$(awk '/^## Next/{on=1; next} /^## /{on=0} on' CHANGELOG.md)"
+  if ! grep -q '[^[:space:]]' <<< "$NOTES"; then
     echo "CHANGELOG.md has no notes under \"## Next\", so the release would go out without any." >&2
     exit 1
   fi

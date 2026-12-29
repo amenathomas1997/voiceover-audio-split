@@ -149,6 +149,8 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
     /// Stops on the camera queue, after any start still waiting there, so the camera is always left off.
     func stop() {
+        // Closed in the middle of a file: opened again, the window still said "Reading" it.
+        if reading != nil { status = String(localized: "Stopped before the end of the file.") }
         endReading()
         asking = false
         limits.cancel()

@@ -92,6 +92,13 @@ enum Hotkeys {
     /// Until when the next key belongs to the layer.
     static func layerEnds(waits: Bool, from now: Date = Date()) -> Date { waits ? .distantFuture : now.addingTimeInterval(layerSeconds) }
 
+    /// Whether a key pressed with the layer open is no layer key: it is held with Command,
+    /// Control or Option, other than the app's own modifier, or with the VO keys.
+    static func leavesLayer(_ flags: CGEventFlags, own modifier: ShortcutModifier, capsLockHeld held: Bool = KeyCombo.capsLockHeld) -> Bool {
+        let others = CGEventFlags([.maskCommand, .maskControl, .maskAlternate]).subtracting(bits(for: modifier).flag)
+        return !flags.intersection(others).isEmpty || KeyCombo.isVO(flags, capsLockHeld: held)
+    }
+
     /// On the key thread: the layer is open, and says so when its time is up.
     private static func openLayer(waits: Bool) {
         let until = layerEnds(waits: waits)
@@ -478,10 +485,17 @@ enum Hotkeys {
             return nil
         }
 
-        // Layer: take the next key press, whatever modifiers are held.
+        // Layer: take the next key press, the app's own modifier still held or not. One with
+        // another modifier is a shortcut of the app in front or of VoiceOver: the layer was
+        // given up, and in the twenty seconds it stays open "Command S" silenced VoiceOver
+        // and saved nothing. That ends the layer, with a tone, and the key goes on. (No words:
+        // they would cut off what VoiceOver says for that key.)
         if let until = layerUntil {
             layerUntil = nil
-            if until > Date() {
+            if until > Date(), leavesLayer(event.flags, own: state.modifier) {
+                log("Layer closed by another app's shortcut.")
+                MainRunLoop.perform { Tones.play(.quieter) }
+            } else if until > Date() {
                 swallowedKeys.insert(keyCode)
                 // Slash by where it is on a US keyboard, and by what types one on this keyboard.
                 let slash = keyCode == Key.slash || KeyboardLayout.typesSlash(keyCode, shift: event.flags.contains(.maskShift))

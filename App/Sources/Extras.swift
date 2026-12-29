@@ -235,6 +235,10 @@ final class TranslateModel: ObservableObject {
     @Published var status = ""
     /// Bumped to ask the view to run a translation.
     @Published var request = 0
+    /// The language of the translation shown. (Marked with the choice in the menu, a Spanish
+    /// text was read by a French voice once French was chosen. Kept here with the text: the
+    /// window's own notes are gone when it is closed, and the text is there again.)
+    @Published var resultLanguage = ""
 
     /// A problem: said, and left in the window.
     func report(_ problem: String) {
@@ -293,10 +297,8 @@ private struct TranslateContent: View {
     @ObservedObject var model = TranslateModel.shared
     @ObservedObject var preferences = Preferences.shared
     @State private var configuration: TranslationSession.Configuration?
-    /// The language asked for last, and the one the translation shown is in. (Marked with
-    /// the choice in the menu, a Spanish text was read by a French voice once French was chosen.)
+    /// The language asked for last.
     @State private var asked = ""
-    @State private var resultLanguage = ""
 
     var body: some View {
         Form {
@@ -316,7 +318,7 @@ private struct TranslateContent: View {
             if !model.status.isEmpty { Text(model.status) }
             if !model.result.isEmpty {
                 Section(String(localized: "Translation")) {
-                    Text(TranslateModel.marked(model.result, language: resultLanguage)).textSelection(.enabled)
+                    Text(TranslateModel.marked(model.result, language: model.resultLanguage)).textSelection(.enabled)
                     Button(String(localized: "Copy Translation")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(model.result, forType: .string)
@@ -341,7 +343,7 @@ private struct TranslateContent: View {
             do {
                 let response = try await session.translate(text)
                 await MainActor.run {
-                    resultLanguage = language
+                    model.resultLanguage = language
                     model.result = response.targetText
                     model.status = ""
                     Announcer.say(response.targetText)

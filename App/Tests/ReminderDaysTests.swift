@@ -197,13 +197,129 @@ final class ReminderDaysTests: XCTestCase {
         XCTAssertNil(ReminderParser.Understood.notOne.explanation)
     }
 
+    // MARK: What the second look at the audit's repairs found
+
+    /// Asked about or forbidden, it was set all the same: "Is my alarm set for 7?" set one.
+    func testAQuestionOrADontSetsNothing() {
+        for text in ["Is my alarm set for 7?", "Don't set an alarm for 7", "do I have a reminder at 3?", "is my 10 minute timer still running?",
+                     "when does my 10 minute timer end?", "don't remind me at 9 to call", "will my alarm go off at 7",
+                     "no pongas una alarma a las 7", "¿tengo un recordatorio a las 3?", "ne mets pas d'alarme à 7 h", "y a-t-il un rappel à 15 h",
+                     "Stell keinen Wecker auf 7 Uhr", "stell den Wecker nicht auf 7 Uhr", "erinnere mich nicht um 9 an den Arzt", "läuft mein 10 Minuten Timer noch"] {
+            XCTAssertEqual(understand(text), .notOne, text)
+        }
+        // These ask for one.
+        check("don't forget to remind me at 9 pm to call", at(7, 21), "call")
+        check("no olvides recordarme a las 9 de la noche llamar", at(7, 21), "llamar")
+        check("n'oublie pas de me rappeler à 15 h de payer", at(7, 15), "payer")
+        check("am Freitag um 15 Uhr erinnere mich an den Arzt", at(11, 15), "den Arzt")
+        check("remind me at 9 pm not to eat", at(7, 21), "not to eat")
+        check("can you set a timer for 10 minutes", now.addingTimeInterval(600))
+    }
+
+    func testDaysWithADateOrNext() {
+        for text in ["remind me on Tuesday, January 5 at 9 to pay", "recuérdame el martes 5 de enero a las 9 pagar", "rappelle-moi mardi 5 janvier à 9 h de payer",
+                     "erinnere mich am Dienstag, den 5. Januar um 9 Uhr an die Miete", "remind me on January 5, Tuesday at 9 to pay", "set an alarm for Tuesday January 5 at 9"] {
+            check(text, at(5, 9, month: 1, year: 2027))
+        }
+        XCTAssertEqual(understand("remind me on Wednesday January 5 at 9 to pay"), .otherDay, "January 5 is a Tuesday")
+        XCTAssertEqual(understand("set an alarm for Tuesday January 6 at 7"), .otherDay)
+        check("remind me on Friday the 11th at 9 to pay", at(11, 9), "pay")
+        check("remind me on March the 5th at 9 to pay", at(5, 9, month: 3, year: 2027), "pay")
+        // At 8 on a Monday, "next Monday at 9" is not in an hour.
+        for text in ["remind me next Monday at 9 to call", "erinnere mich nächsten Montag um 9 an den Arzt", "recuérdame el lunes que viene a las 9 llamar",
+                     "rappelle-moi lundi prochain à 9 h de payer"] { check(text, at(14, 9), now: at(7, 8)) }
+        check("remind me on Monday at 9 to call", at(7, 9), "call", now: at(7, 8))
+        check("remind me next Wednesday at 9 to call", at(9, 9), "call", now: at(7, 8))
+        for text in ["remind me in two weeks on Friday at 3 pm to call", "In two weeks on Friday at 3 pm remind me to call",
+                     "erinnere mich in zwei Wochen am Freitag um 15 Uhr an den Arzt", "rappelle-moi dans deux semaines vendredi à 15 h de payer"] {
+            XCTAssertEqual(understand(text), .otherDay, text)
+        }
+    }
+
+    /// Set for the next such hour, with the day left in the message.
+    func testTheDayOfTheMonthBesideTheMessage() {
+        let fifth = at(5, 9, month: 1, year: 2027)
+        check("remind me on the 5th to pay rent at 9", fifth, "pay rent")
+        check("remind me at 9 on the 5th to pay rent", fifth, "pay rent")
+        check("recuérdame el 5 pagar el alquiler a las 9", fifth, "pagar el alquiler")
+        check("recuérdame a las 9 el 5 pagar el alquiler", fifth, "pagar el alquiler")
+        check("rappelle-moi le 5 de payer le loyer à 9 h", fifth, "payer le loyer")
+        check("erinnere mich am 5. die Miete zu zahlen um 9", fifth, "die Miete zu zahlen")
+        check("erinnere mich um 9 am 5. an die Miete", fifth, "die Miete")
+        check("recuérdame el uno de enero a las 9 pagar", at(1, 9, month: 1, year: 2027), "pagar")
+        check("recuérdame el treinta y uno de diciembre a las 9 pagar", at(31, 9), "pagar")
+        check("rappelle-moi le trente et un décembre à 9 h de payer", at(31, 9), "payer")
+        check("remind me at 9 on the 5th floor to look", at(7, 21), "on the 5th floor to look")
+    }
+
+    func testDaysItCantWorkOutAreRefused() {
+        for text in ["remind me on New Year's Eve at 9 pm to call", "remind me at 9 pm on New Year's Eve to call", "On Christmas Eve at 9 remind me to call",
+                     "remind me on my birthday at 9 to call", "recuérdame en Navidad a las 9 llamar", "rappelle-moi à Noël à 9 h d'appeler",
+                     "erinnere mich an Silvester um 23 Uhr an den Sekt", "remind me at 9 at the end of the month to pay", "recuérdame a fin de mes a las 9 pagar",
+                     "rappelle-moi à la fin du mois à 9 h de payer", "erinnere mich am Monatsende um 9 an die Miete", "remind me a week from Friday at 3 to call",
+                     "remind me the day after Friday at 3 to call", "rappelle-moi vendredi en huit à 15 h de payer", "remind me Friday of next week at 3 to call",
+                     "remind me on the first Monday of January at 9 to pay", "remind me at 9 on the last Friday of the month to pay",
+                     "recuérdame el primer lunes de enero a las 9 pagar", "erinnere mich am ersten Montag im Januar um 9 an die Miete", "remind me in January at 9 to pay"] {
+            XCTAssertEqual(understand(text), .otherDay, text)
+        }
+        for text in ["remind me at 9 on Fridays to call", "remind me at 9 on weekdays to call", "recuérdame a las 9 los sábados llamar", "recuérdame los lunes a las 9 llamar",
+                     "rappelle-moi à 9 h les lundis de payer", "erinnere mich um 9 an jedem Freitag an den Müll", "recuérdame a diario a las 9 llamar",
+                     "rappelle-moi en semaine à 9 h de payer"] {
+            XCTAssertEqual(understand(text), .repeats, text)
+        }
+        for text in ["remind me 10 minutes before my meeting at 3 to prepare", "remind me 10 minutes before my meeting", "erinnere mich 10 Minuten vor dem Termin um 3",
+                     "recuérdame 10 minutos antes de la reunión a las 3", "rappelle-moi 10 minutes avant la réunion à 15 h"] {
+            XCTAssertEqual(understand(text), .beforeSomething, text)
+        }
+        XCTAssertNotNil(ReminderParser.Understood.beforeSomething.explanation)
+        check("remind me ten minutes before four to call", at(7, 15, 50), "call")
+        check("remind me at 3 to leave 10 minutes before the bus", at(7, 15), "leave 10 minutes before the bus")
+    }
+
+    /// Feasts, birthdays and days that are only spoken of stay in the message.
+    func testWhatIsOnlySpokenOfStaysInTheMessage() {
+        check("remind me at 3 the Christmas tree needs water", at(7, 15), "the Christmas tree needs water")
+        check("remind me to buy the Christmas tree at 3", at(7, 15), "buy the Christmas tree")
+        check("recuérdame a las 3 el cumpleaños de Ana", at(7, 15), "el cumpleaños de Ana")
+        check("recuérdame a las 3 el medicamento", at(7, 15), "el medicamento")
+        check("erinnere mich um 15 Uhr an den Geburtstag von Anna", at(7, 15), "den Geburtstag von Anna")
+        check("remind me at 8 on the train to call Bob", at(7, 20), "on the train to call Bob")
+        check("remind me at 5 at the end of the day to log off", at(7, 17), "at the end of the day to log off")
+    }
+
+    func testNoonTheMorningAndNumbersInWords() {
+        check("Erinnere mich heute Mittag um 1 an den Arzt", at(7, 13), "den Arzt")
+        check("erinnere mich morgen Mittag an den Arzt", at(8, 12), "den Arzt")
+        check("recuérdame hoy a mediodía a la una comer", at(7, 13), "comer")
+        check("set a noon reminder", at(7, 12), "")
+        check("remind me at ten to noon to eat", at(7, 11, 50), "eat")
+        check("remind me at five to midnight to sleep", at(7, 23, 55), "sleep")
+        check("rappelle-moi à midi et demi de manger", at(7, 12, 30), "manger")
+        check("rappelle-moi à midi moins le quart de manger", at(7, 11, 45), "manger")
+        check("rappelle-moi à minuit moins dix de dormir", at(7, 23, 50), "dormir")
+        check("Remind me in the morning to take my pills at 7", at(8, 7), "take my pills")
+        check("recuérdame por la mañana tomar la pastilla a las 7", at(8, 7), "tomar la pastilla")
+        XCTAssertEqual(understand("remind me in the morning to take my pills"), .needsTime)
+        check("Erinnere mich um 7 am Bahnhof zu sein", at(7, 19), "am Bahnhof zu sein")
+        check("remind me at 7 am to run", at(8, 7), "run")
+        check("recuérdame en una hora y quince llamar", at(7, 11, 15), "llamar")
+        check("rappelle-moi à vingt et une heures de dormir", at(7, 21), "dormir")
+        check("erinnere mich um achtzehn Uhr dreißig an den Film", at(7, 18, 30), "den Film")
+        for (text, seconds) in ["Set a second timer for 10 minutes": 600.0, "pon un segundo temporizador de 10 minutos": 600, "mets une seconde minuterie de 10 minutes": 600,
+                                "temporizador de dieciocho minutos": 1080, "minuteur de dix-huit minutes": 1080, "Timer für fünfundvierzig Minuten": 2700] {
+            check(text, now.addingTimeInterval(seconds), "")
+        }
+    }
+
     /// Nothing anyone types may trip the parser over the end of the words.
     func testNoTailOfWordsEndsTheApp() {
         let words = ["remind", "me", "set", "an", "alarm", "timer", "for", "at", "on", "the", "in", "a", "quarter", "half", "of", "3", "30", "ten", "to", "past", "and",
                      "hour", "minutes", "every", "next", "friday", "january", "5th", "tomorrow", "morning", "pm", "a", "m", "las", "y", "menos", "moins", "le", "halb", "vor",
-                     "dentro", "de", "tous", "les", "am", "um", "uhr", "h", "from", "now", "cancel", "reminder", "o", "clock", "d'une", "l'alarme", "twenty", "hundred"]
+                     "dentro", "de", "tous", "les", "am", "um", "uhr", "h", "from", "now", "cancel", "reminder", "o", "clock", "d'une", "l'alarme", "twenty", "hundred",
+                     "second", "midi", "noon", "vingt", "et", "un", "dix", "sept", "uno", "enero", "el", "les", "los", "fin", "end", "new", "years", "christmas",
+                     "birthday", "last", "before", "minus", "treinta", "mittag", "not", "is", "my", "löschen", "week", "en", "huit"]
         var generator = SplitMix(state: 28_12_2026)
-        for _ in 0..<20_000 {
+        for _ in 0..<30_000 {
             let text = (0..<Int.random(in: 1...8, using: &generator)).map { _ in words.randomElement(using: &generator)! }.joined(separator: " ")
             if case .set(let reminder) = understand(text) { XCTAssertGreaterThan(reminder.due, now, text) }
             _ = ReminderParser.cancelRequest(text)
@@ -270,12 +386,77 @@ final class CancellingRemindersTests: XCTestCase {
     }
 
     func testWhatIsACancelling() {
-        XCTAssertEqual(ReminderParser.cancelRequest("cancel the last reminder"), .init(timer: false, about: []))
-        XCTAssertEqual(ReminderParser.cancelRequest("den Timer abbrechen"), .init(timer: true, about: []))
-        XCTAssertEqual(ReminderParser.cancelRequest("annule le minuteur"), .init(timer: true, about: []))
+        XCTAssertEqual(ReminderParser.cancelRequest("cancel the last reminder"), .init(kind: .reminder, about: []))
+        XCTAssertEqual(ReminderParser.cancelRequest("den Timer abbrechen"), .init(kind: .timer, about: []))
+        XCTAssertEqual(ReminderParser.cancelRequest("annule le minuteur"), .init(kind: .timer, about: []))
+        for text in ["Can you cancel the timer", "cancel the timer now", "annule le minuteur s'il te plaît", "peux-tu annuler le minuteur maintenant",
+                     "kannst du den Timer stoppen", "puedes cancelar el temporizador por favor"] {
+            XCTAssertEqual(ReminderParser.cancelRequest(text), .init(kind: .timer, about: []), text)
+        }
+        for text in ["don't cancel the timer", "did you cancel the timer", "den Timer nicht stoppen", "Erinnerung morgen um 9 Uhr Fotos löschen"] {
+            XCTAssertNil(ReminderParser.cancelRequest(text), text)
+        }
+        XCTAssertNotNil(ReminderParser.cancelRequest("Erinnerung um 9 Uhr löschen"))
         XCTAssertNil(ReminderParser.cancelRequest("remind me in 10 minutes to cancel my timer"))
         XCTAssertNil(ReminderParser.cancelRequest("set a timer for 10 minutes"))
         XCTAssertNil(ReminderParser.cancelRequest("cancel all my timers"))
+    }
+
+    /// "Cancel the alarm" cancelled the reminder that was set last.
+    func testAnAlarmIsAKindOfItsOwn() {
+        let model = makeModel()
+        model.handle("remind me in 5 hours to call the doctor")
+        model.handle("cancel the alarm")
+        XCTAssertEqual(spoken.last, "There's no alarm to cancel.")
+        clock += 1
+        model.handle("set an alarm for 7 am")
+        clock += 1
+        model.handle("remind me in 6 hours to buy milk")
+        model.handle("cancel the 8 am alarm")
+        XCTAssertEqual(spoken.last, "I couldn't find that alarm, so nothing was cancelled.")
+        XCTAssertEqual(model.pending.count, 3)
+        model.handle("cancel my 7 am alarm")
+        XCTAssertEqual(Set(model.pending.map(\.message)), ["call the doctor", "buy milk"])
+        // The kind is still known after a restart of the app.
+        model.handle("set an alarm for 7 am")
+        let again = makeModel()
+        again.handle("cancel the alarm")
+        XCTAssertEqual(Set(again.pending.map(\.message)), ["call the doctor", "buy milk"])
+    }
+
+    /// By the day and the time together: "tomorrow's reminder", "the one for Friday at 9".
+    func testOneIsFoundByItsDay() throws {
+        clock = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 10)))
+        let model = makeModel()
+        for text in ["remind me tomorrow at 9 am to walk", "remind me on Friday at 9 am to swim", "remind me on Friday at 3 pm to read"] {
+            model.handle(text)
+            clock += 1
+        }
+        model.handle("cancel the reminder for Friday at 9 am")
+        XCTAssertEqual(model.pending.map(\.message), ["walk", "read"])
+        model.handle("cancel tomorrow's reminder")
+        XCTAssertEqual(model.pending.map(\.message), ["read"])
+        model.handle("cancel the reminder for Wednesday")
+        XCTAssertEqual(model.pending.count, 1)
+    }
+
+    /// "Stop the timer", said to one that has just gone off, cancelled another still running.
+    func testStoppingTheOneThatWentOffLeavesTheOthers() {
+        let model = makeModel()
+        model.handle("set a timer for 1 minute")
+        model.handle("set a timer for 20 minutes")
+        clock += 61
+        model.checkDue()
+        XCTAssertEqual(model.pending.count, 1)
+        model.handle("stop the timer")
+        XCTAssertEqual(model.pending.count, 1, spoken.last ?? "")
+        XCTAssertTrue(spoken.last?.contains("already done") == true, spoken.last ?? "")
+        model.handle("stop the 20 minute timer")
+        XCTAssertTrue(model.pending.isEmpty)
+        model.handle("set a timer for 20 minutes")
+        clock += 120
+        model.handle("stop the timer")
+        XCTAssertTrue(model.pending.isEmpty, "a while later it can only be the other")
     }
 
     /// The confirmation always names the day, and a missed one from another day says which.

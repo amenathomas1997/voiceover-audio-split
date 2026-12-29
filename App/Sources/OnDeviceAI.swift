@@ -270,12 +270,13 @@ enum OnDeviceAI {
     }
 
     /// Answers a question about what can be seen in a picture, with nothing of its writing.
-    static func seen(in picture: CGImage, asking question: String) async throws -> String {
+    /// `before` is what was said about the picture so far (see PictureTalk).
+    static func seen(in picture: CGImage, asking question: String, after before: String = "") async throws -> String {
         #if canImport(FoundationModels)
         if #available(macOS 27.0, *) {
             guard isAvailable else { throw Claude.Failure(message: status) }
             let session = LanguageModelSession(model: .default, instructions: Claude.system + "\n\nWrite any text for the user in \(language).")
-            let prompt = Prompt([Prompt("The user asks about this picture: \"\(question.prefix(500))\" Write in \(language)."), Prompt(Attachment(picture))])
+            let prompt = Prompt([Prompt(before + "The user asks about this picture: \"\(question.prefix(500))\" Write in \(language)."), Prompt(Attachment(picture))])
             let answer = try await answered { try await session.respond(to: prompt, generating: SeenInAnswer.self, options: GenerationOptions(samplingMode: .greedy)).content.answer }
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             return answer.isEmpty ? String(localized: "No answer was returned.") : answer

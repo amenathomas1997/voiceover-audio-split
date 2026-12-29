@@ -18,6 +18,8 @@ struct Reminder: Codable, Identifiable, Equatable {
     /// For timers: how long it runs. Nil for reminders.
     var duration: TimeInterval?
     var created: Date
+    /// Asked for as an alarm, so "cancel the alarm" finds it. Nil in those saved before this was kept.
+    var alarm: Bool?
 
     var isTimer: Bool { duration != nil }
 }
@@ -204,16 +206,33 @@ final class Reminders: ObservableObject {
     /// Cancels the one that was named, and never another: "cancel the reminder to call the
     /// doctor" used to cancel whatever was set last, a timer included.
     func cancel(_ request: ReminderParser.Cancelling) {
-        let kind = pending.filter { $0.isTimer == request.timer }
+        let kind = request.those(of: pending)
         guard !kind.isEmpty else {
-            return announce(request.timer ? String(localized: "There's no timer to cancel.") : String(localized: "There's no reminder to cancel."))
+            let none = switch request.kind {
+            case .timer: String(localized: "There's no timer to cancel.")
+            case .reminder: String(localized: "There's no reminder to cancel.")
+            case .alarm: String(localized: "There's no alarm to cancel.")
+            }
+            return announce(none)
         }
-        guard let meant = kind.filter({ ReminderParser.isMeant($0, by: request, calendar: calendar) }).max(by: { $0.created < $1.created }) else {
-            return announce(request.timer ? String(localized: "I couldn't find that timer, so nothing was cancelled.")
-                                          : String(localized: "I couldn't find that reminder, so nothing was cancelled."))
+        // "Stop the timer", said to the one that just went off, cancelled another that was
+        // still running.
+        if request.about.isEmpty, let justDone, (0..<60).contains(now().timeIntervalSince(justDone.at)), !request.those(of: justDone.those).isEmpty {
+            return announce(String(localized: "The one that just went off is already done, so nothing was cancelled. To cancel another, say which, for example: cancel the 10 minute timer."))
+        }
+        guard let meant = kind.filter({ ReminderParser.isMeant($0, by: request, now: now(), calendar: calendar) }).max(by: { $0.created < $1.created }) else {
+            let unknown = switch request.kind {
+            case .timer: String(localized: "I couldn't find that timer, so nothing was cancelled.")
+            case .reminder: String(localized: "I couldn't find that reminder, so nothing was cancelled.")
+            case .alarm: String(localized: "I couldn't find that alarm, so nothing was cancelled.")
+            }
+            return announce(unknown)
         }
         cancel(meant.id)
     }
+
+    /// What went off last, and when.
+    private var justDone: (at: Date, those: [Reminder])?
 
     func cancelAll() {
         let count = pending.count
@@ -270,6 +289,7 @@ final class Reminders: ObservableObject {
         let due = pending.filter { $0.due <= current }
         if !due.isEmpty {
             pending.removeAll { $0.due <= current }
+            justDone = (current, due)
             save()
             let missed = due.filter { current.timeIntervalSince($0.due) > Self.lateAfter }
             deliver(due.filter { current.timeIntervalSince($0.due) <= Self.lateAfter }, missed)

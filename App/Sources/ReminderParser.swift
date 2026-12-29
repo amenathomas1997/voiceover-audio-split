@@ -26,6 +26,8 @@ enum ReminderParser {
         case tooFar
         /// A day it doesn't know, such as "next month".
         case otherDay
+        /// "Ten minutes before my meeting at 3": it was set for 3, or for ten minutes from now.
+        case beforeSomething
         /// Not a request for one.
         case notOne
 
@@ -38,6 +40,7 @@ enum ReminderParser {
             case .passed: String(localized: "No reminder was set, because that time has already passed today. Say a later time, or tomorrow.")
             case .tooFar: String(localized: "That's too far ahead, so nothing was set. A timer can be up to a week long, and a reminder up to a year ahead.")
             case .otherDay: String(localized: "No reminder was set, because I'm not sure which day you mean. Say a day of the week, or a date such as January 5.")
+            case .beforeSomething: String(localized: "No reminder was set, because I can't work out a time before something else. Say the time itself, for example: remind me at 2:50 PM to leave.")
             }
         }
     }
@@ -102,7 +105,24 @@ enum ReminderParser {
         return units
     }()
 
-    private static let numbers: [String: Double] = [
+    private static let numbers: [String: Double] = {
+        var numbers = baseNumbers
+        for (index, name) in ["dieciseis", "diecisiete", "dieciocho", "diecinueve"].enumerated() { numbers[name] = Double(16 + index) }
+        for (index, name) in ["uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"].enumerated() {
+            numbers["veinti" + name] = Double(21 + index)
+        }
+        numbers["veintiun"] = 21
+        numbers["veintiuna"] = 21
+        for (index, name) in ["sechzehn", "siebzehn", "achtzehn", "neunzehn"].enumerated() { numbers[name] = Double(16 + index) }
+        // "Einundzwanzig", "fünfunddreißig".
+        for (ones, name) in ["ein", "zwei", "drei", "vier", "funf", "sechs", "sieben", "acht", "neun"].enumerated() {
+            for (tens, value) in ["zwanzig": 20, "dreissig": 30, "dreißig": 30, "vierzig": 40, "funfzig": 50] {
+                numbers[name + "und" + tens] = Double(value + ones + 1)
+            }
+        }
+        return numbers
+    }()
+    private static let baseNumbers: [String: Double] = [
         "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
         "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
         "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30,
@@ -150,13 +170,16 @@ enum ReminderParser {
         // about ones already set. Taken as new, each of these started another timer.
         let trigger = findTrigger(words)
         let subject = words.firstIndex { timerWords.contains($0) || alarmWords.contains($0) } ?? words.count
-        if words[..<min(subject, trigger?.lowerBound ?? words.count)].contains(where: notNewWords.contains) { return .notOne }
+        let noun = min(subject, trigger?.lowerBound ?? words.count)
+        if words[..<noun].contains(where: notNewWords.contains) { return .notOne }
+        // "Is my alarm set for 7?" and "don't set an alarm for 7" both set one.
+        if asksOrForbids(words, before: noun, isVerb: trigger.map { $0.lowerBound == noun && !reminderNouns.contains(words[noun]) } ?? false) { return .notOne }
         if cancelRequest(words) != nil { return .notOne }
 
         if let trigger { return reminder(words, shown, trigger, now: now, calendar: calendar) }
         if let index = words.firstIndex(where: timerWords.contains) {
             // The length can come before ("a 10 minute timer") or after ("timer for 10 minutes").
-            for start in words.indices where !followsNumber(words, start) {
+            for start in words.indices where !followsNumber(words, start) && !isSecondTimer(words, start) {
                 guard let (length, end) = duration(words, start) ?? days(words, start).map({ (TimeInterval($0.0) * 86400, $0.1) }),
                       length > 0 else { continue }
                 guard length <= longest else { return .tooFar }
@@ -172,12 +195,38 @@ enum ReminderParser {
         return .notOne
     }
 
+    /// "A second timer", "un segundo temporizador", "une seconde minuterie": another one, not
+    /// one that lasts a second.
+    private static func isSecondTimer(_ words: [String], _ index: Int) -> Bool {
+        index + 2 < words.count && articleNumbers.contains(words[index]) && ["second", "segundo", "seconde"].contains(words[index + 1])
+            && timerWords.contains(words[index + 2])
+    }
+
+    private static let forbidding: Set<String> = ["dont", "not", "never", "nunca", "tampoco", "ne", "pas", "jamais", "nicht", "kein", "keine", "keinen",
+                                                  "keinem", "niemals", "ningun", "ninguna", "aucun", "aucune"]
+    /// "Don't forget to remind me", "n'oublie pas de me rappeler": asked for all the same.
+    private static let forgetting: Set<String> = ["forget", "olvides", "olvide", "oublie", "oubliez", "noublie", "noubliez", "vergiss", "vergessen"]
+    /// How a question begins that is also how "remind me" may: "when I'm home at 5, remind
+    /// me", "am Freitag erinnere mich".
+    private static let notAlwaysAsking: Set<String> = ["when", "cuando", "quand", "wann", "es", "son", "ou", "que"]
+
+    /// Whether it asks about one, or says not to set or cancel one: neither may change anything.
+    private static func asksOrForbids(_ words: [String], before noun: Int, isVerb: Bool) -> Bool {
+        let lead = words[..<min(noun, words.count)]
+        if lead.contains(where: forbidding.contains) || lead.first == "no" { return !lead.contains(where: forgetting.contains) }
+        // "Erinnere mich nicht um 9", "stell den Wecker nicht auf 7". ("Remind me not to eat" is one.)
+        if words[min(noun, words.count)...].prefix(3).contains("nicht") { return true }
+        guard let first = lead.first, first != "am" || lead.dropFirst().first == "i", !(isVerb && notAlwaysAsking.contains(first)) else { return false }
+        return VoiceCommands.isQuestion(words.joined(separator: " "))
+    }
+
     /// "Set an alarm for 6:30 tomorrow morning", "stell den Wecker auf 7 Uhr".
     private static func alarm(_ words: [String], now: Date, calendar: Calendar) -> Understood {
         var when = When(), used: [Range<Int>] = []
         var start = 0
         while start < words.count {
-            guard let (found, end) = phrase(words, start, forAlarm: true), let both = when.with(found) else { start += 1; continue }
+            guard let (found, end) = phrase(words, start, forAlarm: true) else { start += 1; continue }
+            guard let both = when.with(found) else { return .otherDay }
             when = both
             used.append(start..<end)
             start = end
@@ -186,10 +235,10 @@ enum ReminderParser {
         if used.contains(where: { isOtherDay(words, beside: $0) }) { return .otherDay }
         if let length = when.length, when.day == nil {
             guard length <= longest else { return .tooFar }
-            return length > 0 ? .set(Reminder(due: now.addingTimeInterval(length), message: "", duration: length, created: now)) : .notOne
+            return length > 0 ? .set(Reminder(due: now.addingTimeInterval(length), message: "", duration: length, created: now, alarm: true)) : .notOne
         }
         guard when.hasTime else { return when.day == nil ? .notOne : .needsTime }
-        return due(when, now: now, calendar: calendar) { Reminder(due: $0, message: "", duration: nil, created: now) }
+        return due(when, now: now, calendar: calendar) { Reminder(due: $0, message: "", duration: nil, created: now, alarm: true) }
     }
 
     private static func reminder(_ words: [String], _ shown: [String], _ trigger: Range<Int>, now: Date, calendar: Calendar) -> Understood {
@@ -202,13 +251,20 @@ enum ReminderParser {
             used.append(start..<end)
             break
         }
+        // "In the morning remind me to ... at 7."
+        if used.isEmpty, let start = before.indices.first(where: { part(before, $0, afterDay: false)?.1 == before.count }) {
+            when.part = part(before, start, afterDay: false)?.0
+            used.append(start..<before.count)
+        }
         // Right after it: "remind me tomorrow at 9 to ...".
         var next = trigger.upperBound
-        if let (found, end) = phrase(words, next) {
+        if let (found, end) = phrase(words, next) ?? partOnly(words, next) ?? minutesToTheHour(words, next) {
             guard let both = when.with(found) else { return .otherDay }
             when = both
             used.append(next..<end)
             next = end
+            // "In two weeks, Friday at 3": two weeks from today is a Monday.
+            if found.countsFromNow, next < words.count, day(words, next, forAlarm: false) != nil { return .otherDay }
         }
         // Later on, only with a time in it: "... to call mom tomorrow at 3 pm". A day alone
         // there belongs to the message ("at 8 to pack for tomorrow" was set for tomorrow).
@@ -221,6 +277,8 @@ enum ReminderParser {
                 break
             }
         }
+        let timeAt = used.first { $0.lowerBound >= next && when.hasTime }?.lowerBound ?? (when.hasTime ? next : words.count)
+        if (trigger.upperBound..<max(trigger.upperBound, timeAt)).contains(where: { isBeforeSomething(words, $0, used) }) { return .beforeSomething }
         // "Remind me to stretch 10 minutes from now."
         if !when.hasTime, when.day == nil {
             for start in next..<max(next, words.count) where !followsNumber(words, start) {
@@ -243,7 +301,11 @@ enum ReminderParser {
             return .repeats
         }
         let startsWithIt = used.contains { $0.contains(trigger.upperBound) }
-        if (!startsWithIt && isOtherDay(words, at: trigger.upperBound)) || used.contains(where: { isOtherDay(words, beside: $0) }) { return .otherDay }
+        if (!startsWithIt && isOtherDay(words, at: trigger.upperBound, beforeTime: true)) || used.contains(where: { isOtherDay(words, beside: $0) }) { return .otherDay }
+        // "On Christmas Eve at 9 remind me to call."
+        if before.indices.contains(where: { index in !used.contains { $0.contains(index) } && isOtherDay(before, at: index, beforeTime: true) }) { return .otherDay }
+        // "Remind me on ..." names a day; one that wasn't understood isn't part of the message.
+        if !startsWithIt, trigger.upperBound < words.count, words[trigger.upperBound] == "on" { return .otherDay }
         guard when.hasTime else {
             // "Remind me to call the doctor" asks for one; "my reminder" need not.
             return when.day != nil || !reminderNouns.contains(words[trigger.lowerBound]) ? .needsTime : .notOne
@@ -252,6 +314,26 @@ enum ReminderParser {
         return due(when, now: now, calendar: calendar) {
             Reminder(due: $0, message: message(rest, words, shown), duration: nil, created: now)
         }
+    }
+
+    /// "Remind me in the morning to take my pills at 7": the morning was lost, and it was set
+    /// for 7 in the evening.
+    private static func partOnly(_ words: [String], _ index: Int) -> (When, Int)? {
+        guard index < words.count, let (half, end) = part(words, index, afterDay: false) else { return nil }
+        return (When(part: half), end)
+    }
+
+    /// "Remind me ten minutes before four", without an "at".
+    private static func minutesToTheHour(_ words: [String], _ index: Int) -> (When, Int)? {
+        guard index < words.count, let time = beforeOrAfterTheHour(words, index) else { return nil }
+        return (When(clock: time), time.end)
+    }
+
+    /// "Ten minutes before my meeting", "10 Minuten vor dem Termin". Not "in ten minutes, before ...".
+    private static func isBeforeSomething(_ words: [String], _ index: Int, _ used: [Range<Int>]) -> Bool {
+        guard !used.contains(where: { $0.contains(index) }), !followsNumber(words, index), index == 0 || !inWords.contains(words[index - 1]),
+              let end = duration(words, index)?.1 ?? days(words, index)?.1, end < words.count else { return false }
+        return ["before", "prior", "antes", "avant", "vor"].contains(words[end])
     }
 
     /// The words left over, without the little words that joined them to the time.
@@ -275,10 +357,36 @@ enum ReminderParser {
 
     /// "Cancel the reminder to call the doctor", "stop the 10 minute timer".
     struct Cancelling: Equatable {
-        var timer: Bool
+        enum Kind { case timer, reminder, alarm }
+        var kind: Kind
         /// What else was said of it: words of its message, its length or its time.
         var about: [String]
+
+        /// Those of the kind that was named, out of the ones waiting. An alarm is kept as a
+        /// reminder without words, and "cancel the alarm" cancelled the reminder set last.
+        func those(of pending: [Reminder]) -> [Reminder] {
+            switch kind {
+            case .timer: return pending.filter(\.isTimer)
+            case .reminder:
+                let own = pending.filter { !$0.isTimer && $0.alarm != true }
+                return own.isEmpty ? pending.filter { !$0.isTimer } : own
+            case .alarm:
+                let own = pending.filter { $0.alarm == true }
+                // One set before alarms were marked as such.
+                return own.isEmpty ? pending.filter { !$0.isTimer && $0.message.isEmpty } : own
+            }
+        }
     }
+
+    /// Words that say nothing of which one is meant.
+    private static let smallWords: Set<String> = [
+        "the", "my", "last", "latest", "this", "that", "a", "an", "to", "for", "about", "of", "at", "please", "called", "named",
+        "now", "right", "away", "immediately", "again", "current", "running", "you", "me", "it", "thanks", "thank", "i", "set",
+        "el", "la", "las", "mi", "ultimo", "ultima", "de", "del", "para", "que", "por", "favor", "ahora", "ya", "mismo", "gracias", "actual",
+        "le", "l", "mon", "dernier", "derniere", "d", "pour", "s", "sil", "il", "te", "vous", "plait", "maintenant", "tout", "suite", "merci", "cours",
+        "den", "die", "das", "meine", "meinen", "letzte", "letzten", "ab", "fur", "zu", "um", "bitte", "jetzt", "sofort", "mal", "danke", "doch",
+        "laufenden", "aktuellen", "kannst", "konntest", "konnen", "du", "sie", "mir", "wieder",
+    ]
 
     static func cancelRequest(_ text: String) -> Cancelling? { cancelRequest(tokenize(wholeUnits(spaced(text))).keys) }
 
@@ -286,19 +394,28 @@ enum ReminderParser {
         // "Remind me to cancel the timer" is a new one.
         if let trigger = findTrigger(words), !reminderNouns.contains(words[trigger.lowerBound]) { return nil }
         guard let noun = words.firstIndex(where: { timerWords.contains($0) || alarmWords.contains($0) || reminderNouns.contains($0) }),
-              !["timers", "temporizadores"].contains(words[noun]),
-              words[..<noun].contains(where: cancelVerbs.contains) || words.last.map(cancelVerbs.contains) == true else { return nil }
-        let small: Set<String> = ["the", "my", "last", "latest", "this", "that", "a", "an", "to", "for", "about", "of", "at", "please", "called", "named",
-                                  "el", "la", "las", "mi", "ultimo", "ultima", "de", "del", "para", "que", "por", "favor",
-                                  "le", "l", "mon", "dernier", "derniere", "d", "pour", "s", "il", "te", "vous", "plait",
-                                  "den", "die", "das", "meine", "meinen", "letzte", "letzten", "ab", "an", "fur", "zu", "um", "bitte"]
-        return Cancelling(timer: timerWords.contains(words[noun]),
-                          about: words.indices.filter { $0 != noun && !cancelVerbs.contains(words[$0]) && !small.contains(words[$0]) }.map { words[$0] })
+              !["timers", "temporizadores"].contains(words[noun]) else { return nil }
+        let verb = words[..<noun].firstIndex(where: cancelVerbs.contains)
+        guard verb != nil || words.last.map(cancelVerbs.contains) == true else { return nil }
+        // "Don't cancel the timer", "did you cancel the timer?", "den Timer nicht stoppen".
+        guard !asksOrForbids(words, before: verb == nil ? words.count : noun, isVerb: false) else { return nil }
+        // "Erinnerung morgen um 9 Uhr Fotos löschen" is a new one, for its last word is its
+        // message. "Die Erinnerung um 9 löschen" is one that there is.
+        let named: Set<String> = ["die", "den", "meine", "meinen", "letzte", "letzten", "the", "my", "el", "la", "mi", "le", "mon"]
+        if verb == nil, !words[..<noun].contains(where: named.contains), let time = words.indices.first(where: { phrase(words, $0)?.0.hasTime == true }), let (_, end) = phrase(words, time),
+           words[end..<(words.count - 1)].contains(where: { !smallWords.contains($0) }) { return nil }
+        let kind: Cancelling.Kind = timerWords.contains(words[noun]) ? .timer : alarmWords.contains(words[noun]) ? .alarm : .reminder
+        // What comes before the verb is how it was asked: "can you", "kannst du".
+        let about = words.indices.dropFirst(verb ?? 0).filter { $0 != noun && !cancelVerbs.contains(words[$0]) && !smallWords.contains(words[$0]) }
+        return Cancelling(kind: kind, about: about.map { index in
+            // "Tomorrow's alarm", "Friday's reminder".
+            let word = words[index], one = String(word.dropLast())
+            return word.hasSuffix("s") && (weekdays[one] != nil || ["tomorrow", "today", "tonight"].contains(one)) ? one : word
+        })
     }
 
-    /// Whether a timer or reminder is the one meant.
-    static func isMeant(_ reminder: Reminder, by request: Cancelling, calendar: Calendar) -> Bool {
-        guard reminder.isTimer == request.timer else { return false }
+    /// Whether a timer or reminder, of the kind that was named, is the one meant.
+    static func isMeant(_ reminder: Reminder, by request: Cancelling, now: Date, calendar: Calendar) -> Bool {
         let about = request.about
         guard !about.isEmpty else { return true }
         for start in about.indices {
@@ -306,9 +423,37 @@ enum ReminderParser {
         }
         let own = Set(tokenize(reminder.message).keys)
         if about.allSatisfy(own.contains) { return true }
-        guard !reminder.isTimer, let time = clock(about, 0), time.end == about.count else { return false }
-        let parts = calendar.dateComponents([.hour, .minute], from: reminder.due)
-        return hours(for: time, part: nil, day: nil).contains { $0.hour == parts.hour } && parts.minute == time.minute
+        guard !reminder.isTimer else { return false }
+        // "The reminder for Friday", "the 7 am alarm", "the reminder to call Anna tomorrow at 9".
+        var index = 0
+        var day: Day?, time: ClockTime?
+        while index < about.count {
+            if time == nil, let found = clock(about, index), day != nil || self.day(about, index, forAlarm: false) == nil {
+                time = found
+                index = found.end
+            } else if day == nil, let found = self.day(about, index, forAlarm: false) {
+                day = found.0
+                index = found.2
+            } else if own.contains(about[index]) || ["on", "am", "dem"].contains(about[index]) {
+                index += 1
+            } else { return false }
+        }
+        guard day != nil || time != nil else { return false }
+        if let time {
+            let parts = calendar.dateComponents([.hour, .minute], from: reminder.due)
+            guard hours(for: time, part: nil, day: nil).contains(where: { $0.hour == parts.hour }), parts.minute == time.minute else { return false }
+        }
+        return day.map { isOn($0, reminder.due, now: now, calendar: calendar) } ?? true
+    }
+
+    private static func isOn(_ day: Day, _ date: Date, now: Date, calendar: Calendar) -> Bool {
+        let parts = calendar.dateComponents([.year, .month, .day, .weekday], from: date)
+        switch day {
+        case .ahead(let count): return calendar.date(byAdding: .day, value: count, to: now).map { calendar.isDate($0, inSameDayAs: date) } ?? false
+        case .weekday(let weekday, _): return parts.weekday == weekday
+        case .dayOfMonth(let number, _): return parts.day == number
+        case .date(let month, let number, let year, _): return parts.month == month && parts.day == number && (year == nil || year == parts.year)
+        }
     }
 
     // MARK: Text into words
@@ -389,9 +534,11 @@ enum ReminderParser {
         /// Days from today: 0 is today, 1 tomorrow.
         case ahead(Int)
         /// As the calendar counts them: 1 is Sunday.
-        case weekday(Int)
-        case date(month: Int, day: Int, year: Int?)
-        case dayOfMonth(Int)
+        /// "Next Monday", said on a Monday, is a week away.
+        case weekday(Int, next: Bool = false)
+        /// With the day of the week, if that was said too: "Tuesday, January 5".
+        case date(month: Int, day: Int, year: Int?, weekday: Int? = nil)
+        case dayOfMonth(Int, weekday: Int? = nil)
     }
 
     /// What was said of the time, put together from its parts in whatever order they came.
@@ -452,8 +599,13 @@ enum ReminderParser {
                     when.length = length
                     return (when, found.end)
                 }
-                when.clock = found.time
                 position = found.end
+                // "Heute Mittag um 1", "a mediodía a la una": the part of the day, and then the time.
+                if when.part == nil, noonWords.contains(words[found.end - 1]), clockPhrase(words, found.end, bare: false, forAlarm: forAlarm)?.time != nil {
+                    when.part = .midday
+                } else {
+                    when.clock = found.time
+                }
                 continue
             }
             if when.day == nil, when.length == nil, let (day, part, end) = day(words, position, forAlarm: forAlarm) {
@@ -476,6 +628,7 @@ enum ReminderParser {
     /// "At 3 pm", "a las 3", "for 3:30". Without the "at", only a clear time, and only where
     /// the rest of the phrase has shown that a time is being told.
     private static func clockPhrase(_ words: [String], _ index: Int, bare: Bool, forAlarm: Bool) -> (time: ClockTime?, length: TimeInterval?, end: Int)? {
+        guard index < words.count else { return nil }
         let word = words[index]
         if (forAlarm ? alarmAtWords : atWords).contains(word) {
             var start = index + 1
@@ -546,7 +699,7 @@ enum ReminderParser {
 
     /// Little words before a day: "on Friday", "for tomorrow", "el próximo viernes".
     private static let dayPrefixes: Set<String> = ["on", "for", "the", "this", "next", "coming", "el", "este", "proximo", "para", "le", "ce", "pour",
-                                                   "am", "den", "diesen", "nachsten", "kommenden", "fur"]
+                                                   "am", "den", "dem", "diesen", "nachsten", "kommenden", "fur"]
 
     /// Days with a name of their own, the longest first, and the part of the day in some.
     private static let namedDays: [(words: [String], day: Int, part: ClockTime.Half?)] = [
@@ -566,7 +719,33 @@ enum ReminderParser {
             if let found = dayItself(words, start, after: start > index ? words[start - 1] : nil) {
                 // "Viernes que viene", "vendredi prochain".
                 var end = found.2
-                if starts(words, end, ["que", "viene"]) { end += 2 } else if end < words.count, ["prochain", "proximo"].contains(words[end]) { end += 1 }
+                var isNext = words[index..<start].contains { ["next", "coming", "proximo", "nachsten", "kommenden"].contains($0) }
+                if starts(words, end, ["que", "viene"]) {
+                    end += 2
+                    isNext = true
+                } else if end < words.count, ["prochain", "proximo"].contains(words[end]) {
+                    end += 1
+                    isNext = true
+                }
+                switch found.0 {
+                case .weekday(let weekday, _):
+                    // "Tuesday, January 5", "mardi 5 janvier", "Dienstag, den 5. Januar": the date counts.
+                    var date = end
+                    while date < words.count, date < end + 2, ["the", "den", "dem", "le", "el"].contains(words[date]) { date += 1 }
+                    if date < words.count, let (exact, _, after) = dayItself(words, date, after: date > end ? words[date - 1] : nil) {
+                        if case .date(let month, let day, let year, _) = exact {
+                            return (.date(month: month, day: day, year: year, weekday: weekday), found.1, after)
+                        }
+                        if case .dayOfMonth(let day, _) = exact { return (.dayOfMonth(day, weekday: weekday), found.1, after) }
+                    }
+                    return (.weekday(weekday, next: isNext), found.1, end)
+                case .date(let month, let day, let year, nil):
+                    // "January 5, Tuesday."
+                    if end < words.count, let weekday = weekdays[words[end]] {
+                        return (.date(month: month, day: day, year: year, weekday: weekday), found.1, end + 1)
+                    }
+                default: break
+                }
                 return (found.0, found.1, end)
             }
             guard dayPrefixes.contains(words[start]) || (forAlarm && ["to", "auf"].contains(words[start])) else { return nil }
@@ -590,7 +769,8 @@ enum ReminderParser {
             return (.weekday(weekday.value), part, index + 1)
         }
         // "January 5", "January 5th 2027".
-        if let month = months[word], let (day, end) = dayNumber(words, index + 1) {
+        // "March the 5th" was the next 5th there was.
+        if let month = months[word], let (day, end) = dayNumber(words, starts(words, index + 1, ["the"]) ? index + 2 : index + 1) {
             let year = self.year(words, end)
             return (.date(month: month, day: day, year: year), nil, year == nil ? end : end + 1)
         }
@@ -606,8 +786,22 @@ enum ReminderParser {
         // "On the 5th at 3", "el 5 a las 3".
         guard let prefix, ["the", "on", "el", "le", "am", "den"].contains(prefix) else { return nil }
         let isOrdinal = Int(word) == nil && (word.first?.isNumber == true || ordinals[word] != nil)
-        let isBeforeATime = after == words.count || atWords.contains(words[after])
-        return (isOrdinal || prefix != "on") && isBeforeATime ? (.dayOfMonth(day), nil, after) : nil
+        return (isOrdinal || prefix != "on") && endsADay(words, after, prefix: prefix) ? (.dayOfMonth(day), nil, after) : nil
+    }
+
+    /// Whether what follows "on the 5th" shows that it was a day: a time, or the message.
+    /// ("On the 5th floor" isn't one.) With only a time allowed there, "on the 5th to pay the
+    /// rent at 9" was set for the next 9 o'clock.
+    private static func endsADay(_ words: [String], _ index: Int, prefix: String) -> Bool {
+        guard index < words.count else { return true }
+        let word = words[index]
+        if atWords.contains(word) || fillers.contains(word) || part(words, index, afterDay: false) != nil || barePart[word] != nil { return true }
+        switch prefix {
+        // "El 5 pagar el alquiler".
+        case "el": return word.count > 3 && ["ar", "er", "ir"].contains(String(word.suffix(2)))
+        case "am", "den": return ["die", "der", "das", "den", "dem", "meine", "meinen", "mein"].contains(word)
+        default: return false
+        }
     }
 
     private static func year(_ words: [String], _ index: Int) -> Int? {
@@ -629,6 +823,8 @@ enum ReminderParser {
             found = ((word == "twenty" ? 20 : 30) + ones, index + 2)
         } else if !articleNumbers.contains(word) {
             found = clockNumber(words, index)
+        } else if word == "uno", index + 2 < words.count, words[index + 1] == "de", months[words[index + 2]] != nil {
+            found = (1, index + 1) // "El uno de enero."
         }
         return found.flatMap { (1...31).contains($0.0) ? $0 : nil }
     }
@@ -641,8 +837,8 @@ enum ReminderParser {
         (["de", "l", "apres", "midi"], .pm), (["de", "lapres", "midi"], .pm), (["lapres", "midi"], .pm),
         (["du", "soir"], .pm), (["le", "soir"], .pm), (["am", "nachmittag"], .pm), (["am", "abend"], .pm),
         (["at", "night"], .night), (["de", "la", "noche"], .night), (["por", "la", "noche"], .night), (["de", "la", "nuit"], .night), (["in", "der", "nacht"], .night),
-        (["am"], .am), (["a", "m"], .am), (["pm"], .pm), (["p", "m"], .pm),
-        (["morgens"], .am), (["vormittags"], .am), (["fruh"], .am), (["mittags"], .pm), (["nachmittags"], .pm), (["abends"], .pm), (["nachts"], .night),
+        (["am"], .am), (["a", "m"], .am), (["pm"], .pm), (["p", "m"], .pm), (["am", "mittag"], .midday),
+        (["morgens"], .am), (["vormittags"], .am), (["fruh"], .am), (["mittags"], .midday), (["nachmittags"], .pm), (["abends"], .pm), (["nachts"], .night),
         (["tonight"], .night),
     ]
     /// Parts of the day after a day: "tomorrow morning", "demain soir", "Freitag Abend".
@@ -663,7 +859,8 @@ enum ReminderParser {
 
     private static func meridiem(_ words: [String], _ index: Int) -> (ClockTime.Half, Int)? {
         parts.first { starts(words, index, $0.words) }.flatMap { found in
-            // "Um 3 am Freitag": the German "on".
+            // "Um 3 am Freitag", "um 7 am Bahnhof": the German "on".
+            if found.words == ["am"], words[..<index].contains(where: ["um", "gegen", "uhr", "erinnere", "erinner", "erinnerung", "wecker"].contains) { return nil }
             if found.words == ["am"], index + 1 < words.count, weekdays[words[index + 1]] != nil || dayNumber(words, index + 1) != nil { return nil }
             return (found.half, index + found.words.count)
         }
@@ -671,19 +868,35 @@ enum ReminderParser {
 
     // MARK: What it can't do
 
-    private static let everyWords: Set<String> = ["every", "each", "cada", "chaque", "jeden", "jede", "jedes", "alle"]
+    private static let everyWords: Set<String> = ["every", "each", "cada", "chaque", "jeden", "jede", "jedes", "jedem", "jeder", "alle"]
     private static let repeatingWords: Set<String> = Set(["daily", "nightly", "weekly", "hourly", "monthly", "weekdays", "everyday", "diariamente",
-                                                          "quotidiennement", "taglich", "wochentlich", "stundlich", "monatlich", "werktags"]).union(everyWeekday)
+                                                          "quotidiennement", "taglich", "wochentlich", "stundlich", "monatlich", "werktags",
+                                                          "wochentags", "wochentagen", "werktagen", "diario", "lundis", "mardis", "mercredis", "jeudis",
+                                                          "vendredis", "samedis", "dimanches"]).union(everyWeekday)
+    /// The same in more than one word.
+    private static let repeatingPhrases = [["a", "diario"], ["entre", "semana"], ["en", "semaine"], ["unter", "der", "woche"],
+                                           ["los", "fines", "de", "semana"], ["les", "week", "ends"], ["les", "weekends"]]
     private static let partsAndLongUnits: Set<String> = Set(["morning", "afternoon", "evening", "night", "manana", "tarde", "noche", "matin", "soir", "nuit",
                                                              "morgen", "vormittag", "nachmittag", "abend", "nacht", "weekday", "other", "otro",
                                                              "month", "months", "mes", "meses", "mois", "monat", "monate", "monaten",
                                                              "year", "years", "ano", "anos", "annee", "annees", "an", "ans", "jahr", "jahre", "jahren",
-                                                             "weekend", "weekends", "wochenende", "finde"])
+                                                             "weekend", "weekends", "wochenende", "finde", "monatsende", "jahresende"])
 
     /// Where "every day", "cada viernes", "tous les matins" or "daily" ends, if one begins here.
     private static func repeatEnd(_ words: [String], _ index: Int) -> Int? {
         if repeatingWords.contains(words[index]) { return index + 1 }
+        if let phrase = repeatingPhrases.first(where: { starts(words, index, $0) }) { return index + phrase.count }
         var next = index + 1
+        // "On Fridays", "les lundis", "an jedem Freitag". Without the little word, "at 9 on
+        // Fridays" was the next 9 o'clock.
+        if ["on", "les", "an"].contains(words[index]), next < words.count,
+           repeatingWords.contains(words[next]) || everyWords.contains(words[next]) { return repeatEnd(words, next) }
+        // "Los lunes", "las tardes", "les matins": every one of them.
+        if ["los", "las", "les"].contains(words[index]), next < words.count {
+            let word = words[next]
+            if weekdays[word] != nil || (word.hasSuffix("s") && (weekdays[String(word.dropLast())] != nil || barePart[String(word.dropLast())] != nil))
+                || ["mananas", "tardes", "noches"].contains(word) { return next + 1 }
+        }
         if everyWords.contains(words[index]) {
         } else if ["todos", "todas", "tous", "toutes"].contains(words[index]), next < words.count, ["los", "las", "les"].contains(words[next]) {
             next += 1
@@ -704,40 +917,112 @@ enum ReminderParser {
         }
     }
 
-    /// Where a day this can't work out ends: "next month", "in a few days", "on the weekend".
+    /// Where a day this can't work out ends: "next month", "in a few days", "on the weekend",
+    /// "at the end of the month", "in January".
     private static func otherDayEnd(_ words: [String], _ index: Int) -> Int? {
         guard index >= 0, index < words.count else { return nil }
         let before: Set<String> = ["in", "en", "dans", "within", "dentro", "on", "at", "next", "this", "the", "el", "este", "esta", "proximo", "proxima",
                                    "la", "le", "l", "ce", "cette", "am", "im", "nachsten", "nachste", "nachstes", "nachster", "diese", "dieses", "diesen", "kommende", "kommenden"]
-        guard before.contains(words[index]) else { return nil }
+        let ends: Set<String> = ["end", "ende", "fin", "final", "finales"]
+        // "A fin de mes", "à la fin du mois", "Ende des Monats".
+        let first = words[index] == "a" && words[(index + 1)...].prefix(2).contains(where: ends.contains)
+        guard before.contains(words[index]) || ends.contains(words[index]) || first else { return nil }
+        var isEnd = ends.contains(words[index])
         var position = index + 1
-        while position < words.count, position <= index + 4 {
+        while position < words.count, position <= index + 5 {
             let word = words[position]
-            if dayUnits[word] != nil || (partsAndLongUnits.contains(word) && barePart[word] == nil && !["other", "otro", "manana", "tarde", "noche", "nuit", "an"].contains(word)) {
+            if months[word] != nil, position == index + 1, ["in", "en", "im", "next", "on", "this", "nachsten", "proximo", "este"].contains(words[index]) { return position + 1 }
+            if dayUnits[word] != nil || (partsAndLongUnits.contains(word) && barePart[word] == nil && !["other", "otro", "manana", "tarde", "noche", "nuit", "an"].contains(word))
+                || (isEnd && ["monats", "jahres"].contains(word)) {
+                // "At the end of the day" is today.
+                if isEnd, dayUnits[word] == 1 { return nil }
                 var end = position + 1
                 if starts(words, end, ["que", "viene"]) { end += 2 } else if end < words.count, ["prochain", "prochaine", "end"].contains(words[end]) { end += 1 }
                 return end
             }
-            guard before.contains(word) || number(words, position) != nil || ["few", "couple", "of", "unos", "pocos", "fin", "de", "quelques", "paar", "week"].contains(word) else { return nil }
+            if ends.contains(word) { isEnd = true }
+            guard before.contains(word) || ends.contains(word) || number(words, position) != nil
+                || ["few", "couple", "of", "unos", "pocos", "de", "du", "del", "des", "new", "quelques", "paar", "week"].contains(word) else { return nil }
             position += 1
         }
         return nil
     }
 
-    private static func isOtherDay(_ words: [String], at index: Int) -> Bool {
+    /// Feasts: days with a name this has no dates for.
+    private static let feasts: Set<String> = ["christmas", "xmas", "easter", "thanksgiving", "halloween", "hanukkah", "ramadan", "eid", "diwali", "passover",
+                                              "navidad", "nochebuena", "nochevieja", "pascua", "noel", "paques", "reveillon", "toussaint",
+                                              "weihnachten", "heiligabend", "silvester", "neujahr", "ostern", "pfingsten"]
+    private static let feastPhrases = [["new", "years"], ["new", "year"], ["ano", "nuevo"], ["nouvel", "an"], ["jour", "de", "lan"], ["jour", "de", "l", "an"]]
+    private static let birthdays: Set<String> = ["birthday", "anniversary", "cumpleanos", "aniversario", "anniversaire", "geburtstag", "hochzeitstag"]
+
+    /// Where a day ends that is named in a way this can't work out: "on New Year's Eve", "on
+    /// the last Friday of the month", "am ersten Montag im Januar", "on my birthday". Left in
+    /// the message, the reminder was set for the next such hour.
+    /// `beforeTime` right after "remind me", where the day itself is expected.
+    private static func unknownDayEnd(_ words: [String], _ index: Int, beforeTime: Bool = false) -> Int? {
+        guard index >= 0, index < words.count else { return nil }
+        let temporal: Set<String> = beforeTime ? ["on", "at", "en", "am", "zu", "au", "an", "for", "para", "pour", "fur"] : ["on", "at", "en", "am", "zu", "au"]
+        let little: Set<String> = ["the", "my", "this", "next", "el", "la", "mi", "le", "l", "mon", "den", "der", "dem", "meinem", "meinen", "dia", "de", "del", "jour"]
+        let counting: Set<String> = ["last", "ultimo", "dernier", "letzten", "primer", "tercer", "cuarto", "deuxieme", "troisieme", "quatrieme"]
+        var position = index
+        var said = false, counted = false
+        while position < words.count, position <= index + 5 {
+            let word = words[position]
+            let feast = feastPhrases.first { starts(words, position, $0) }?.count ?? (feasts.contains(word) ? 1 : nil)
+            if let feast {
+                var end = position + feast
+                while end < words.count, ["eve", "day", "dia"].contains(words[end]) { end += 1 }
+                // "Christmas at 9", without a little word: only where the day is expected, and a time follows.
+                return said || (beforeTime && end < words.count && atWords.contains(words[end])) ? end : nil
+            }
+            if birthdays.contains(word) { return said && word != "geburtstag" || said && words[index] != "an" ? position + 1 : nil }
+            if weekdays[word] != nil, counted || (said && !beforeTime && position == index + 1) {
+                var end = position + 1
+                while end < words.count, months[words[end]] != nil || ["of", "in", "de", "del", "du", "im", "the", "des", "next", "month", "mes", "mois", "monats"].contains(words[end]) { end += 1 }
+                return end
+            }
+            if temporal.contains(word) || (word == "a" && position + 1 < words.count && ["noel", "paques"].contains(words[position + 1])) {
+                said = true
+            } else if counting.contains(word) || ordinals[word] != nil {
+                counted = true
+            } else if position > index, ["el", "le", "am"].contains(words[position - 1]), let (_, end) = dayNumber(words, position),
+                      end >= words.count || (units[words[end]] == nil && !hourMarks.contains(words[end])) {
+                return end // "Le 5" of something it doesn't know.
+            } else if !little.contains(word) {
+                return nil
+            }
+            position += 1
+        }
+        return nil
+    }
+
+    private static func isOtherDay(_ words: [String], at index: Int, beforeTime: Bool = false) -> Bool {
         if let end = otherDayEnd(words, index) {
             // "In 2 days" and the like are understood.
             return !(inWords.contains(words[index]) && days(words, index + 1)?.1 == end)
         }
+        if unknownDayEnd(words, index, beforeTime: beforeTime) != nil { return true }
         // "On 1/5 at 9": the 1st of May or the 5th of January.
         return index + 2 < words.count && ["on", "am", "el", "le"].contains(words[index]) && Int(words[index + 1]) != nil && Int(words[index + 2]) != nil
     }
 
     private static func isOtherDay(_ words: [String], beside range: Range<Int>) -> Bool {
-        if isOtherDay(words, at: range.upperBound) { return true }
-        return (max(0, range.lowerBound - 5)..<range.lowerBound).contains { otherDayEnd(words, $0) == range.lowerBound && isOtherDay(words, at: $0) }
+        let after = range.upperBound, before = range.lowerBound
+        if isOtherDay(words, at: after) { return true }
+        if after < words.count, weekdays[words[after - 1]] != nil {
+            // "Friday week", "Friday of next week", "vendredi en huit".
+            if words[after] == "week" || (["of", "de", "du", "der"].contains(words[after]) && otherDayEnd(words, after + 1) != nil) { return true }
+            if words[after] == "en", after + 1 < words.count, ["huit", "quinze", "8", "15"].contains(words[after + 1]) { return true }
+        }
+        // "A week from Friday", "the day after Friday".
+        if before > 0, ["from", "after", "before", "desde", "despues", "antes", "apres", "avant", "nach", "vor"].contains(words[before - 1])
+            || (before > 1 && ["de", "del"].contains(words[before - 1]) && ["despues", "antes", "partir"].contains(words[before - 2])),
+           day(words, before, forAlarm: false) != nil { return true }
+        return (max(0, before - 6)..<before).contains { index in
+            (otherDayEnd(words, index) == before && isOtherDay(words, at: index)) || unknownDayEnd(words, index) == before
+        }
             // "Two Fridays from now at 3."
-            || (isFromNow(words, range.lowerBound - 2) == range.lowerBound)
+            || (isFromNow(words, before - 2) == before)
     }
 
     private static func isFromNow(_ words: [String], _ index: Int) -> Int? {
@@ -755,6 +1040,7 @@ enum ReminderParser {
         switch half {
         case .am: return [(morning, false)]
         case .pm: return [(evening, false)]
+        case .midday: return [(time.hour == 10 || time.hour == 11 ? morning : evening, false)]
         case .night: return time.hour == 12 || time.hour <= 4 ? [(morning, true)] : [(evening, false)]
         case nil:
             // Without am or pm, "3" is whichever of 3:00 and 15:00 comes first.
@@ -803,13 +1089,17 @@ enum ReminderParser {
                 hours.compactMap { calendar.date(bySettingHour: $0.hour, minute: time.minute, second: 0, of: day) }
             }.filter { $0 > now }.min()
         case .ahead(let count): return first(ofDays: days(count...count))
-        case .weekday(let weekday): return first(ofDays: days(0...7).filter { calendar.component(.weekday, from: $0) == weekday })
-        case .dayOfMonth(let day): return first(ofDays: days(0...62).filter { calendar.component(.day, from: $0) == day })
-        case .date(let month, let day, let year):
+        case .weekday(let weekday, let next): return first(ofDays: days((next ? 1 : 0)...7).filter { calendar.component(.weekday, from: $0) == weekday })
+        case .dayOfMonth(let day, let weekday):
+            return first(ofDays: days(0...62).filter {
+                calendar.component(.day, from: $0) == day && (weekday == nil || calendar.component(.weekday, from: $0) == weekday)
+            })
+        case .date(let month, let day, let year, let weekday):
             let this = calendar.component(.year, from: now)
             let dates = (year.map { [$0] } ?? [this, this + 1]).compactMap { year -> Date? in
                 let parts = DateComponents(year: year, month: month, day: day, hour: 12)
-                guard let date = calendar.date(from: parts), calendar.component(.day, from: date) == day else { return nil }
+                guard let date = calendar.date(from: parts), calendar.component(.day, from: date) == day,
+                      weekday == nil || calendar.component(.weekday, from: date) == weekday else { return nil }
                 return date
             }
             return first(ofDays: dates)
@@ -847,6 +1137,10 @@ enum ReminderParser {
             // "quatre-vingts" is eighty, said as "four twenties".
             if word == "quatre", next < words.count, words[next] == "vingt" || words[next] == "vingts" {
                 value = 80
+                next += 1
+            }
+            if word == "dix", let more = afterTen(words, next) {
+                value = Double(more)
                 next += 1
             }
             // "one hundred", "a hundred", "dos cientos" aside: a small number of hundreds.
@@ -890,6 +1184,11 @@ enum ReminderParser {
         if value == 1, next < words.count, halfWords.contains(words[next]) { return (0.5, next + 1) }
         if let more = fraction(words, next) { value += more.0; next = more.1 }
         return (value, next)
+    }
+
+    /// "Dix-sept", "dix-huit" and "dix-neuf" are two words each.
+    private static func afterTen(_ words: [String], _ index: Int) -> Int? {
+        index < words.count ? ["sept": 17, "huit": 18, "neuf": 19][words[index]] : nil
     }
 
     /// "and a half", "y media", "et quart", "und drei Viertel", and where it ends.
@@ -961,7 +1260,9 @@ enum ReminderParser {
             if unit >= 60 {
                 let start = position < words.count && connectors.contains(words[position]) ? position + 1 : position
                 if let (more, end) = clockNumber(words, start), (1..<60).contains(more), !articleNumbers.contains(words[start]),
-                   end == words.count || fillers.contains(words[end]) || isFromNow(words, end) != nil {
+                   end == words.count || fillers.contains(words[end]) || isFromNow(words, end) != nil
+                    // "En una hora y quince llamar": the "y" says that it belongs to the hour.
+                    || (unit == 3600 && start > position && more % 5 == 0 && isFree(words, end) && compact(words[end]) == nil) {
                     return (total + Double(more) * unit / 60, end)
                 }
             }
@@ -988,8 +1289,9 @@ enum ReminderParser {
     // MARK: Clock times
 
     struct ClockTime: Equatable {
-        /// Night runs past midnight: "at 11 at night" and "at 1 at night".
-        enum Half { case am, pm, night }
+        /// Night runs past midnight: "at 11 at night" and "at 1 at night". Midday is from ten
+        /// on: "um 11 mittags", "um 1 mittags".
+        enum Half { case am, pm, night, midday }
         var hour: Int
         var minute: Int
         var half: Half?
@@ -1008,9 +1310,9 @@ enum ReminderParser {
         switch word {
         case "noon", "midday", "mediodia", "midi", "mittag":
             // In the day: left open, "at noon" said after noon was set for midnight tonight.
-            return ClockTime(hour: 12, minute: 0, half: .pm, explicit: true, end: index + 1)
+            return minutesOfNoon(ClockTime(hour: 12, minute: 0, half: .pm, explicit: true, end: index + 1), words)
         case "midnight", "medianoche", "minuit", "mitternacht":
-            return ClockTime(hour: 0, minute: 0, half: nil, explicit: true, end: index + 1)
+            return minutesOfNoon(ClockTime(hour: 0, minute: 0, half: nil, explicit: true, end: index + 1), words)
         default: break
         }
         if let time = beforeOrAfterTheHour(words, index) { return time }
@@ -1067,6 +1369,39 @@ enum ReminderParser {
             mark(&time, words)
         }
         return finished(time, words)
+    }
+
+    private static let noonWords: Set<String> = ["noon", "midday", "mediodia", "midi", "mittag"]
+
+    /// "Midi et demi", "midi moins le quart", "medianoche y diez", "midi vingt": the minutes
+    /// were left in the message, and it was set for noon.
+    private static func minutesOfNoon(_ noon: ClockTime, _ words: [String]) -> ClockTime? {
+        var time = noon
+        let next = noon.end
+        guard next + 1 < words.count else {
+            if next < words.count, ["midi", "minuit"].contains(words[next - 1]), let (value, end) = clockNumber(words, next), (1..<60).contains(value) {
+                time.minute = value
+                time.end = end
+            }
+            return time
+        }
+        if ["y", "et"].contains(words[next]) {
+            if halfWords.contains(words[next + 1]) { time.minute = 30; time.end = next + 2 }
+            else if quarterWords.contains(words[next + 1]) { time.minute = 15; time.end = next + 2 }
+            else if words[next] == "y", let (value, end) = clockNumber(words, next + 1), (1..<60).contains(value), isFree(words, end) { time.minute = value; time.end = end }
+        } else if ["menos", "moins"].contains(words[next]) {
+            let start = words[next + 1] == "le" ? next + 2 : next + 1
+            let quarter = start < words.count && quarterWords.contains(words[start])
+            guard let (value, end) = quarter ? (15, start + 1) : clockNumber(words, start), (1..<60).contains(value) else { return time }
+            time.minute = -value
+            time.end = end
+            return finished(time, words)
+        } else if ["midi", "minuit"].contains(words[next - 1]), let (value, end) = clockNumber(words, next), (1..<60).contains(value),
+                  end == words.count || fillers.contains(words[end]) {
+            time.minute = value
+            time.end = end
+        }
+        return time
     }
 
     /// "O'clock", "h", "heures", "Uhr", where the time stands now.
@@ -1127,6 +1462,14 @@ enum ReminderParser {
             }
             next += 1
         }
+        // "Ten to noon", "five past midnight".
+        if let minutes, next < words.count, noonWords.contains(words[next]) || ["midnight", "mitternacht"].contains(words[next]) {
+            time.hour = noonWords.contains(words[next]) ? 12 : 24
+            time.half = time.hour == 12 ? .pm : nil
+            time.minute = sign * minutes
+            time.end = next + 1
+            return finished(time, words)
+        }
         let halb = next < words.count && words[next] == "halb"
         if halb { next += 1 }
         guard minutes != nil || halb, let (hour, end) = clockNumber(words, next), (1...24).contains(hour), isFree(words, end) else { return nil }
@@ -1154,6 +1497,12 @@ enum ReminderParser {
         guard word != "a", word != "an", let named = numbers[word], named == named.rounded() else { return nil }
         var value = Int(named)
         var next = index + 1
+        if word == "dix", let more = afterTen(words, next) { return (more, next + 1) }
+        // "Treinta y uno", "trente et un", and "vingt et une heures".
+        if value >= 20, value % 10 == 0, next + 1 < words.count, let ones = numbers[words[next + 1]],
+           words[next] == "y" ? value >= 30 && (1...9).contains(ones) : words[next] == "et" && ["un", "une"].contains(words[next + 1]) {
+            return (value + Int(ones), next + 2)
+        }
         if value >= 20, value % 10 == 0, next < words.count, let ones = numbers[words[next]], ones >= 1, ones <= 9,
            words[next] != "a", words[next] != "an" {
             value += Int(ones)

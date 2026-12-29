@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     static func main() {
         #if DEBUG
-        if !UnderTests.isOn { UnderTests.putSettingsBack() }
+        if !UnderTests.isOn { UnderTests.putSettingsBackAtStart() }
         #endif
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -1133,6 +1133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         ScreenRecorder.shared.stopForQuit()
+        Tutorial.shared.putSplitBackForQuit()
         controller.stopForQuit()
     }
 
@@ -1249,16 +1250,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Notes what the VoiceOver cursor is on before the window takes focus, to translate it.
-    func showTranslate() {
+    /// `then` is for what needs the window: it opens a moment after this returns.
+    func showTranslate(then: (() -> Void)? = nil) {
         let open = { [weak self] in
             guard let self else { return }
             translateWindow = show(translateWindow, title: String(localized: "Translate"), view: TranslateView())
+            then?()
         }
         // Back in this app already, the item noted before stays.
         guard NSWorkspace.shared.isVoiceOverEnabled, !NSApp.isActive else { return open() }
         DispatchQueue.global(qos: .userInitiated).async {
-            let item = VoiceOverText.itemUnderCursor()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            DispatchQueue.main.async {
+            // Chosen in the app's menu, the cursor is still on the menu item for a moment.
+            var item = "", looks = 0
+            repeat {
+                if looks > 0 { Thread.sleep(forTimeInterval: 0.3) }
+                item = VoiceOverText.itemUnderCursor()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                looks += 1
+            } while looks < 4 && item.hasPrefix(Command.translate.title)
+            DispatchQueue.main.async { [item] in
                 TranslateModel.shared.noted = item
                 open()
             }

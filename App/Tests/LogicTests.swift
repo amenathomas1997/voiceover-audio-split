@@ -974,8 +974,11 @@ final class DeeperLessonTests: XCTestCase {
         runner.notes = " a"
         XCTAssertFalse(Mission.typedInField.isDone(runner))
         runner.notes = "hello"
+        XCTAssertFalse(runner.hasTypedAFewWords(at: Date().addingTimeInterval(30)), "one word is not a few")
+        runner.notes = "hello there"
         XCTAssertFalse(Mission.typedInField.isDone(runner), "still typing")
-        XCTAssertTrue(runner.hasTypedAFewWords(at: Date().addingTimeInterval(3)))
+        XCTAssertFalse(runner.hasTypedAFewWords(at: Date().addingTimeInterval(3)), "someone new to it looks for the next key that long")
+        XCTAssertTrue(runner.hasTypedAFewWords(at: Date().addingTimeInterval(5)))
         runner.subscribed = true
         XCTAssertTrue(Mission.checkedSubscribe.isDone(runner))
     }

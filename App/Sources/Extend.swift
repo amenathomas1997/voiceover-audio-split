@@ -294,7 +294,8 @@ enum SettingsTransfer {
         alert.buttons[1].keyEquivalent = "\u{1b}"
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
-            let (count, held, lessonsLeftOut) = try importData(Data(contentsOf: url))
+            let file = try Data(contentsOf: url)
+            let (count, held, lessonsLeftOut) = try importData(file)
             var said = held == 0
                 ? String(localized: "Imported \(count) settings. VoiceOver Audio Split starts again to use them.")
                 : String(localized: "Imported \(count) settings. \(held) privacy or safety settings in the file were left as they are; turn those on or off yourself in Settings. VoiceOver Audio Split starts again to use them.")
@@ -309,6 +310,10 @@ enum SettingsTransfer {
             result.informativeText = said
             result.addButton(withTitle: String(localized: "Restart VoiceOver Audio Split"))
             result.runModal()
+            // Once more, right before: while the message waited for its button the app went on
+            // with the old settings, and a preset for an app, or a key for the balance, had
+            // written them over the new ones.
+            _ = try? importData(file)
             Relaunch.now()
         } catch {
             Announcer.say(String(localized: "That file isn't a VoiceOver Audio Split settings file"))

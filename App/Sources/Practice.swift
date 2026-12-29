@@ -189,6 +189,7 @@ final class PracticeModel: ObservableObject {
 
 struct PracticeView: View {
     @ObservedObject var model = PracticeModel.shared
+    @ObservedObject var preferences = Preferences.shared
 
     var body: some View {
         Form {
@@ -207,7 +208,9 @@ struct PracticeView: View {
                 } else {
                     Button(String(localized: "Start Practice")) { model.start() }
                 }
-                Text(String(localized: "\(model.rounds) tasks. While practicing, VoiceOver keys are caught here, so nothing moves. R says the task again, and Escape stops."))
+                Text(preferences.lessonLetterKeys
+                     ? String(localized: "\(model.rounds) tasks. While practicing, VoiceOver keys are caught here, so nothing moves. R says the task again, and Escape stops.")
+                     : String(localized: "\(model.rounds) tasks. While practicing, VoiceOver keys are caught here, so nothing moves. Escape stops."))
                     .helpText()
             }
             Section(String(localized: "Progress")) {

@@ -51,9 +51,7 @@ struct KeyCombo: Hashable {
         guard rightKey, Self.shiftIsRight(wanted: shift, held: flags.contains(.maskShift), letter: letter, typed: typed),
               flags.contains(.maskCommand) == command else { return false }
         if vo { return Self.isVO(flags, capsLockHeld: held) }
-        // Option is what types this character on some keyboards ("[" is Option 5 on a German one).
-        let optionIsRight = flags.contains(.maskAlternate) == option || (letter.map { !$0.isLetter && typed == $0 } ?? false)
-        return flags.contains(.maskControl) == control && optionIsRight
+        return flags.contains(.maskControl) == control && flags.contains(.maskAlternate) == option
     }
 
     /// Left Bracket and Grave Accent have no key of their own on German, French and Spanish
@@ -583,7 +581,7 @@ struct Lesson: Identifiable, Hashable {
             .press(String(localized: "Go to the address field"), String(localized: "Command L"), KeyCombo(code: 37, vo: false, command: true)),
             .press(String(localized: "Open a new tab"), String(localized: "Command T"), KeyCombo(code: 17, vo: false, command: true)),
             .press(String(localized: "Close the tab"), String(localized: "Command W"), KeyCombo(code: 13, vo: false, command: true)),
-            .press(String(localized: "Go back a page"), String(localized: "Command Left Bracket"), KeyCombo(code: 33, vo: false, command: true)),
+            .press(String(localized: "Go back a page"), String(localized: "Command Left Bracket"), KeyCombo(code: 33, vo: false, command: true), tip: KeyCombo.whereItIs(33)),
             .press(String(localized: "Find text on the page"), String(localized: "Command F"), KeyCombo(code: 3, vo: false, command: true)),
             .say(String(localized: "When a page loads, VoiceOver starts reading it. Most sites start with menus and links, so jump to the content: VO Command H for the next heading, or the rotor, VO U, for a list of headings, links or landmarks. On articles, Reader shows just the text: Command Shift R.")),
             .press(String(localized: "Show the page in Reader"), String(localized: "Command Shift R"), KeyCombo(code: 15, vo: false, shift: true, command: true)),
@@ -1042,11 +1040,15 @@ final class LessonRunner: ObservableObject {
     @Published var notes = "" { didSet { notesChanged = Date() } }
     private var notesChanged = Date.distantPast
 
-    /// For the typing task: something was typed, and the typing has paused. It was "done"
+    /// For the typing task: a few words were typed, and the typing has paused. It was "done"
     /// at the second letter, and the lesson went on while the words were still being typed.
+    /// (Two words, and four seconds: someone new to it looks for the next key that long.)
     func hasTypedAFewWords(at now: Date = Date()) -> Bool {
-        notes.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 && now.timeIntervalSince(notesChanged) >= 2.5
+        notes.split(whereSeparator: \.isWhitespace).count >= 2 && now.timeIntervalSince(notesChanged) >= 4
     }
+
+    /// Return says it is done: then anything typed will do.
+    private var hasTyped: Bool { notes.contains { !$0.isWhitespace } }
 
     /// The lesson window: keys are only taken while it's in front.
     weak var window: NSWindow?
@@ -1101,6 +1103,8 @@ final class LessonRunner: ObservableObject {
 
     func start(_ lesson: Lesson) {
         guard Hotkeys.KeysPermission.check() else { return }
+        // An Escape from the lesson before is not the first of two in this one.
+        lastEscape = .distantPast
         LessonSchedule.prune()
         if lesson.id == Lesson.daily.id && LessonSchedule.due().isEmpty {
             return say(String(localized: "Nothing is due today. Do a lesson, or come back tomorrow."))
@@ -1214,7 +1218,10 @@ final class LessonRunner: ObservableObject {
         }
         Hotkeys.keyObserverOnlyInThisApp = true
         let current = LessonMode.current == .onYourOwn ? String(localized: "on your own") : String(localized: "with a trainer")
-        let words = String(localized: "Welcome to VoiceOver Lessons. Are you learning on your own, or with a trainer? Press 1 to learn on your own: I'll explain more, tell you exactly what went wrong, and give hints. Press 2 if a trainer is with you: shorter prompts, and a report for the trainer. Or press Return to keep learning \(current).")
+        // (With the keys turned off, 1 and 2 do nothing, and asked for all the same.)
+        let words = letterKeys
+            ? String(localized: "Welcome to VoiceOver Lessons. Are you learning on your own, or with a trainer? Press 1 to learn on your own: I'll explain more, tell you exactly what went wrong, and give hints. Press 2 if a trainer is with you: shorter prompts, and a report for the trainer. Or press Return to keep learning \(current).")
+            : String(localized: "Welcome to VoiceOver Lessons. Are you learning on your own, or with a trainer? Choose it in this window, under How are you learning, or press Return to keep learning \(current).")
         let thisSession = session
         // Let VoiceOver finish saying the window's name first.
         later(1.2) { [weak self] in
@@ -1478,6 +1485,23 @@ final class LessonRunner: ObservableObject {
         }
     }
 
+    /// Asks VoiceOver what it said last, off the main thread, and answers on it. The tests
+    /// answer for it.
+    var voiceOversPhrase: (@escaping (String?) -> Void) -> Void = { answer in
+        guard !UnderTests.isOn else { return answer(nil) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let phrase = Announcer.lastPhrase()
+            DispatchQueue.main.async { answer(phrase) }
+        }
+    }
+
+    /// How long VoiceOver still needs for its own words and the praise after them, `after`
+    /// seconds after the key. (Up to a limit: VO A can read a whole window. Return goes on.)
+    static func stillToSay(phrase: String?, praise: String, after: TimeInterval) -> TimeInterval {
+        guard let phrase, !phrase.isEmpty, phrase != praise else { return 0 }
+        return min(12, max(0, Announcer.speakingSeconds(phrase) + Announcer.speakingSeconds(praise) - after))
+    }
+
     /// The same, for words that wait until VoiceOver has said its own: how long that takes
     /// isn't known beforehand, so it is looked at again. Not for ever.
     private func advanceOnceSaid(after seconds: Double, waited: Double = 0) {
@@ -1730,6 +1754,9 @@ final class LessonRunner: ObservableObject {
     /// down. With Caps Lock as the VO key, VO Space on it was "Return with the VO key".
     private func steer(_ keyCode: Int64, _ flags: CGEventFlags, letter: Character?, byButton: Bool = false) -> Bool {
         guard isInFront() else { return false }
+        // Any other key answers "Press Escape again to stop" with no: the next Escape is a
+        // first one again, not the second of a pair pressed far apart.
+        if keyCode != Key.escape { lastEscape = .distantPast }
         if !byButton, isVoiceOvers(keyCode, flags) { return false }
         let plain = byButton || KeyCombo.isPlain(flags)
         if keyCode == Key.escape && plain {
@@ -1756,8 +1783,13 @@ final class LessonRunner: ObservableObject {
             DispatchQueue.main.async { self.session += 1; self.present() }
             return true
         }
-        // Typing in the practice text field: letters go to the field; Return still steers the lesson.
-        if plain && keyCode != 36 && NSApp.keyWindow?.firstResponder is NSTextView { return false }
+        // Typing in the practice text field: letters go to the field; Return still steers the
+        // lesson. (Not one that ends a line while the words are being typed: that one came
+        // just after "Done!" and skipped the next explanation.)
+        if plain && !byButton && NSApp.keyWindow?.firstResponder is NSTextView {
+            if keyCode != 36 { return false }
+            if case .mission(_, .typedInField, _) = current?.kind {} else if Date().timeIntervalSince(notesChanged) < 3 { return false }
+        }
         // On the practice web page, letters are single-key Quick Nav (H for headings), not lesson keys.
         let inWebPage = (NSApp.keyWindow?.firstResponder as? NSView).map { view in
             sequence(first: view, next: { $0.superview }).contains { $0 is WKWebView }
@@ -1801,7 +1833,7 @@ final class LessonRunner: ObservableObject {
                 }
                 guard !self.answered else { return }
                 // Words are typed, and Return says so: done, not skipped.
-                if case .mission(_, .typedInField, _) = step.kind, self.hasTypedAFewWords(at: .distantFuture) { return self.missionDone() }
+                if case .mission(_, .typedInField, _) = step.kind, self.hasTyped { return self.missionDone() }
                 let thisSession = self.session, thisStep = self.index
                 let skip = {
                     guard !self.answered, self.session == thisSession, self.index == thisStep else { return }
@@ -1875,9 +1907,17 @@ final class LessonRunner: ObservableObject {
         Tones.play(.louder)
         if isChallenge { return advance(after: 0.3) }
         if real {
-            // VoiceOver is saying the result; praise waits its turn after it.
+            // VoiceOver is saying the result; praise waits its turn after it. How long the
+            // result is, only VoiceOver knows: it is asked what it is saying.
             say(Self.praise(), waitForVoiceOver: true)
-            advanceOnceSaid(after: 3.5)
+            let thisSession = session, praise = text
+            later(3.5) { [weak self] in
+                guard let self, self.session == thisSession else { return }
+                self.voiceOversPhrase { phrase in
+                    guard self.session == thisSession else { return }
+                    self.advanceOnceSaid(after: Self.stillToSay(phrase: phrase, praise: praise, after: 3.5), waited: 3.5)
+                }
+            }
         } else if onYourOwn {
             // The next step waits for the end of this: after two and a half seconds it cut
             // off the keys and the task of all eighty-three steps. (Return goes on sooner.)
@@ -2085,7 +2125,10 @@ struct LessonsView: View {
                     // Every choice written out: in a menu, each one was cut short after a few words.
                     .pickerStyle(.radioGroup)
                     Toggle(String(localized: "Steer lessons with single letters and numbers"), isOn: $preferences.lessonLetterKeys)
-                        .shownHint(String(localized: "R repeats, B goes back, H gives a hint, S skips, and 1 to 4 answer. Turn this off if stray keys or dictation steer a lesson by mistake; the buttons do the same."))
+                    // A line of its own, not a hint: with VoiceOver's hints turned off nothing else
+                    // says what the letters do.
+                    Text(String(localized: "R repeats, B goes back, H gives a hint, S skips, and 1 to 4 answer. Turn this off if stray keys or dictation steer a lesson by mistake; the buttons do the same."))
+                        .helpText()
                     if runner.phase == .done { Text(runner.text) }
                 }
                 StudentsSection()

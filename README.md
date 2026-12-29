@@ -106,7 +106,7 @@ Commands that change something important ask "Say yes or no" first. While the ap
 
 **Get it:** [download the installer](https://github.com/amenathomas1997/voiceover-audio-split/releases/latest/download/VoiceOver-Audio-Split.pkg), signed and notarized by Apple (see [Installer package](#installer-package-outside-the-app-store)). Or [join the beta on TestFlight](https://testflight.apple.com/join/4ev98pgj), which gets new versions first: open the link on your Mac, install the free TestFlight app from the Mac App Store if you don't have it, then choose Accept and Install. It needs macOS 14.2 or later, and headphones are recommended.
 
-**The App Store version** is being reviewed by Apple. Apple doesn't let an app there read other apps' controls, so that version leaves out custom labels, place markers, Do It for Me, the window switcher, automatic image descriptions, progress bar and indentation tones, and the commands that press a meeting app's buttons. The installer and TestFlight have everything described here.
+**The App Store version** is being reviewed by Apple. Apple doesn't let an app there read other apps' controls, so that version, which is also the one on TestFlight from 1.4.13 on, leaves out custom labels, place markers, Do It for Me, the window switcher, automatic image descriptions, progress bar and indentation tones, and the commands that press a meeting app's buttons. The installer has everything described here.
 
 **Privacy:** nothing is collected or recorded. See the [privacy policy](PRIVACY.md).
 
@@ -114,7 +114,7 @@ Commands that change something important ask "Say yes or no" first. While the ap
 
 ## The app (Xcode project, TestFlight)
 
-The main version is a menu bar app in [App/](App/), built with Xcode and distributed through TestFlight. It has no Dock icon. To open its menu, press Right Option + M. The menu is also a headphones icon in the menu bar, which you can reach with VoiceOver by pressing VO-M twice. On Macs with a notch or a full menu bar, macOS may hide that icon for lack of space, most often at login when every menu bar app starts at once; the app then says so and names the shortcut. The shortcut always works. Opening the app again from Spotlight or Finder opens its Settings window.
+The main version is a menu bar app in [App/](App/), built with Xcode. The installer on the website and here has all of it; TestFlight and the App Store have a copy that leaves a few commands out (see The App Store version, above). It has no Dock icon. To open its menu, press Right Option + M. The menu is also a headphones icon in the menu bar, which you can reach with VoiceOver by pressing VO-M twice. On Macs with a notch or a full menu bar, macOS may hide that icon for lack of space, most often at login when every menu bar app starts at once; the app then says so and names the shortcut. The shortcut always works. Opening the app again from Spotlight or Finder opens its Settings window.
 
 | Keys | What it does |
 | --- | --- |
@@ -312,7 +312,7 @@ The app remembers everything between restarts, except quiet mode, which always e
   ```
   Results go to the system log under `com.fullcircleat.VoiceOverAudioSplit`.
 
-Team: Full Circle AT LLC (9G2D7CDZ5D). Bundle ID: `com.fullcircleat.VoiceOverAudioSplit`. The app is sandboxed, as TestFlight and the App Store require. It carries two sandbox exceptions: Apple Events to VoiceOver, Safari and Chrome, and the lookup of other apps' accessibility server (`com.apple.axserver`), without which macOS refuses every question about another app's controls even with the Accessibility permission granted. App Review refused the second one, so the App Store copy is signed without it (`App/Resources/AppStore.entitlements`) and leaves out what needs it (`App/Sources/Edition.swift`).
+Team: Full Circle AT LLC (9G2D7CDZ5D). Bundle ID: `com.fullcircleat.VoiceOverAudioSplit`. The app is sandboxed, as TestFlight and the App Store require. It carries two sandbox exceptions: Apple Events to VoiceOver, Safari and Chrome, and the lookup of other apps' accessibility server (`com.apple.axserver`), without which macOS refuses every question about another app's controls even with the Accessibility permission granted. App Review refused the second one, so the copy for the App Store and TestFlight is signed without it (`App/Resources/AppStore.entitlements`) and leaves out what needs it (`App/Sources/Edition.swift`).
 
 ### Sending a build to TestFlight
 
@@ -325,7 +325,7 @@ Team: Full Circle AT LLC (9G2D7CDZ5D). Bundle ID: `com.fullcircleat.VoiceOverAud
 3. In App Store Connect, go to TestFlight. When the build finishes processing (about 20 minutes), add it to the Public beta group, and give it a What to Test note. The first build of a new version number needs Apple's beta review before anyone gets it. The steps are in [docs/RELEASE.md](docs/RELEASE.md), section 9.
 4. Anyone can join with the public link, https://testflight.apple.com/join/4ev98pgj: they open it on their Mac, install the TestFlight app from the Mac App Store, and choose Accept, then Install.
 
-To build without uploading anything, run `App/release.sh`. The package goes to `App/build/export/`. You can also use Xcode itself: open `App/VoiceOverAudioSplit.xcodeproj`, choose Product > Archive, then Distribute App > TestFlight & App Store.
+To build without uploading anything, run `App/release.sh`. The package goes to `App/build/export/`. Don't send an archive made with Product > Archive in Xcode itself: that is the full app, with the exception App Review refused.
 
 ## Installer package (outside the App Store)
 

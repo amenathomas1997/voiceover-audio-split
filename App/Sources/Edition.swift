@@ -1,7 +1,7 @@
 // Edition.swift — what this copy of the app may do. There is one program, signed in two
-// ways. The installer from the website and the TestFlight copies carry an exception that
-// lets an app in macOS' sandbox ask other apps about their controls. App Review refused
-// that exception on 23 December 2026, so the App Store copy is signed without it
+// ways. The installer from the website carries an exception that lets an app in macOS'
+// sandbox ask other apps about their controls. App Review refused that exception on 23
+// December 2026, so the copy for the App Store and TestFlight is signed without it
 // (Resources/AppStore.entitlements). In that copy the commands that need other apps'
 // controls are left out of the menu, the command palette, the keys, the settings and the
 // voice commands: nothing is offered that could only say that it can't work.

@@ -2,7 +2,7 @@
 
 ## 1.4.12, build 202612282143, 29 December 2026
 
-Out on 29 December 2026 at 9:58 in the morning as the GitHub release v1.4.12, which is what the website's download and Check for Updates offer. GitHub ran every step of its checks on this very commit, and all passed. As build 202612282144 it was uploaded to App Store Connect the evening before, for the internal Team group on TestFlight. The developer had tried 1.4.12 up to the build before it, 202612281925, and found that it works well; what came after that is only finding "the 7 a.m. alarm" written with dots, and how lists and cancellations name the day. It is not in the Public beta group and not in App Review (see 1.4.9 below).
+Out on 29 December 2026 at 9:58 in the morning as the GitHub release v1.4.12, which is what the website's download and Check for Updates offer. GitHub ran every step of its checks on this very commit, and all passed. As build 202612282144 it was uploaded to App Store Connect the evening before, for the internal Team group on TestFlight. The developer had tried 1.4.12 up to the build before it, 202612281925, and found that it works well; what came after that is only finding "the 7 a.m. alarm" written with dots, and how lists and cancellations name the day. At 10:05 the same morning that build was added to the Public beta group with a note for testers about reminders, alarms, questions and the longer picture description, where it waits for Apple's beta review. It is not in App Review (see 1.4.9 below).
 
 The longer description that comes with a key, and the answers to questions about it, no longer make up writing that is too small to read.
 
@@ -117,7 +117,7 @@ What the check against WCAG 2.2, up to level AAA, found:
 
 ## 1.4.11, build 202612281637, 28 December 2026
 
-Out on 28 December 2026 at 4:40 in the afternoon as the GitHub release v1.4.11, which is what the website's download and Check for Updates offer: an hour and twenty-three minutes after 1.4.10, whose picture descriptions it puts right. GitHub had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281636 it was uploaded to App Store Connect the same afternoon for the internal Team group on TestFlight, and at 4:42 it was added to the Public beta group with a note for testers about the picture descriptions, where it waits for Apple's beta review. It is not in App Review (see 1.4.9 below).
+Out on 28 December 2026 at 4:40 in the afternoon as the GitHub release v1.4.11, which is what the website's download and Check for Updates offer: an hour and twenty-three minutes after 1.4.10, whose picture descriptions it puts right. GitHub had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281636 it was uploaded to App Store Connect the same afternoon for the internal Team group on TestFlight, and at 4:42 it was added to the Public beta group with a note for testers about the picture descriptions; by the next morning it had passed Apple's beta review. It is not in App Review (see 1.4.9 below).
 
 Descriptions of pictures no longer make up words that are not in the photo, and what you can do with a picture is said in a few words instead of after every photo.
 

@@ -1297,24 +1297,24 @@
         }
       }
     },
-    "%@, at %@, in %@." : {
+    "%@, %@, in %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, um %@, in %@."
+            "value" : "%@, %@, in %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, para %@, dentro de %@."
+            "value" : "%@, %@, dentro de %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, à %@, dans %@."
+            "value" : "%@, %@, dans %@."
           }
         }
       }
@@ -9080,12 +9080,12 @@
         }
       }
     },
-    "Alarm at %@, in %@." : {
+    "Alarm for %@, in %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wecker um %@, in %@."
+            "value" : "Wecker für %@, in %@."
           }
         },
         "es" : {
@@ -9097,7 +9097,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alarme à %@, dans %@."
+            "value" : "Alarme pour %@, dans %@."
           }
         }
       }
@@ -13048,12 +13048,12 @@
         }
       }
     },
-    "Cancelled the alarm at %@." : {
+    "Cancelled the alarm for %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Wecker um %@ wurde abgebrochen."
+            "value" : "Der Wecker für %@ wurde abgebrochen."
           }
         },
         "es" : {
@@ -13065,17 +13065,17 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alarme de %@ annulée."
+            "value" : "Alarme prévue pour %@ annulée."
           }
         }
       }
     },
-    "Cancelled the reminder at %@." : {
+    "Cancelled the reminder for %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Erinnerung um %@ wurde abgebrochen."
+            "value" : "Die Erinnerung für %@ wurde abgebrochen."
           }
         },
         "es" : {
@@ -13087,7 +13087,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rappel de %@ annulé."
+            "value" : "Rappel prévu pour %@ annulé."
           }
         }
       }
@@ -42191,12 +42191,12 @@
         }
       }
     },
-    "Reminder at %@, in %@." : {
+    "Reminder for %@, in %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erinnerung um %@, in %@."
+            "value" : "Erinnerung für %@, in %@."
           }
         },
         "es" : {
@@ -42208,7 +42208,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rappel à %@, dans %@."
+            "value" : "Rappel pour %@, dans %@."
           }
         }
       }

@@ -1036,6 +1036,8 @@ enum ReminderParser {
     /// rent at 9" was set for the next 9 o'clock.
     private static func endsADay(_ words: [String], _ index: Int, prefix: String) -> Bool {
         guard index < words.count else { return true }
+        // "The 7 a.m. alarm": this "a" is not the one of "el 7 a las 9".
+        if starts(words, index, ["a", "m"]) { return false }
         let word = words[index]
         if atWords.contains(word) || fillers.contains(word) || part(words, index, afterDay: false) != nil || barePart[word] != nil { return true }
         switch prefix {

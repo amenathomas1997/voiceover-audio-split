@@ -526,8 +526,8 @@ final class CancellingRemindersTests: XCTestCase {
         clock += 1
         model.handle("set an alarm for 7 am")
         XCTAssertTrue(spoken.last?.hasPrefix("Alarm set for ") == true, spoken.last ?? "")
-        XCTAssertTrue(model.spokenList.contains("Alarm at "), model.spokenList)
-        XCTAssertFalse(model.spokenList.contains("Reminder at "), model.spokenList)
+        XCTAssertTrue(model.spokenList.contains("Alarm for "), model.spokenList)
+        XCTAssertFalse(model.spokenList.contains("Reminder for "), model.spokenList)
         let alarm = try XCTUnwrap(model.pending.last)
         XCTAssertTrue(model.dueText(due: [alarm], missed: []).hasPrefix("Alarm: "))
         XCTAssertTrue(model.dueText(due: [], missed: [alarm]).hasPrefix("Missed alarm"))
@@ -535,7 +535,7 @@ final class CancellingRemindersTests: XCTestCase {
         XCTAssertTrue(model.dueText(due: [], missed: [alarm]).hasPrefix("Missed alarm, "))
         clock -= 3 * 86400
         model.handle("cancel the 7 am reminder")
-        XCTAssertTrue(spoken.last?.hasPrefix("Cancelled the alarm at ") == true, spoken.last ?? "")
+        XCTAssertTrue(spoken.last?.hasPrefix("Cancelled the alarm for ") == true, spoken.last ?? "")
         XCTAssertEqual(model.pending.map(\.message), ["call the doctor"])
         // The time may be told with the part of the day.
         for (text, cancel) in [("set an alarm for 7 tomorrow morning", "cancel the alarm for 7 tomorrow morning"), ("set an alarm for 7 am", "cancel the alarm for 7 in the morning"),
@@ -570,6 +570,42 @@ final class CancellingRemindersTests: XCTestCase {
             XCTAssertEqual(model.pending.count, 1)
             model.handle(text)
             XCTAssertTrue(model.pending.isEmpty, "\(text): \(spoken.last ?? "")")
+        }
+    }
+
+    /// The way a spoken sentence goes: found after "Audio Split", let through as a reminder,
+    /// and understood as speech recognition writes it. What isn't one must match no command.
+    func testTheSameBySpeech() throws {
+        clock = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 21, minute: 45)))
+        let model = makeModel()
+        func say(_ text: String) throws -> Bool {
+            let command = try XCTUnwrap(VoiceCommands.command(after: text), text), heard = try XCTUnwrap(VoiceCommands.heard(after: text), text)
+            if VoiceCommands.isReminder(command), model.handle(heard) { return true }
+            XCTAssertNil(VoiceCommands.match(command, in: VoiceCommands.all)?.name, text)
+            return false
+        }
+        for off in ["Audio Split turn off the 7 AM alarm", "Audio split, turn off the 7 a.m. alarm.", "audio split turn off the 7:00 AM alarm", "AudioSplit turn my 7 AM alarm off",
+                    "Audio split, cancel the alarm for 7 a.m."] {
+            for on in ["Audio Split set an alarm for 7 AM", "Audio split, set an alarm for 7 a.m.", "audio split set an alarm for 7:00 AM"] {
+                XCTAssertTrue(try say(on), on)
+                XCTAssertEqual(model.pending.count, 1, on)
+                XCTAssertTrue(try say(off), off)
+                XCTAssertTrue(model.pending.isEmpty, "\(on), \(off): \(spoken.last ?? "")")
+                XCTAssertTrue(spoken.last?.hasPrefix("Cancelled the alarm for tomorrow at 7:00") == true, spoken.last ?? "")
+            }
+        }
+        for text in ["Audio Split don't set a timer for 10 minutes", "Audio split, don’t set a timer for 10 minutes.", "audio split do not set a timer for 10 minutes",
+                     "Audio Split is my alarm set for 7 AM?", "Audio Split don't turn off the 7 AM alarm"] {
+            XCTAssertFalse(try say(text), text)
+            XCTAssertTrue(model.pending.isEmpty, text)
+        }
+        for text in ["Audio Split remind me on Friday at 3 to call the doctor", "Audio split, remind me on Friday at 3:00 to call the doctor.", "audio split remind me on Friday at 3 PM to call the doctor"] {
+            XCTAssertTrue(try say(text), text)
+            let due = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: try XCTUnwrap(model.pending.first, text).due)
+            XCTAssertEqual(due, DateComponents(year: 2027, month: 1, day: 1, hour: 15, minute: 0), text)
+            XCTAssertTrue(try XCTUnwrap(spoken.last).contains("Friday"), spoken.last ?? "")
+            XCTAssertTrue(try say("Audio Split cancel the reminder to call the doctor"))
+            XCTAssertTrue(model.pending.isEmpty, text)
         }
     }
 

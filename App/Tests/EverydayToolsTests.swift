@@ -190,7 +190,7 @@ final class RemindersModelTests: XCTestCase {
         XCTAssertFalse(model.handle("speech left"))
         XCTAssertEqual(model.pending.count, 2)
         XCTAssertTrue(model.spokenList.hasPrefix("2 timers and reminders. Timer for 10 minutes, ends at"), model.spokenList)
-        XCTAssertTrue(model.spokenList.contains("call the doctor, at"), model.spokenList)
+        XCTAssertTrue(model.spokenList.contains("call the doctor, today at "), model.spokenList)
 
         model.cancelLast()
         XCTAssertEqual(spoken.last, "Cancelled the reminder: call the doctor.")

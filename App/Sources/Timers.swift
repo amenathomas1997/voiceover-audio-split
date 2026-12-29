@@ -172,7 +172,8 @@ final class Reminders: ObservableObject {
 
     // MARK: Listing and cancelling
 
-    /// "2 reminders. Timer for 10 minutes, ends at 3:10 PM, in 8 minutes. ..."
+    /// "2 timers and reminders. Timer for 10 minutes, ends at 3:10 PM, in 8 minutes. Alarm for
+    /// tomorrow at 7:00 AM, in 9 hours."
     var spokenList: String {
         guard !pending.isEmpty else { return String(localized: "No timers or reminders.") }
         let count = pending.count == 1 ? String(localized: "1 timer or reminder.")
@@ -185,16 +186,18 @@ final class Reminders: ObservableObject {
     /// One line for the list: what it is, when, and how long until then.
     func describe(_ reminder: Reminder) -> String {
         let left = Self.spoken(max(0, reminder.due.timeIntervalSince(now())))
-        let time = spokenTime(reminder.due)
         if let duration = reminder.duration {
             let length = Self.spoken(duration)
+            // How long is left says the day: "ends at tomorrow at 12:05 AM" was said.
+            let time = reminder.due.formatted(date: .omitted, time: .shortened)
             return reminder.message.isEmpty
                 ? String(localized: "Timer for \(length), ends at \(time), in \(left).")
                 : String(localized: "Timer for \(length), \(reminder.message), ends at \(time), in \(left).")
         }
-        if reminder.alarm == true { return String(localized: "Alarm at \(time), in \(left).") }
-        return reminder.message.isEmpty ? String(localized: "Reminder at \(time), in \(left).")
-                                        : String(localized: "\(reminder.message), at \(time), in \(left).")
+        let when = spokenTime(reminder.due, sayingToday: true)
+        if reminder.alarm == true { return String(localized: "Alarm for \(when), in \(left).") }
+        return reminder.message.isEmpty ? String(localized: "Reminder for \(when), in \(left).")
+                                        : String(localized: "\(reminder.message), \(when), in \(left).")
     }
 
     /// Cancels the one set most recently, and says which.
@@ -257,9 +260,9 @@ final class Reminders: ObservableObject {
         if let duration = reminder.duration {
             announce(String(localized: "Cancelled the timer for \(Self.spoken(duration))."))
         } else if reminder.alarm == true {
-            announce(String(localized: "Cancelled the alarm at \(spokenTime(reminder.due))."))
+            announce(String(localized: "Cancelled the alarm for \(spokenTime(reminder.due, sayingToday: true))."))
         } else {
-            announce(reminder.message.isEmpty ? String(localized: "Cancelled the reminder at \(spokenTime(reminder.due)).")
+            announce(reminder.message.isEmpty ? String(localized: "Cancelled the reminder for \(spokenTime(reminder.due, sayingToday: true)).")
                                               : String(localized: "Cancelled the reminder: \(reminder.message)."))
         }
     }

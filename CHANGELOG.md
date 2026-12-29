@@ -23,6 +23,7 @@ The same day the developer asked for a full audit of the code and one against WC
   - What can't be set is refused with the reason: a reminder that should repeat, a time that has passed, "ten minutes before my meeting", or a day such as "next month", "the last Friday of the month" or "New Year's Eve".
   - "Is my alarm set for 7?" and "don't set an alarm for 7" set nothing. Both used to set one.
   - "Turn off the 7 AM alarm" cancels it. It used to set a second one. One that is set can't be changed: for "change the alarm to 8" the app says so, instead of setting another beside it.
+  - The list says "Alarm for tomorrow at 7:00 AM". It said "at tomorrow at 7:00 AM" for anything that wasn't for today.
   - The confirmation always names the day, "today" as well. A missed reminder from an earlier day is said with its day.
 - **"Cancel the reminder to call the doctor" cancels that one.** It cancelled whatever had been set last, a timer included. With none like it, nothing is cancelled, and the app says so. An alarm is a kind of its own: it is confirmed with "Alarm set for", and "cancel the alarm" leaves your reminders alone. "Stop the timer", said to one that has just gone off, doesn't cancel another that is still running.
 - **A question changes nothing.** "Is my camera on?" turned the camera on in the meeting, and "Is the mic on?" unmuted the microphone. Both now get an answer. A question or a "don't" never sets off a command that changes something.

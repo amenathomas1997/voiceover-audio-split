@@ -165,6 +165,7 @@ final class Reminders: ObservableObject {
         // The day is always said, "today" as well: a reminder meant for Friday and set for
         // today was confirmed with the time alone, and sounded right.
         let when = spokenTime(reminder.due, sayingToday: true)
+        if reminder.alarm == true { return String(localized: "Alarm set for \(when).") }
         return reminder.message.isEmpty ? String(localized: "Reminder set for \(when).")
                                         : String(localized: "Reminder set for \(when): \(reminder.message).")
     }
@@ -191,6 +192,7 @@ final class Reminders: ObservableObject {
                 ? String(localized: "Timer for \(length), ends at \(time), in \(left).")
                 : String(localized: "Timer for \(length), \(reminder.message), ends at \(time), in \(left).")
         }
+        if reminder.alarm == true { return String(localized: "Alarm at \(time), in \(left).") }
         return reminder.message.isEmpty ? String(localized: "Reminder at \(time), in \(left).")
                                         : String(localized: "\(reminder.message), at \(time), in \(left).")
     }
@@ -216,11 +218,16 @@ final class Reminders: ObservableObject {
             return announce(none)
         }
         // "Stop the timer", said to the one that just went off, cancelled another that was
-        // still running.
-        if request.about.isEmpty, let justDone, (0..<60).contains(now().timeIntervalSince(justDone.at)), !request.those(of: justDone.those).isEmpty {
+        // still running. One set since then is meant, of course.
+        if request.about.isEmpty, let justDone, (0..<60).contains(now().timeIntervalSince(justDone.at)), !request.those(of: justDone.those).isEmpty,
+           !kind.contains(where: { $0.created > justDone.at }) {
             return announce(String(localized: "The one that just went off is already done, so nothing was cancelled. To cancel another, say which, for example: cancel the 10 minute timer."))
         }
-        guard let meant = kind.filter({ ReminderParser.isMeant($0, by: request, now: now(), calendar: calendar) }).max(by: { $0.created < $1.created }) else {
+        let isMeant = { (one: Reminder) in ReminderParser.isMeant(one, by: request, now: self.now(), calendar: self.calendar) }
+        var those = kind.filter(isMeant)
+        // "Cancel the 7 AM reminder", said of an alarm.
+        if those.isEmpty, request.kind == .reminder { those = pending.filter { !$0.isTimer && isMeant($0) } }
+        guard let meant = those.max(by: { $0.created < $1.created }) else {
             let unknown = switch request.kind {
             case .timer: String(localized: "I couldn't find that timer, so nothing was cancelled.")
             case .reminder: String(localized: "I couldn't find that reminder, so nothing was cancelled.")
@@ -249,6 +256,8 @@ final class Reminders: ObservableObject {
         changed()
         if let duration = reminder.duration {
             announce(String(localized: "Cancelled the timer for \(Self.spoken(duration))."))
+        } else if reminder.alarm == true {
+            announce(String(localized: "Cancelled the alarm at \(spokenTime(reminder.due))."))
         } else {
             announce(reminder.message.isEmpty ? String(localized: "Cancelled the reminder at \(spokenTime(reminder.due)).")
                                               : String(localized: "Cancelled the reminder: \(reminder.message)."))
@@ -309,6 +318,7 @@ final class Reminders: ObservableObject {
                 return reminder.message.isEmpty ? String(localized: "Timer done: \(length).")
                                                 : String(localized: "Timer done: \(reminder.message), \(length).")
             }
+            if reminder.alarm == true { return String(localized: "Alarm: it's \(spokenTime(reminder.due)).") }
             return reminder.message.isEmpty ? String(localized: "Reminder: it's \(spokenTime(reminder.due)).")
                                             : String(localized: "Reminder: \(reminder.message).")
         }
@@ -317,6 +327,7 @@ final class Reminders: ObservableObject {
             // sounded an hour old when it was three days old.
             if !calendar.isDate(reminder.due, inSameDayAs: now()) {
                 let when = spokenTime(reminder.due)
+                if reminder.alarm == true, !reminder.isTimer { return String(localized: "Missed alarm, \(when).") }
                 return switch (reminder.isTimer, reminder.message.isEmpty) {
                 case (true, true): String(localized: "Missed timer, which ended \(when).")
                 case (true, false): String(localized: "Missed timer, which ended \(when): \(reminder.message).")
@@ -330,6 +341,7 @@ final class Reminders: ObservableObject {
                 return reminder.message.isEmpty ? String(localized: "Missed timer for \(length), which ended at \(time).")
                                                 : String(localized: "Missed timer for \(length), \(reminder.message), which ended at \(time).")
             }
+            if reminder.alarm == true { return String(localized: "Missed alarm at \(time).") }
             return reminder.message.isEmpty ? String(localized: "Missed reminder at \(time).")
                                             : String(localized: "Missed reminder at \(time): \(reminder.message).")
         }

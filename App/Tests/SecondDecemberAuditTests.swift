@@ -279,6 +279,30 @@ final class SecondAuditSettingsTests: XCTestCase {
         XCTAssertEqual(defaults.integer(forKey: "volumeLimitLevel"), -24, "a file may make it stricter")
     }
 
+    /// Written again before the restart, a file with the volume limit in it put the limit
+    /// into every preset: by then it was on.
+    func testImportedSettingsWrittenAgainStayTheSame() throws {
+        let name = "SecondAudit-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(false, forKey: "volumeLimit")
+        defaults.set(5, forKey: "balanceStep")
+        let presets = try JSONEncoder().encode([Preset]())
+        let movies = Preset(name: "Movies", split: "off", balance: 0, layout: .opposite, stereoOthers: false, ducking: false, duckingAmount: 10,
+                            callMode: .split, clarity: false, leveler: false, volumeLimit: false, volumeLimitLevel: -6, oneEar: .off, earBalance: 0)
+        let file = try PropertyListSerialization.data(fromPropertyList: ["formatVersion": 1, "volumeLimit": true, "balanceStep": 3,
+                                                                         "presets": JSONEncoder().encode([movies])], format: .xml, options: 0)
+        let result = try SettingsTransfer.importData(file, into: defaults)
+        XCTAssertTrue(defaults.bool(forKey: "volumeLimit"))
+        // The app writes its old ones over them while the message waits.
+        defaults.set(5, forKey: "balanceStep")
+        defaults.set(presets, forKey: "presets")
+        SettingsTransfer.write(result.values, into: defaults)
+        XCTAssertEqual(defaults.integer(forKey: "balanceStep"), 3)
+        let kept = try XCTUnwrap(defaults.data(forKey: "presets").flatMap { JSONDecoder().decodeList(Preset.self, from: $0) })
+        XCTAssertEqual(kept.map(\.volumeLimit), [false])
+    }
+
     /// With the split on the left already, the first step's key turned it off, and
     /// "VoiceOver is in your left ear" was said.
     func testATutorialStepIsDoneOnlyWhenItWorked() {

@@ -228,7 +228,7 @@ enum SettingsTransfer {
     /// settings on the classroom Mac, for the presets and shortcuts, replaced a student's
     /// lessons done, missed keys and practice schedule without a word.
     @discardableResult
-    static func importData(_ data: Data, into defaults: UserDefaults = .standard) throws -> (applied: Int, held: Int, lessonsLeftOut: Bool) {
+    static func importData(_ data: Data, into defaults: UserDefaults = .standard) throws -> (applied: Int, held: Int, lessonsLeftOut: Bool, values: [String: Any]) {
         guard let settings = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               settings["formatVersion"] != nil else { throw CocoaError(.fileReadCorruptFile) }
         var portable = settings.filter { portableKeys.contains($0.key) }
@@ -254,10 +254,14 @@ enum SettingsTransfer {
         }
         let held = portable.filter { isHeld($0.key, $0.value, current: defaults.object(forKey: $0.key)) }
         let applied = portable.filter { held[$0.key] == nil }
-        for (key, value) in applied { defaults.set(value, forKey: key) }
+        write(applied, into: defaults)
         if !held.isEmpty { log("Settings import: \(held.count) privacy or safety settings were left as they are.") }
         if lessonsLeftOut { log("Settings import: lesson progress was left out, because there is more than one student.") }
-        return (applied.count, held.count, lessonsLeftOut)
+        return (applied.count, held.count, lessonsLeftOut, applied)
+    }
+
+    static func write(_ values: [String: Any], into defaults: UserDefaults) {
+        for (key, value) in values { defaults.set(value, forKey: key) }
     }
 
     /// What belongs to one student, not to the Mac.
@@ -295,7 +299,7 @@ enum SettingsTransfer {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
             let file = try Data(contentsOf: url)
-            let (count, held, lessonsLeftOut) = try importData(file)
+            let (count, held, lessonsLeftOut, values) = try importData(file)
             var said = held == 0
                 ? String(localized: "Imported \(count) settings. VoiceOver Audio Split starts again to use them.")
                 : String(localized: "Imported \(count) settings. \(held) privacy or safety settings in the file were left as they are; turn those on or off yourself in Settings. VoiceOver Audio Split starts again to use them.")
@@ -312,8 +316,9 @@ enum SettingsTransfer {
             result.runModal()
             // Once more, right before: while the message waited for its button the app went on
             // with the old settings, and a preset for an app, or a key for the balance, had
-            // written them over the new ones.
-            _ = try? importData(file)
+            // written them over the new ones. The same values, not the file read again: with the
+            // volume limit in it, that found the limit on by then, and put it into every preset.
+            write(values, into: .standard)
             Relaunch.now()
         } catch {
             Announcer.say(String(localized: "That file isn't a VoiceOver Audio Split settings file"))

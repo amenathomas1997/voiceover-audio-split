@@ -333,7 +333,7 @@ enum AutoDescribe {
         let seen = try await OnDeviceAI.look(at: plain, asking: prompt)
         let lines = await reading
         return Words(text: PictureWords.said(scene: seen.scene, hasWriting: seen.hasWriting, lines: lines ?? []), isComplete: lines != nil || !seen.hasWriting,
-                     writing: seen.hasWriting ? writing(of: lines ?? []) : "")
+                     writing: writing(of: lines ?? []))
     }
 
     /// What is said about a picture, and whether its writing could be read. If not, it is
@@ -341,7 +341,8 @@ enum AutoDescribe {
     struct Words: Sendable {
         var text: String
         var isComplete: Bool
-        /// The writing that is part of the words, if any.
+        /// The writing found in the picture, whether or not the model saw any: it is what a
+        /// second look at the picture is compared with.
         var writing = ""
     }
 

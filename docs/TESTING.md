@@ -106,7 +106,8 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] Hearing profile: the listening test plays tones in the correct ear, and Return records each one; with the profile on, the boosted frequencies sound clearer and nothing distorts.
 - [ ] Contracted braille: Save as Braille with "Contracted (grade 2)" makes a .brf file that reads correctly on an embosser or notetaker.
 - [ ] "Audio Split, set a timer for 1 minute": after a minute you hear the tones and the reminder, also after the Mac slept. "Remind me at (time) to (something)" works. "Remind me on Friday at 3 pm to call" is confirmed with Friday's date, "remind me every day at 9" is refused with the reason, and "cancel the reminder to call" cancels that one.
-- [ ] "Audio Split, is my alarm set for 7?" sets nothing. With a reminder and an alarm set, "cancel the alarm" cancels the alarm and leaves the reminder.
+- [ ] "Audio Split, is my alarm set for 7?" sets nothing. With a reminder and an alarm set, "cancel the alarm" cancels the alarm and leaves the reminder. "Set an alarm for 7 tomorrow morning" answers "Alarm set for ...", and "cancel the alarm for 7 tomorrow morning" finds it.
+- [ ] "Audio Split, no, set a timer for 10 minutes" sets one, and so does "I'm not hungry yet, set a timer for 10 minutes". "Don't set a timer" sets none.
 - [ ] Set two timers, for 1 minute and for 20. When the first goes off, say "Audio Split, stop the timer": you hear that it is already done, and the other goes on.
 - [ ] In a meeting with your camera off, say "Audio Split, is my camera on?": you hear "Your video is off", and it stays off. To "Leave the meeting?" say "don't do it": you hear "Cancelled".
 - [ ] Mute the microphone with the app, then plug in a USB microphone that has no mute of its own: you hear which one can still be heard, and System Status says so too.

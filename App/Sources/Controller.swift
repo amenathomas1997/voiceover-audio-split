@@ -143,6 +143,7 @@ final class Controller {
                              right: HearingProfile.gains(for: preferences.hearingRight))
         }
         Hotkeys.modifier = preferences.modifier
+        Hotkeys.layerWaits = preferences.layerWaits
         KeyMap.update(custom: preferences.customKeys, userCommands: preferences.userCommands)
         Announcer.useSystemVoice = speechSilenced
         Announcer.sendsSilentCopy = speechSilenced
@@ -568,8 +569,10 @@ final class Controller {
         let askedAgain = Date().timeIntervalSince(secretAsked) <= 10
         Clipboard.takeDescription(evenIfSecret: askedAgain) { [self] secret, description in
             guard let description else {
-                secretAsked = Date()
-                return Announcer.say(String(localized: "The clipboard holds a password or other hidden text. Ask again within 10 seconds to hear it."))
+                let notice = String(localized: "The clipboard holds a password or other hidden text. Ask again within 10 seconds to hear it.")
+                // From when it has been said: that alone takes eight of the ten.
+                secretAsked = Date().addingTimeInterval(Announcer.speakingSeconds(notice))
+                return Announcer.say(notice)
             }
             secretAsked = .distantPast
             Announcer.say(description)

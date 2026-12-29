@@ -51,6 +51,7 @@ enum Hotkeys {
         var modifier = ShortcutModifier.option
         var observer: KeyObserver?
         var answerWaiting = false
+        var layerWaits = false
         /// The app's own menu is open: the keys are the menu's for now.
         var menuOpen = false
         /// The observer only works in this app's own windows, and whether the app is in front.
@@ -78,6 +79,33 @@ enum Hotkeys {
         get { shared.withLockUnchecked { $0.modifier } }
         set { shared.withLockUnchecked { $0.modifier = newValue } }
     }
+    /// How long the layer key waits for the command's key. It was four seconds, and what
+    /// was pressed after them went to the app in front, without a word. The layer is there
+    /// for whoever can't hold two keys at once, and may well be slow.
+    static let layerSeconds: TimeInterval = 20
+    /// Whether it waits until a key is pressed, however long that takes (a setting).
+    static var layerWaits: Bool {
+        get { shared.withLockUnchecked { $0.layerWaits } }
+        set { shared.withLockUnchecked { $0.layerWaits = newValue } }
+    }
+
+    /// Until when the next key belongs to the layer.
+    static func layerEnds(waits: Bool, from now: Date = Date()) -> Date { waits ? .distantFuture : now.addingTimeInterval(layerSeconds) }
+
+    /// On the key thread: the layer is open, and says so when its time is up.
+    private static func openLayer(waits: Bool) {
+        let until = layerEnds(waits: waits)
+        layerUntil = until
+        guard !waits else { return }
+        let end = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + layerSeconds, 0, 0, 0) { _ in
+            // (Not if it was used, or opened again since.)
+            guard layerUntil == until else { return }
+            layerUntil = nil
+            MainRunLoop.perform { Announcer.say(String(localized: "Layer cancelled")) }
+        }
+        CFRunLoopAddTimer(CFRunLoopGetCurrent(), end, .commonModes)
+    }
+
     /// While set (VoiceOver lessons and practice, the typing trainer), sees every key press
     /// first, with the key event for its characters; returning true takes the key. Set it
     /// on the main thread; it is asked there too.
@@ -316,7 +344,7 @@ enum Hotkeys {
             switch secureTyping.look(secure: holder != nil, now: ProcessInfo.processInfo.systemUptime) {
             case .paused(let say):
                 log("Shortcuts are paused: another app holds secure keyboard entry.")
-                if say { MainRunLoop.perform { Announcer.say(secureTypingMessage(holder: holder?.name)) } }
+                if say { MainRunLoop.perform { if Preferences.shared.announceAppTrouble { Announcer.say(secureTypingMessage(holder: holder?.name)) } } }
             case .back: log("Shortcuts are back: secure keyboard entry was let go.")
             case .none: break
             }
@@ -500,7 +528,7 @@ enum Hotkeys {
         }
         if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
             log("Shortcut: \(action)")
-            if action == .command(.layer) { layerUntil = Date().addingTimeInterval(4) }
+            if action == .command(.layer) { openLayer(waits: state.layerWaits) }
             // A command may open the menu or a dialog: never as a job of the main queue.
             MainRunLoop.perform { perform(action) }
         }

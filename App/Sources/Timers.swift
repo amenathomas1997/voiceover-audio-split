@@ -446,13 +446,16 @@ struct RemindersView: View {
             if reminders.pending.isEmpty {
                 Text(String(localized: "No timers or reminders."))
             }
-            List(reminders.pending, selection: $selection) { reminder in
-                Text(reminders.describe(reminder)).tag(reminder.id)
-            }
-            .accessibilityLabel(String(localized: "Timers and reminders, soonest first"))
-            .onKeyPress(.delete) {
-                cancelSelected()
-                return .handled
+            // Drawn again each minute: ten minutes later it still said "in 10 minutes".
+            TimelineView(.everyMinute) { _ in
+                List(reminders.pending, selection: $selection) { reminder in
+                    Text(reminders.describe(reminder)).tag(reminder.id)
+                }
+                .accessibilityLabel(String(localized: "Timers and reminders, soonest first"))
+                .onKeyPress(.delete) {
+                    cancelSelected()
+                    return .handled
+                }
             }
             HStack {
                 Button(String(localized: "Add"), action: add).disabled(request.trimmingCharacters(in: .whitespaces).isEmpty)

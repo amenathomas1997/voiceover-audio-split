@@ -1099,6 +1099,8 @@ extension MeetingHelpers {
     }
 
     private static func checkChat() {
+        // Messages that came while the ones before were being said wait for their end.
+        guard !Announcer.isStillSpeaking else { return }
         if let current = watched, NSRunningApplication(processIdentifier: current.pid)?.isTerminated == false,
            !AX.string(current.list, kAXRoleAttribute).isEmpty {
             // Every two seconds, and usually nothing has been said since: the same number of

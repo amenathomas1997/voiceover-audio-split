@@ -120,6 +120,13 @@ final class PracticeModel: ObservableObject {
         Announcer.say(prompt(for: drill))
     }
 
+    /// The task once more: a noise or another announcement may have covered it, and while
+    /// practice runs even VoiceOver's own Repeat is taken.
+    func sayAgain() {
+        guard running, let drill = current else { return }
+        Announcer.say(prompt(for: drill))
+    }
+
     private func prompt(for drill: Drill) -> String {
         learnMode ? String(localized: "\(round). \(drill.task): \(drill.keys)") : String(localized: "\(round). \(drill.task)")
     }
@@ -142,6 +149,11 @@ final class PracticeModel: ObservableObject {
             DispatchQueue.main.async { self.stop() }
             return true
         }
+        // R, as in a lesson, and with the same switch.
+        if KeyCombo.isPlain(flags), letter == "r", running, Preferences.shared.lessonLetterKeys {
+            DispatchQueue.main.async { self.sayAgain() }
+            return true
+        }
         // While practice runs, every VO key is taken, also between tasks, so nothing moves.
         guard KeyCombo.isVO(flags), running else { return false }
         DispatchQueue.main.async {
@@ -152,9 +164,10 @@ final class PracticeModel: ObservableObject {
                 self.current = nil
                 self.lastResult = String(localized: "Right: \(drill.keys)")
                 Tones.play(.louder)
-                Announcer.say(String(localized: "Right."))
+                let praise = String(localized: "Right.")
+                Announcer.say(praise)
                 let thisSession = self.session
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + LessonRunner.wait(toSay: praise, atLeast: 1.2)) {
                     guard self.session == thisSession else { return }
                     self.next()
                 }
@@ -165,9 +178,9 @@ final class PracticeModel: ObservableObject {
                 // In a quiz the keys are said from the second wrong try. They were only
                 // shown in the window, which can't be read while every VoiceOver key is
                 // taken: someone who didn't know one answer was stuck on it until Escape.
-                let answer = Self.saysKeys(learnMode: self.learnMode, wrongTries: self.wrongTries) ? drill.keys : String(localized: "Try again.")
+                let answer = Self.saysKeys(learnMode: self.learnMode, wrongTries: self.wrongTries) ? drill.keys + "." : String(localized: "Try again.")
                 self.lastResult = String(localized: "Not quite. \(drill.task): \(drill.keys)")
-                Announcer.say(String(localized: "Not quite. \(answer)"))
+                Announcer.say(String(localized: "Not quite. \(answer) \(drill.task)."))
             }
         }
         return true
@@ -189,11 +202,12 @@ struct PracticeView: View {
                 .pickerStyle(.radioGroup)
                 .disabled(model.running)
                 if model.running {
+                    Button(String(localized: "Say It Again")) { model.sayAgain() }
                     Button(String(localized: "Stop Practice")) { model.stop() }
                 } else {
                     Button(String(localized: "Start Practice")) { model.start() }
                 }
-                Text(String(localized: "\(model.rounds) tasks. While practicing, VoiceOver keys are caught here, so nothing moves. Press Escape to stop."))
+                Text(String(localized: "\(model.rounds) tasks. While practicing, VoiceOver keys are caught here, so nothing moves. R says the task again, and Escape stops."))
                     .helpText()
             }
             Section(String(localized: "Progress")) {

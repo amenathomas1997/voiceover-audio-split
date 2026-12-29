@@ -355,6 +355,58 @@ enum KeyboardLayout {
 }
 
 /// The current key for each command: the default, unless changed in Settings.
+/// The commands as the app's menu groups them. For places that list them all: ninety-eight
+/// in one run had a single heading to jump to.
+enum CommandGroup: CaseIterable, Identifiable {
+    case main, sound, speech, reading, camera, calls, assistant, help, learning, tools, backup
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .main: String(localized: "The split and the menu")
+        case .sound: String(localized: "Sound and Devices")
+        case .speech: String(localized: "Speech")
+        case .reading: String(localized: "Reading and Text")
+        case .camera: String(localized: "Camera")
+        case .calls: String(localized: "Calls and Meetings")
+        case .assistant: String(localized: "Assistant and Research")
+        case .help: String(localized: "VoiceOver Help")
+        case .learning: String(localized: "Learning")
+        case .tools: String(localized: "Everyday Tools")
+        case .backup: String(localized: "Backup and Diagnostics")
+        }
+    }
+
+    var commands: [Command] {
+        switch self {
+        case .main: [.menu, .commandPalette, .layer, .speechLeft, .speechRight, .speechLouder, .othersLouder, .quiet, .status]
+        case .sound: [.appLouder, .appQuieter, .appMute, .playing, .device, .microphone, .micCheck, .sensorStatus,
+                      .hearingProfile, .audioHub, .hubPlayPause]
+        case .speech: [.silence, .beepMode, .stopSpeaking, .readItem, .history, .clipboard, .systemStatus, .captions]
+        case .reading: [.docReader, .scanAndRead, .readWindow, .analyzeText, .compareText, .translate, .documentCheck,
+                        .brailleExport, .fileToPDF, .focusFrame]
+        case .camera: [.codeReader, .labelReader, .moneyReader, .colorIdentifier, .lightDetector, .camera, .objectFinder, .scanToPDF]
+        case .calls: [.callCaptions, .readLastCaption, .copyCallTranscript, .meetingMuteStatus, .meetingToggleMute,
+                      .meetingToggleVideo, .meetingToggleHand, .meetingWhoIsTalking, .meetingOpenChat, .meetingReadChat,
+                      .meetingChatAnnounce, .meetingLeave]
+        case .assistant: [.describeImage, .describeVideo, .autoDescribeImages, .assistant, .doItForMe, .research]
+        case .help: [.rescueVoiceOver, .voiceOverCommands, .customLabel, .placeMarker, .nextPlaceMarker, .listenForCommand, .reportBug]
+        case .learning: [.voiceOverLessons, .tutorial, .inputHelp, .practice, .typingTrainer, .importLesson, .exportStudentReport]
+        case .tools: [.openDownload, .audioMouse, .reminders, .listReminders, .cancelLastReminder, .clipboardHistory, .windowSwitcher,
+                      .screenRecording, .resourceMonitor, .screenOCR, .watchWindow, .whatsNext, .progressTones, .indentTones, .sayIndentation]
+        case .backup: [.exportSettings, .importSettings, .diagnostics, .performance, .checkForUpdates]
+        }
+    }
+
+    /// "Speech. S: Silence VoiceOver. R: Read item under VoiceOver cursor.": the commands
+    /// that have a key, by the user's own keys and keyboard. Nil when none has.
+    func keyLine(key: (Command) -> Key? = { KeyMap.key(for: $0) }) -> String? {
+        let keys = commands.compactMap { command in key(command).map { String(localized: "\($0.name): \(command.title)") + "." } }
+        return keys.isEmpty ? nil : ([title + "."] + keys).joined(separator: " ")
+    }
+}
+
 enum KeyMap {
     private struct Table {
         var commands: [Int64: Command]

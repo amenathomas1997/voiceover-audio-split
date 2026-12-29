@@ -298,6 +298,8 @@ final class DocumentCheckModel: ObservableObject {
     @Published var name = ""
     @Published var findings: [DocumentCheck.Finding] = []
     @Published var checked = false
+    /// Why nothing could be checked, for the eye as well.
+    @Published var problem = ""
     /// Counts checks, so a slow earlier one doesn't replace a newer result.
     private var generation = 0
 
@@ -317,10 +319,12 @@ final class DocumentCheckModel: ObservableObject {
                 self.name = url.lastPathComponent
                 guard let findings else {
                     self.checked = false
-                    return Announcer.say(String(localized: "That file couldn't be read. Choose a .docx Word document or a PDF."))
+                    self.problem = String(localized: "That file couldn't be read. Choose a .docx Word document or a PDF.")
+                    return Announcer.say(self.problem)
                 }
                 self.findings = findings
                 self.checked = true
+                self.problem = ""
                 Announcer.say(DocumentCheck.summary(findings, name: url.deletingPathExtension().lastPathComponent))
             }
         }
@@ -337,6 +341,7 @@ struct DocumentCheckView: View {
                 Text(String(localized: "Checks a Word document (.docx) or PDF for problems that make it hard to read with a screen reader. The document is checked on your Mac and isn't sent anywhere."))
                     .helpText()
             }
+            if !model.problem.isEmpty { Text("\(model.name): \(model.problem)") }
             if model.checked {
                 Section(model.findings.isEmpty ? String(localized: "\(model.name): no problems found")
                                                : String(localized: "\(model.name): \(model.findings.count) problems")) {

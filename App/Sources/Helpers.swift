@@ -128,6 +128,16 @@ extension View {
     func helpText() -> some View {
         font(.callout)
     }
+
+    /// An explanation that VoiceOver has as a hint and the eye below the control. As a
+    /// hint alone it was nowhere on the screen; as a line of its own for VoiceOver too, a
+    /// list of thirty lessons would have sixty stops.
+    func shownHint(_ words: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            accessibilityHint(words)
+            if !words.isEmpty { Text(words).helpText().accessibilityHidden(true) }
+        }
+    }
 }
 
 /// Controls side by side that go on to a further row when there is no room for all of them
@@ -225,6 +235,14 @@ struct VoiceOverCommand: Identifiable, Hashable {
 }
 
 enum VoiceOverCommands {
+    /// By group, in the order the groups first come.
+    static func grouped(_ commands: [VoiceOverCommand]) -> [(group: String, commands: [VoiceOverCommand])] {
+        commands.reduce(into: []) { groups, command in
+            if let index = groups.firstIndex(where: { $0.group == command.group }) { groups[index].commands.append(command) }
+            else { groups.append((command.group, [command])) }
+        }
+    }
+
     /// Common commands with the default VoiceOver keys. VO means Control and Option
     /// held together (or Caps Lock, if set in VoiceOver Utility).
     static let all: [VoiceOverCommand] = [
@@ -338,9 +356,18 @@ struct VoiceOverCommandsView: View {
             Text(results.isEmpty ? String(localized: "No matching commands") : String(localized: "\(results.count) commands"))
                 .font(.caption)
                 .accessibilityAddTraits(.updatesFrequently)
-            List(results) { command in
-                Text("\(command.task): \(command.keys)")
-                    .accessibilityLabel("\(command.task). \(command.keys). \(command.group).")
+            List {
+                // The groups were only in what VoiceOver says of each row.
+                ForEach(VoiceOverCommands.grouped(results), id: \.group) { group, commands in
+                    Section {
+                        ForEach(commands) { command in
+                            Text("\(command.task): \(command.keys)")
+                                .accessibilityLabel("\(command.task). \(command.keys).")
+                        }
+                    } header: {
+                        Text(group).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+                    }
+                }
             }
             Text(String(localized: "VO means Control and Option held together. These are VoiceOver's default keys. VoiceOver's own Commands menu (VO H, then H) lists every command, including any you have changed."))
                 .helpText()

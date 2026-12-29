@@ -86,6 +86,30 @@ Lessons and practice:
 - **README:** contracted braille has long been there, most AI features need no key, and lessons 24 to 29 are listed. The question macOS asks about speech recognition now says that a request goes to Anthropic only if you chose Claude.
 - **For whoever works on the app:** the tests run in English on every Mac, a whole lesson is run with pressed keys, and in all four languages the keys a lesson says are the keys it checks. A test that finds nothing to check is skipped, not passed.
 
+What the check against WCAG 2.2, up to level AAA, found:
+
+- **More time.**
+  - The layer key waits 20 seconds for the next key instead of 4, and says "Layer cancelled" when they are over. In Settings, Keys, it can wait for as long as you like.
+  - Lessons let you hear the keys and the task to the end before they go on. Return after a right answer goes on at once.
+  - The medicine label reader, Watch a window, new chat messages and the camera's guidance wait until the last words have been said. They used to cut off their own words, and count them as heard.
+  - The 10 seconds for hearing a password on the clipboard begin when the app has finished saying so.
+- **Doc Reader:**
+  - The line being read stays in the window, also in a paragraph taller than the window. Scrolling by hand isn't undone at the next word.
+  - Next and Previous Sentence or Paragraph say where they landed, and mark it.
+  - Line spacing is now a share of the text's size, 1.5 to begin with, and lines are no longer than about eighty letters.
+  - A text in another language is marked as such, so that VoiceOver reads it with the right voice.
+- **For the eye:**
+  - The yellow of the reading themes and of the focus frame stays the same with Increase Contrast on. It turned brown on black.
+  - Captions, call captions and the words of the Mac's own voice make room for each other at every size, and all of them go to the top with "Show captions at the top of the screen". The words stay for as long as they are being spoken.
+  - The focus frame flashes at most twice a second, and with Reduce Motion the Doc Reader jumps instead of gliding.
+  - What only VoiceOver heard as a hint is now on the screen too, such as what each lesson is about.
+- **Nothing is thrown away at one press.** The app asks before it clears the speech history, the clipboard history or a conversation with the assistant, before Start Over in Compare Text, and before it removes your API key or a preset that apps or websites use. Describe Image keeps the conversation that was there.
+- **Every action has an answer.** Adding an app, a website, a feed, a script or a shortcut says "Added" and its name. The window switcher says the count once its list is there. A station that fails, or a document that can't be read, is also shown in the window.
+- **Settings, Keys, has a heading for every group of commands**, and so has Find a VoiceOver Command. The setup guide names the keys you have set, as they are on your keyboard.
+- **The app's words about itself can be turned off:** that its keys or its menu bar icon aren't available, or that it had to start itself again (Settings, Voice and announcements).
+- **Practice says the task again** after a wrong try, with the Say It Again button and with R. In the tutorial, "Well done" waits until the command palette has been closed.
+- Importing settings shows the result until you press Restart. "Words to know" in the lessons explains decibel, OCR, BRF, RSS and API key.
+
 ## 1.4.11, build 202612281637, 28 December 2026
 
 Out on 28 December 2026 at 4:40 in the afternoon as the GitHub release v1.4.11, which is what the website's download and Check for Updates offer: an hour and twenty-three minutes after 1.4.10, whose picture descriptions it puts right. GitHub had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281636 it was uploaded to App Store Connect the same afternoon for the internal Team group on TestFlight, and at 4:42 it was added to the Public beta group with a note for testers about the picture descriptions, where it waits for Apple's beta review. It is not in App Review (see 1.4.9 below).

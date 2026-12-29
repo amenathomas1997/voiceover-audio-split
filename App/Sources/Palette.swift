@@ -246,6 +246,7 @@ final class Tutorial: ObservableObject {
     }
 
     private var advancing = false
+    var paletteIsOpen: () -> Bool = { (NSApp.delegate as? AppDelegate)?.paletteIsOpen ?? false }
 
     private func commandRan(_ command: Command) {
         guard let lesson = current, lesson.command == command, !advancing,
@@ -262,6 +263,10 @@ final class Tutorial: ObservableObject {
     private func finish(_ lesson: TutorialLesson, step: Int, run thisRun: Int, after delay: TimeInterval, waited: TimeInterval = 0) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             guard self.run == thisRun else { return }
+            // The palette is what this step opens: nothing is said over the typing in it.
+            if lesson.command == .commandPalette, self.active, self.index == step, self.paletteIsOpen() {
+                return self.finish(lesson, step: step, run: thisRun, after: 1, waited: waited)
+            }
             let left = Announcer.speakingUntil.timeIntervalSinceNow
             if left > 0, waited < 12, self.active, self.index == step {
                 return self.finish(lesson, step: step, run: thisRun, after: min(left + 0.3, 12 - waited), waited: waited + left + 0.3)
@@ -278,7 +283,8 @@ final class Tutorial: ObservableObject {
         index += 1
         if index >= Self.lessons.count {
             active = false
-            if let message { Announcer.say(message) }
+            // (Skipping the last step ended it without a word.)
+            Announcer.say(message ?? String(localized: "Tutorial finished"))
             restoreSplit()
             return
         }

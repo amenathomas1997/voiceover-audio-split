@@ -555,7 +555,7 @@ final class PDFScanModel: ObservableObject {
             guard let image else { return }
             let lines = AccessiblePDF.recognized(image)
             if let advice = TextRecognition.guidance(for: lines.map(\.box)) {
-                guard Date().timeIntervalSince(lastGuidance) > 3 else { return }
+                guard Date().timeIntervalSince(lastGuidance) > 3, !Announcer.isStillSpeaking else { return }
                 lastGuidance = Date()
                 Task { @MainActor in if self?.run == thisRun, self?.scanning == true { self?.report(advice) } }
                 return

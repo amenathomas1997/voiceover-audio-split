@@ -87,8 +87,9 @@ struct UserCommandsSection: View {
                     Text(scripts.isEmpty ? String(localized: "No scripts in the folder yet") : String(localized: "Choose a script")).tag("")
                     ForEach(scripts, id: \.self) { Text($0).tag($0) }
                 }
-                Button(String(localized: "Add")) {
+                Button(String(localized: "Add Script")) {
                     let name = (scriptToAdd as NSString).deletingPathExtension
+                    defer { Announcer.say(String(localized: "Added \(name)")) }
                     preferences.userCommands.append(UserCommand(name: name, kind: .appleScript, target: scriptToAdd))
                     scriptToAdd = ""
                 }
@@ -103,6 +104,7 @@ struct UserCommandsSection: View {
                 Button(String(localized: "Add Shortcut")) {
                     let name = shortcutName.trimmingCharacters(in: .whitespaces)
                     preferences.userCommands.append(UserCommand(name: name, kind: .shortcut, target: name))
+                    Announcer.say(String(localized: "Added \(name)"))
                     shortcutName = ""
                 }
                 .disabled(shortcutName.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -141,12 +143,12 @@ enum SettingsTransfer {
         "layout", "stereoOthers", "ducking", "duckingAmount", "speechDeviceUID", "callMode", "callApps",
         "playTones", "modifier", "balanceStep", "balanceLimit", "clarity", "leveler", "volumeLimit",
         "volumeLimitLevel", "oneEar", "earBalance", "appRules", "presets", "speechHistory", "customKeys",
-        "appPresets", "otherAppsPreset", "readingTheme", "readerFontSize", "readerLineSpacing", "readerRate",
+        "appPresets", "otherAppsPreset", "readingTheme", "readerFontSize", "readerLineSpacing", "readerLinePercent", "readerRate",
         "captionsOn", "captionSize", "focusFrameOn", "focusFrameColor", "focusFrameThickness", "focusFrameFlash",
         "newsFeeds", "keepAudioAwake", "sitePresets", "announceDownloads", "announceDevices", "announceNetwork",
         "announceBattery", "announceLock", "clockInterval", "userCommands", "beepsWhenSilenced",
         "announceClipboard", "translateTarget", "preferIPhoneCamera", "balance", "lastSide",
-        "announceCamera", "announceMicrophone", "announceHeadsetMicrophone", "customLabels", "placeMarkers", "typingBest", "typingSound", "lessonsDone", "lessonsMissed", "lessonSchedule", "lessonChallengeBest", "lessonMode",
+        "announceCamera", "announceAppTrouble", "layerWaits", "announceMicrophone", "announceHeadsetMicrophone", "customLabels", "placeMarkers", "typingBest", "typingSound", "lessonsDone", "lessonsMissed", "lessonSchedule", "lessonChallengeBest", "lessonMode",
         "practiceLearnMode", "typingSayEachKey", "lessonLetterKeys", "checkForUpdates", "showSpokenWords", "captionsAtTop",
         "hearingProfileOn", "hearingLeft", "hearingRight", "confirmSoundChanges", "aiProvider", "autoDescribeImages", "sayPictureActions", "recordMicrophone",
         "meetingChatAnnounce", "clipboardHistory", "reminderNotifications", "brailleGrade", "objectFinderCameraFacesYou",
@@ -294,14 +296,20 @@ enum SettingsTransfer {
         do {
             let (count, held, lessonsLeftOut) = try importData(Data(contentsOf: url))
             var said = held == 0
-                ? String(localized: "Imported \(count) settings. Restarting VoiceOver Audio Split to use them.")
-                : String(localized: "Imported \(count) settings. \(held) privacy or safety settings in the file were left as they are; turn those on or off yourself in Settings. Restarting VoiceOver Audio Split to use them.")
+                ? String(localized: "Imported \(count) settings. VoiceOver Audio Split starts again to use them.")
+                : String(localized: "Imported \(count) settings. \(held) privacy or safety settings in the file were left as they are; turn those on or off yourself in Settings. VoiceOver Audio Split starts again to use them.")
             if lessonsLeftOut {
                 said += " " + String(localized: "The lesson progress in the file was left out, because this Mac has more than one student.")
             }
-            Announcer.say(said)
-            // Settings are read at launch, so restart to apply them all consistently.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { Relaunch.now() }
+            // Settings are read at launch, so restart to apply them all consistently. When
+            // the button is pressed: after three seconds, the app went in the middle of
+            // saying what had been left out, and nothing said it again.
+            let result = NSAlert()
+            result.messageText = String(localized: "Settings imported")
+            result.informativeText = said
+            result.addButton(withTitle: String(localized: "Restart VoiceOver Audio Split"))
+            result.runModal()
+            Relaunch.now()
         } catch {
             Announcer.say(String(localized: "That file isn't a VoiceOver Audio Split settings file"))
         }

@@ -257,8 +257,13 @@ final class AudioHub: ObservableObject {
         playing = false
         // (Nothing plays, so there is no sound for a hearing setting to miss.)
         soundNote = nil
-        Announcer.say(message)
+        // (The window went on showing "Now playing", with its name.)
+        nowPlaying = nil
+        report(message)
     }
+
+    /// Something to play or pause, or that failed and can be tried again.
+    var canPlay: Bool { nowPlaying != nil || ending == .failed }
 
     private func play(_ url: URL, title: String) {
         let item = AVPlayerItem(url: url)
@@ -301,8 +306,8 @@ final class AudioHub: ObservableObject {
     }
 
     func togglePlay() {
-        guard nowPlaying != nil else { return Announcer.say(String(localized: "Nothing is playing. Open the audio hub to choose something.")) }
         if !playing, ending == .failed, let loaded { return play(loaded.url, title: loaded.title) }
+        guard nowPlaying != nil else { return Announcer.say(String(localized: "Nothing is playing. Open the audio hub to choose something.")) }
         if !playing, ending == .finished {
             ending = .none
             player.seek(to: .zero)
@@ -546,7 +551,7 @@ struct AudioHubView: View {
             WrappingRow {
                 Button(String(localized: "Open or Play")) { openSelection() }.disabled(selection == nil)
                 Button(hub.playing ? String(localized: "Pause") : String(localized: "Play")) { hub.togglePlay() }
-                    .disabled(hub.nowPlaying == nil)
+                    .disabled(!hub.canPlay)
                 Button(String(localized: "Back 30 Seconds")) { hub.skip(seconds: -30) }.disabled(hub.nowPlaying == nil)
                 Button(String(localized: "Forward 30 Seconds")) { hub.skip(seconds: 30) }.disabled(hub.nowPlaying == nil)
                 Button(String(localized: "Stop")) { hub.stop() }.disabled(hub.nowPlaying == nil)
@@ -559,14 +564,20 @@ struct AudioHubView: View {
                     ForEach(preferences.newsFeeds, id: \.self) { feed in
                         HStack {
                             Text(feed)
-                            Button(String(localized: "Remove")) { preferences.newsFeeds.removeAll { $0 == feed } }
+                            Button(String(localized: "Remove")) {
+                                preferences.newsFeeds.removeAll { $0 == feed }
+                                Announcer.say(String(localized: "Removed"))
+                            }
+                            .accessibilityLabel(String(localized: "Remove \(feed)"))
                         }
                     }
                     HStack {
                         TextField(String(localized: "Add a feed address (RSS)"), text: $newFeed)
                         Button(String(localized: "Add")) {
-                            preferences.newsFeeds.append(newFeed.trimmingCharacters(in: .whitespaces))
+                            let added = newFeed.trimmingCharacters(in: .whitespaces)
+                            preferences.newsFeeds.append(added)
                             newFeed = ""
+                            Announcer.say(String(localized: "Added \(added)"))
                         }
                         .disabled(URL(string: newFeed)?.scheme?.hasPrefix("http") != true)
                     }

@@ -8,6 +8,7 @@ struct HistoryView: View {
     @ObservedObject var history = SpeechHistory.shared
     @ObservedObject var preferences = Preferences.shared
     @State private var selection: SpokenPhrase.ID?
+    @State private var askingToClear = false
 
     private static let timeFormat: DateFormatter = {
         let format = DateFormatter()
@@ -34,11 +35,14 @@ struct HistoryView: View {
                 Button(String(localized: "Copy all")) { copy(history.phrases.reversed()) }
                     .disabled(history.phrases.isEmpty)
                 Spacer()
-                Button(String(localized: "Clear")) {
-                    history.clear()
-                    Announcer.say(String(localized: "Cleared"))
-                }
+                Button(String(localized: "Clear…")) { askingToClear = true }
                     .disabled(history.phrases.isEmpty)
+                    .alert(String(localized: "Clear the speech history?"), isPresented: $askingToClear) {
+                        Button(String(localized: "Clear"), role: .destructive) { history.clear(); Announcer.say(String(localized: "Cleared")) }
+                        Button(String(localized: "Cancel"), role: .cancel) {}
+                    } message: {
+                        Text(String(localized: "Everything in it is removed. It is kept nowhere else."))
+                    }
             }
             Text(String(localized: "Kept in memory only, never saved to disk. Includes this app's own announcements."))
                 .helpText()

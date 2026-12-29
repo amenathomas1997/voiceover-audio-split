@@ -170,7 +170,7 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
         let found = lines.map(\.text).joined(separator: "\n")
 
         if let advice = TextRecognition.guidance(for: lines.map(\.box)) {
-            guard Date().timeIntervalSince(lastGuidance) > 3 else { return }
+            guard Date().timeIntervalSince(lastGuidance) > 3, !Announcer.isStillSpeaking else { return }
             lastGuidance = Date()
             DispatchQueue.main.async { if self.scanning { self.report(advice) } }
             return

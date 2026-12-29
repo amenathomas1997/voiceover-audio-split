@@ -225,7 +225,8 @@ enum LabelReader {
                 waiting.append(differsOnlyInNumbers(line, from: heard) ? String(localized: "Read again with another number: \(line)") : line)
                 heard.append(line)
             }
-            guard !waiting.isEmpty, Date().timeIntervalSince(lastSpoken) > 5 else { return nil }
+            // Not over the lines before: a dose cut off by a warning was not said again.
+            guard !waiting.isEmpty, Date().timeIntervalSince(lastSpoken) > 5, !Announcer.isStillSpeaking else { return nil }
             lastSpoken = Date()
             defer { waiting = [] }
             return waiting.joined(separator: ". ")
@@ -272,11 +273,12 @@ enum LabelReader {
     private static func stop() {
         stopWork?.cancel()
         feed.stop()
-        let all = lock.withLock { heard }
+        let (all, unsaid) = lock.withLock { (heard, waiting) }
         guard !all.isEmpty else { return Announcer.say(String(localized: "Label reader off. No text was found.")) }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(all.joined(separator: "\n"), forType: .string)
-        Announcer.say(String(localized: "Label reader off. Everything it read is copied to the clipboard."))
+        // What was read and not said yet comes first.
+        Announcer.say((unsaid + [String(localized: "Label reader off. Everything it read is copied to the clipboard.")]).joined(separator: ". "))
     }
 }
 

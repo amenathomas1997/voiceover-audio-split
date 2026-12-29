@@ -132,6 +132,14 @@ These need a person, a camera or another keyboard: the unit tests cannot tell.
 - [ ] Turn off "Steer lessons with single letters and numbers" and do a lesson: at a practice step, VO Right Arrow reaches the buttons, and VO Space presses them.
 - [ ] With Caps Lock as the VO key: the Go On button goes on.
 - [ ] With a German, French or Spanish keyboard: lesson 11, Go back a page, and lesson 4, Switch to another window of this app, can both be answered.
+- [ ] Press the layer key and wait: after 20 seconds you hear "Layer cancelled". Then choose "Until a key is pressed" in Settings, Keys, and try it after a minute.
+- [ ] Doc Reader with a long text: Next Sentence without reading says the sentence. Press Read, move around with VoiceOver, and the reading isn't disturbed.
+- [ ] Settings, Keys: with the rotor's headings you get from one group of commands to the next. In Find a VoiceOver Command too.
+- [ ] Tutorial: at the step with the command palette, type in the palette. Nothing is said over it until it closes.
+- [ ] Speech History, Clear: you are asked first, and Escape leaves everything as it was.
+- [ ] For someone who sees: captions and call captions on at size 96, at the bottom and at the top. They don't cover each other.
+- [ ] For someone who sees: Doc Reader at size 96 with a long paragraph. The word being read is always in the window.
+- [ ] For someone who sees: Increase Contrast on in System Settings, Accessibility, Display. The yellow of the captions stays bright.
 
 ### After the audit of 9 December 2026
 

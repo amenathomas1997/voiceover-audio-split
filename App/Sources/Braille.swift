@@ -300,6 +300,7 @@ struct BrailleView: View {
     @State private var saving = false
     /// Shown under the grade when the text is not English and contracted is chosen.
     @State private var languageNote: String?
+    @State private var saidNote = false
     @AppStorage("brailleGrade") private var grade: BrailleGrade = .contracted
 
     var body: some View {
@@ -342,6 +343,13 @@ struct BrailleView: View {
             preview = await Task.detached { Braille.unicode(Braille.translate(sample, grade: grade)) }.value
             let whole = text
             languageNote = await Task.detached { Braille.languageNote(for: whole, grade: grade) }.value
+            // Said once, and not over VoiceOver's first words about the window: someone in
+            // the text field heard of it only when the file had been saved.
+            guard let languageNote, !saidNote else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            saidNote = true
+            Announcer.say(languageNote)
         }
     }
 

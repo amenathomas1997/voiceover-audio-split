@@ -190,6 +190,7 @@ final class CompareModel: ObservableObject {
 
 struct CompareView: View {
     @ObservedObject var model = CompareModel.shared
+    @State private var askingToStartOver = false
 
     var body: some View {
         Form {
@@ -200,7 +201,15 @@ struct CompareView: View {
                     Button(String(localized: "Compare With Clipboard")) { model.compare() }
                         .keyboardShortcut(.defaultAction)
                         .disabled(model.original == nil)
-                    Button(String(localized: "Start Over")) { model.startOver() }
+                    Button(String(localized: "Start Over…")) {
+                        if model.original == nil && model.changes.isEmpty { model.startOver() } else { askingToStartOver = true }
+                    }
+                    .alert(String(localized: "Start over?"), isPresented: $askingToStartOver) {
+                        Button(String(localized: "Start Over"), role: .destructive) { model.startOver() }
+                        Button(String(localized: "Cancel"), role: .cancel) {}
+                    } message: {
+                        Text(String(localized: "The saved original and the list of changes are removed."))
+                    }
                 }
             }
             if !model.changes.isEmpty {

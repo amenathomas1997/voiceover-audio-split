@@ -103,6 +103,7 @@ final class ClipboardHistory: ObservableObject {
 struct ClipboardHistoryView: View {
     @ObservedObject var history = ClipboardHistory.shared
     @State private var selection: ClipboardHistory.Item.ID?
+    @State private var askingToClear = false
 
     private static let timeFormat: DateFormatter = {
         let format = DateFormatter()
@@ -133,11 +134,14 @@ struct ClipboardHistoryView: View {
             HStack {
                 Button(String(localized: "Copy selected"), action: copySelected).disabled(selection == nil)
                 Spacer()
-                Button(String(localized: "Clear")) {
-                    history.clear()
-                    selection = nil
-                }
-                .disabled(history.items.isEmpty)
+                Button(String(localized: "Clear…")) { askingToClear = true }
+                    .disabled(history.items.isEmpty)
+                    .alert(String(localized: "Clear the clipboard history?"), isPresented: $askingToClear) {
+                        Button(String(localized: "Clear"), role: .destructive) { history.clear(); selection = nil }
+                        Button(String(localized: "Cancel"), role: .cancel) {}
+                    } message: {
+                        Text(String(localized: "Everything in it is removed. It is kept nowhere else."))
+                    }
             }
             Text(String(localized: "Press Return to copy the selected item again. Kept in memory only, never saved to disk. Passwords that password managers mark as private are left out."))
                 .helpText()

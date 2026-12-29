@@ -264,7 +264,7 @@ struct VoiceOverAppleScriptSteps: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(String(localized: "Turning on the AppleScript setting in VoiceOver Utility")).font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "1. Press Open VoiceOver Utility below, or press VO F8."))
+            Text(String(localized: "1. Press Open VoiceOver Utility below, or press VO F8. (VO is Control and Option held together.)"))
             Text(String(localized: "2. VoiceOver Utility opens with General chosen in the list of categories."))
             Text(String(localized: "3. Press VO F to find text, type AppleScript, and press Return. VoiceOver goes to the checkbox \u{201C}Allow VoiceOver to be controlled with AppleScript\u{201D}. Or press Tab until you hear it."))
             Text(String(localized: "4. If it says unchecked, press VO Space to check it."))

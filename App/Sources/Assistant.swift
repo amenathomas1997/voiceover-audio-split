@@ -450,12 +450,14 @@ final class AssistantModel: ObservableObject {
     private var work: Task<Void, Never>?
     private var conversation = 0
 
-    func newConversation() {
+    /// Describing a picture starts a conversation of its own for the model. What was said
+    /// before stays in the window, above it: one press used to empty it, for good.
+    func newConversation(keepingWhatIsShown: Bool = false) {
         work?.cancel()
         work = nil
         conversation += 1
         busy = false
-        turns = []
+        if !keepingWhatIsShown { turns = [] }
         messages = []
     }
 
@@ -489,7 +491,7 @@ final class AssistantModel: ObservableObject {
             return
         }
         waitingForImageConsent = false
-        newConversation()
+        newConversation(keepingWhatIsShown: true)
         busy = true
         Announcer.say(String(localized: "Describing"))
         let opensWindow = target == .voiceOverCursor
@@ -588,6 +590,7 @@ struct AssistantView: View {
     @ObservedObject var preferences = Preferences.shared
     @State private var question = ""
     @State private var key = ""
+    @State private var askingForNew = false
     @FocusState private var questionFocused: Bool
 
     var body: some View {
@@ -633,7 +636,14 @@ struct AssistantView: View {
                     Button(String(localized: "Ask"), action: send)
                         .keyboardShortcut(.defaultAction)
                         .disabled(question.isEmpty || model.busy)
-                    Button(String(localized: "New Conversation")) { model.newConversation() }
+                    Button(String(localized: "New Conversation…")) { askingForNew = true }
+                        .disabled(model.turns.isEmpty)
+                    .alert(String(localized: "Start a new conversation?"), isPresented: $askingForNew) {
+                        Button(String(localized: "New Conversation"), role: .destructive) { startAfresh() }
+                        Button(String(localized: "Cancel"), role: .cancel) {}
+                    } message: {
+                        Text(String(localized: "This one is removed. It is kept nowhere else."))
+                    }
                     Button(String(localized: "Stop Speaking")) { Announcer.stop() }
                 }
             }
@@ -641,6 +651,12 @@ struct AssistantView: View {
         .formStyle(.grouped)
         .windowSize(width: 560, height: 620)
         .onAppear { questionFocused = true }
+    }
+
+    private func startAfresh() {
+        model.newConversation()
+        Announcer.say(String(localized: "New conversation"))
+        questionFocused = true
     }
 
     private func send() {

@@ -58,7 +58,7 @@ extension Hotkeys.KeysPermission {
             preferences.keysReminded = now.timeIntervalSince1970
             log("Asking macOS for the Accessibility permission, once for this copy.")
             askMacOS()
-        case .remind: remind(after: seconds)
+        case .remind: if preferences.announceAppTrouble { remind(after: seconds) }
         }
     }
 

@@ -119,7 +119,7 @@ final class CallCaptions: ObservableObject {
         currentRequest.withLock { $0 = nil }
         sound.stop()
         tapped = []
-        panel?.orderOut(nil)
+        Strips.hide(.call)
         panel = nil
         isRunning = false
         forgetLater()
@@ -316,16 +316,8 @@ final class CallCaptions: ObservableObject {
     }
 
     private func showPanel() {
-        guard panel == nil, let screen = NSScreen.main else { return }
-        let width = screen.visibleFrame.width * 0.9
-        // Above the VoiceOver captions strip, if that's on too. Up to two fifths of the
-        // screen tall: the words keep their size and take the room they need.
-        let frame = NSRect(x: screen.visibleFrame.midX - width / 2, y: screen.visibleFrame.minY + 280,
-                           width: width, height: max(220, screen.visibleFrame.height * 0.4))
-        let panel = overlayWindow(frame, nameForVoiceOver: String(localized: "Call captions"))
-        panel.contentView = NSHostingView(rootView: CallCaptionView())
-        panel.putOnScreen(takingKeyboard: false)
-        self.panel = panel
+        guard panel == nil else { return }
+        panel = Strips.show(.call, nameForVoiceOver: String(localized: "Call captions"), view: CallCaptionView())
     }
 }
 
@@ -334,24 +326,21 @@ private struct CallCaptionView: View {
     @ObservedObject var preferences = Preferences.shared
 
     var body: some View {
-        GeometryReader { space in
-            VStack {
-                Spacer(minLength: 0)
-                Text(captions.shown)
-                    .font(.system(size: CGFloat(preferences.captionSize), weight: .semibold))
-                    .foregroundStyle(preferences.readingTheme.foreground)
-                    // At the size the user chose, with the newest words kept when it is too long.
-                    .lineLimit(Captions.lines(textSize: CGFloat(preferences.captionSize), height: space.size.height))
-                    .truncationMode(.head)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity)
-                    .background(preferences.readingTheme.background.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
-                    .accessibilityLabel(String(localized: "Call captions"))
-                    // The words on screen. (It was the last finished sentence, which was
-                    // empty at first and behind the sentence being spoken after that.)
-                    .accessibilityValue(captions.shown)
-            }
+        StripWords(strip: .call) { height in
+            Text(captions.shown)
+                .font(.system(size: CGFloat(preferences.captionSize), weight: .semibold))
+                .foregroundStyle(preferences.readingTheme.foreground)
+                // At the size the user chose, with the newest words kept when it is too long.
+                .lineLimit(Captions.lines(textSize: CGFloat(preferences.captionSize), height: height))
+                .truncationMode(.head)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .background(preferences.readingTheme.background.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityLabel(String(localized: "Call captions"))
+                // The words on screen. (It was the last finished sentence, which was
+                // empty at first and behind the sentence being spoken after that.)
+                .accessibilityValue(captions.shown)
         }
     }
 }

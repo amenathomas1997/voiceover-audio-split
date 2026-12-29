@@ -49,6 +49,115 @@ func overlayWindow(_ frame: NSRect, nameForVoiceOver: String? = nil) -> NSPanel 
     return panel
 }
 
+// MARK: - The strips of words
+
+/// The strips that show words over the screen, stacked from its edge: VoiceOver's captions,
+/// then a call's, then what the Mac's own voice says. Each begins where the words of the one
+/// before end, and all of them go to the top with "Show captions at the top". (Each had a
+/// fixed place, right for one line: at a large size they covered each other.) Main thread.
+enum Strips {
+    enum Strip: Int, CaseIterable {
+        case captions, call, words
+
+        /// The most of the screen's height it takes.
+        var share: CGFloat { self == .call ? 0.4 : 0.5 }
+    }
+
+    static let gap: CGFloat = 12
+    private static var panels: [Strip: NSPanel] = [:]
+    private static var heights: [Strip: CGFloat] = [:]
+    private static var settling: [Strip: DispatchWorkItem] = [:]
+
+    /// Where a strip's window goes. It is clear and lets clicks through; only the words have
+    /// a background, and they take as much of it as they need.
+    static func frame(of strip: Strip, in visible: NSRect, atTop: Bool, heights: [Strip: CGFloat]) -> NSRect {
+        let before = Strip.allCases.filter { $0.rawValue < strip.rawValue }.compactMap { heights[$0] }.reduce(0) { $0 + $1 + gap }
+        let width = strip == .words ? min(visible.width * 0.8, 1100) : visible.width * 0.9
+        let height = min(visible.height * strip.share, max(120, visible.height - 40 - before))
+        return NSRect(x: visible.midX - width / 2, y: atTop ? visible.maxY - 20 - before - height : visible.minY + 20 + before,
+                      width: width, height: height)
+    }
+
+    /// Shows a strip's window in its place.
+    static func show(_ strip: Strip, nameForVoiceOver: String? = nil, view: some View) -> NSPanel? {
+        guard let screen = NSScreen.main else { return nil }
+        let panel = overlayWindow(place(of: strip, on: screen), nameForVoiceOver: nameForVoiceOver)
+        panel.contentView = NSHostingView(rootView: view)
+        panels[strip] = panel
+        panel.putOnScreen(takingKeyboard: false)
+        return panel
+    }
+
+    static func hide(_ strip: Strip) {
+        settling[strip]?.cancel()
+        settling[strip] = nil
+        panels[strip]?.orderOut(nil)
+        panels[strip] = nil
+        heights[strip] = nil
+        place()
+    }
+
+    private static func place(of strip: Strip, on screen: NSScreen) -> NSRect {
+        frame(of: strip, in: screen.visibleFrame, atTop: Preferences.shared.captionsAtTop,
+              heights: heights.filter { panels[$0.key]?.screen == screen })
+    }
+
+    /// Moves the strips to where they belong now.
+    static func place() {
+        for (strip, panel) in panels {
+            guard let screen = panel.screen ?? NSScreen.main else { continue }
+            let frame = place(of: strip, on: screen)
+            if panel.frame != frame { panel.setFrame(frame, display: true) }
+        }
+    }
+
+    /// The words of a strip are this tall now. The next strip makes room at once, and comes
+    /// back only when they have stayed shorter a while: not up and down at every phrase.
+    static func report(_ strip: Strip, height: CGFloat) {
+        settling[strip]?.cancel()
+        settling[strip] = nil
+        guard panels[strip] != nil, height != heights[strip] else { return }
+        if height > heights[strip] ?? 0 {
+            heights[strip] = height
+            // (Not while the window that reports it is being laid out.)
+            return DispatchQueue.main.async { place() }
+        }
+        let work = DispatchWorkItem {
+            guard panels[strip] != nil else { return }
+            heights[strip] = height
+            place()
+        }
+        settling[strip] = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: work)
+    }
+}
+
+/// A strip's words, at the end of its window that is nearest the edge of the screen.
+struct StripWords<Words: View>: View {
+    let strip: Strips.Strip
+    /// Given the height there is.
+    @ViewBuilder var words: (CGFloat) -> Words
+    @ObservedObject private var preferences = Preferences.shared
+
+    var body: some View {
+        GeometryReader { space in
+            VStack(spacing: 0) {
+                if !preferences.captionsAtTop { Spacer(minLength: 0) }
+                words(space.size.height)
+                    .background {
+                        GeometryReader { own in
+                            Color.clear
+                                .onAppear { Strips.report(strip, height: own.size.height) }
+                                .onChange(of: own.size.height) { _, height in Strips.report(strip, height: height) }
+                        }
+                    }
+                if preferences.captionsAtTop { Spacer(minLength: 0) }
+            }
+        }
+        .onChange(of: preferences.captionsAtTop) { Strips.place() }
+    }
+}
+
 // MARK: - Captions
 
 enum Captions {
@@ -57,25 +166,18 @@ enum Captions {
     static var isShowing: Bool { panel != nil }
 
     static func show() {
-        guard panel == nil, let screen = NSScreen.main else { return }
+        guard panel == nil, NSScreen.main != nil else { return }
         // Captions come from speech history, so it runs while they show. The user's own
         // "Keep speech history" is left as they set it: trying captions once used to
         // switch it on for good, without a word.
         SpeechHistory.shared.update(enabled: true)
-        let panel = overlayWindow(frame(in: screen.visibleFrame, atTop: Preferences.shared.captionsAtTop))
-        panel.contentView = NSHostingView(rootView: CaptionView())
-        panel.putOnScreen(takingKeyboard: false)
-        self.panel = panel
+        panel = Strips.show(.captions, view: CaptionView())
     }
 
     /// Where the strip's window goes: nine tenths of the screen's width and up to half
-    /// its height, at the bottom or the top. The window is clear and lets clicks through;
-    /// only the words have a background, and they take as much of it as they need.
+    /// its height, at the bottom or the top.
     static func frame(in visible: NSRect, atTop: Bool) -> NSRect {
-        let width = visible.width * 0.9
-        let height = visible.height / 2
-        return NSRect(x: visible.midX - width / 2, y: atTop ? visible.maxY - height - 20 : visible.minY + 20,
-                      width: width, height: height)
+        Strips.frame(of: .captions, in: visible, atTop: atTop, heights: [:])
     }
 
     /// How many lines of `textSize` fit in a strip `height` tall. The text keeps the size
@@ -87,14 +189,8 @@ enum Captions {
         return max(1, Int((height - 24) / (textSize * 1.25)))
     }
 
-    /// Moves the strip after the position setting changes.
-    static func place() {
-        guard let panel, let screen = panel.screen ?? NSScreen.main else { return }
-        panel.setFrame(frame(in: screen.visibleFrame, atTop: Preferences.shared.captionsAtTop), display: true)
-    }
-
     static func hide() {
-        panel?.orderOut(nil)
+        Strips.hide(.captions)
         panel = nil
         SpeechHistory.shared.update(enabled: Preferences.shared.speechHistory)
     }
@@ -105,22 +201,17 @@ private struct CaptionView: View {
     @ObservedObject var preferences = Preferences.shared
 
     var body: some View {
-        GeometryReader { space in
-            VStack {
-                if !preferences.captionsAtTop { Spacer(minLength: 0) }
-                Text(history.phrases.first?.text ?? String(localized: "Captions are on"))
-                    .font(.system(size: CGFloat(preferences.captionSize), weight: .semibold))
-                    .foregroundStyle(preferences.readingTheme.foreground)
-                    .lineLimit(Captions.lines(textSize: CGFloat(preferences.captionSize), height: space.size.height))
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity)
-                    .background(preferences.readingTheme.background.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
-                    .accessibilityHidden(true) // VoiceOver already said it.
-                if preferences.captionsAtTop { Spacer(minLength: 0) }
-            }
+        StripWords(strip: .captions) { height in
+            Text(history.phrases.first?.text ?? String(localized: "Captions are on"))
+                .font(.system(size: CGFloat(preferences.captionSize), weight: .semibold))
+                .foregroundStyle(preferences.readingTheme.foreground)
+                .lineLimit(Captions.lines(textSize: CGFloat(preferences.captionSize), height: height))
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .background(preferences.readingTheme.background.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityHidden(true) // VoiceOver already said it.
         }
-        .onChange(of: preferences.captionsAtTop) { Captions.place() }
     }
 }
 
@@ -142,32 +233,29 @@ enum SpokenWords {
     }
 
     static func show(_ text: String) {
-        guard !UnderTests.isOn, let screen = NSScreen.main else { return }
+        guard !UnderTests.isOn else { return }
         model.text = text
-        if panel == nil {
-            let width = min(screen.visibleFrame.width * 0.8, 1100)
-            // Above the large-print captions when those show, so neither covers the other.
-            let bottom = screen.visibleFrame.minY + (Captions.isShowing ? 280 : 20)
-            let panel = overlayWindow(NSRect(x: screen.visibleFrame.midX - width / 2, y: bottom, width: width, height: 220))
-            panel.contentView = NSHostingView(rootView: SpokenWordsView(model: model))
-            self.panel = panel
-        }
+        if panel == nil { panel = Strips.show(.words, view: SpokenWordsView(model: model)) }
         panel?.putOnScreen(takingKeyboard: false)
+        hide(after: seconds(for: text))
+    }
+
+    /// Takes the words away, once the voice has finished: a scanned page is spoken for
+    /// minutes, and its words were gone after half a minute.
+    private static func hide(after seconds: TimeInterval) {
         hiding?.cancel()
         let work = DispatchWorkItem {
-            MainActor.assumeIsolated {
-                panel?.orderOut(nil)
-                panel = nil
-            }
+            MainActor.assumeIsolated { Announcer.macVoiceIsSpeaking ? hide(after: 2) : hide() }
         }
         hiding = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds(for: text), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
     static func hide() {
         hiding?.cancel()
         hiding = nil
-        panel?.orderOut(nil)
+        guard panel != nil else { return }
+        Strips.hide(.words)
         panel = nil
     }
 }
@@ -181,13 +269,13 @@ private struct SpokenWordsView: View {
     @ObservedObject var preferences = Preferences.shared
 
     var body: some View {
-        VStack {
-            Spacer(minLength: 0)
+        // Half the caption size, and never small: these are sentences, not single phrases.
+        let size = max(20, CGFloat(preferences.captionSize) / 2)
+        StripWords(strip: .words) { height in
             Text(model.text)
-                // Half the caption size, and never small: these are sentences, not single phrases.
-                .font(.system(size: max(20, CGFloat(preferences.captionSize) / 2), weight: .semibold))
+                .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(preferences.readingTheme.foreground)
-                .lineLimit(6)
+                .lineLimit(Captions.lines(textSize: size, height: height))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 10)
@@ -204,6 +292,9 @@ enum FocusFrame {
     private static var panel: NSPanel?
     private static var timer: DispatchSourceTimer?
     private static var lastBounds: CGRect?
+    private static var lastFlash = Date.distantPast
+
+    static func mayFlash(last: Date, now: Date) -> Bool { now.timeIntervalSince(last) >= 0.5 }
 
     static var isShowing: Bool { panel != nil }
 
@@ -254,7 +345,9 @@ enum FocusFrame {
         lastBounds = bounds
         place(bounds)
         panel.putOnScreen(takingKeyboard: false)
-        if moved && Preferences.shared.focusFrameFlash {
+        // At most twice a second: with VO Right Arrow held down it was six or seven times.
+        if moved, Preferences.shared.focusFrameFlash, Self.mayFlash(last: lastFlash, now: Date()) {
+            lastFlash = Date()
             panel.alphaValue = 0.3
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.25
@@ -290,12 +383,14 @@ enum FocusFrame {
 
         private func color(_ choice: FrameColor) -> NSColor {
             switch choice {
-            case .yellow: .systemYellow
-            case .red: .systemRed
+            // Always the same, as the reading themes' yellow: the Mac's own get dark with
+            // Increase Contrast on, and hard to tell from the frame's dark outline.
+            case .yellow: NSColor(srgbRed: 1, green: 0.8, blue: 0, alpha: 1)
+            case .red: NSColor(srgbRed: 1, green: 0.23, blue: 0.19, alpha: 1)
             case .magenta: .magenta
             case .cyan: .cyan
-            case .green: .systemGreen
-            case .orange: .systemOrange
+            case .green: NSColor(srgbRed: 0.16, green: 0.8, blue: 0.25, alpha: 1)
+            case .orange: NSColor(srgbRed: 1, green: 0.58, blue: 0, alpha: 1)
             }
         }
     }

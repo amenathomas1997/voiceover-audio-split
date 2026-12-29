@@ -134,7 +134,7 @@ The main version is a menu bar app in [App/](App/), built with Xcode and distrib
 | Right Option + H | Opens Speech History: what VoiceOver said recently, newest first, to review and copy |
 | Right Option + C | Says what's on the clipboard: text, file names, or "An image" |
 | Right Option + F | Checks camera framing before a video call: whether your face is centered, at a good distance, and well lit |
-| Right Option + L | Layer: press the next key on its own to run its command. Slash lists the layer keys; Escape cancels. |
+| Right Option + L | Layer: press the next key on its own to run its command. It waits 20 seconds, or as long as you like (Settings, Keys). Slash lists the layer keys; Escape cancels. |
 | Right Option + I | Describes the image under the VoiceOver cursor, with the AI on your Mac or with Claude, and takes follow-up questions in the Assistant window (like JAWS Picture Smart AI) |
 | Right Option + A | Opens the Assistant to ask about using the Mac and VoiceOver (like FS Companion) |
 | Right Option + T | Text Checker: finds formatting problems in the clipboard text, each with its sentence, to step through with Command + Up and Down Arrow (like JAWS Text Analyzer) |

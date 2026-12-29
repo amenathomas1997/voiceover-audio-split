@@ -88,7 +88,7 @@ LIMITS = {
     "a menu or dialog that waits to be answered (runModal, popUp)": (
         re.compile(r"\.runModal\(\)|\.popUp\(positioning"),
         {"AccessiblePDF.swift": 2, "AppDelegate.swift": 2, "Braille.swift": 1, "DocumentCheck.swift": 1, "DocReader.swift": 1,
-         "Extend.swift": 3, "Diagnostics.swift": 1, "LessonsExtra.swift": 3, "Updater.swift": 1},
+         "Extend.swift": 4, "Diagnostics.swift": 1, "LessonsExtra.swift": 3, "Updater.swift": 1},
         "It must not be opened from a job of the main queue (DispatchQueue.main.async, a Task on "
         "the main actor): the main queue then stands still until it is closed. Open it from "
         "MainRunLoop.perform, or from a button or menu item.",

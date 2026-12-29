@@ -1478,6 +1478,26 @@ final class LessonRunner: ObservableObject {
         }
     }
 
+    /// The same, for words that wait until VoiceOver has said its own: how long that takes
+    /// isn't known beforehand, so it is looked at again. Not for ever.
+    private func advanceOnceSaid(after seconds: Double, waited: Double = 0) {
+        let thisSession = session
+        later(seconds) { [weak self] in
+            guard let self, self.session == thisSession else { return }
+            let left = Announcer.speakingUntil.timeIntervalSinceNow
+            if left > 0, waited < 12 { return self.advanceOnceSaid(after: left + 0.2, waited: waited + left + 0.2) }
+            self.index += 1
+            self.present()
+        }
+    }
+
+    /// Return after a right answer: on to the next step, without hearing the rest.
+    private func goOnNow() {
+        session += 1
+        index += 1
+        present()
+    }
+
     /// The answers to the question being asked, for their buttons; none at any other time.
     var questionOptions: [String] {
         guard presented, !answered, case .question(_, let options, _, _) = current?.kind else { return [] }
@@ -1766,7 +1786,7 @@ final class LessonRunner: ObservableObject {
             guard letterKeys, let choice = numbers[keyCode], choice < options.count,
                   Self.welcomeTakes(plain: plain, isNumber: true, onlyShift: onlyShift) else {
                 guard plain && keyCode == 36 else { return false }
-                DispatchQueue.main.async { if !self.answered { self.sayNothingToGoOnTo() } }
+                DispatchQueue.main.async { self.answered ? self.goOnNow() : self.sayNothingToGoOnTo() }
                 return true
             }
             DispatchQueue.main.async { self.choose(choice, of: options, answer: answer, why: why) }
@@ -1790,10 +1810,10 @@ final class LessonRunner: ObservableObject {
                     if case .mission(_, .yourWord, _) = step.kind {
                         Tones.play(.device)
                         self.say(Self.praise())
-                        self.advance(after: 2)
+                        self.advance(after: Self.wait(toSay: self.text, atLeast: 2))
                     } else {
                         self.say(String(localized: "Skipped."))
-                        self.advance(after: 1)
+                        self.advance(after: Self.wait(toSay: self.text, atLeast: 1))
                     }
                 }
                 // The looking had stopped (a task can take longer than a quarter of an hour):
@@ -1808,7 +1828,7 @@ final class LessonRunner: ObservableObject {
             return true
         case .practice(let task, let keys, let combo, _, let real):
             if plain && keyCode == 36 {
-                DispatchQueue.main.async { self.repeatCurrent() }
+                DispatchQueue.main.async { self.answered ? self.goOnNow() : self.repeatCurrent() }
                 return true
             }
             // Leaving is always allowed: switching apps, hiding, closing or quitting with
@@ -1857,13 +1877,15 @@ final class LessonRunner: ObservableObject {
         if real {
             // VoiceOver is saying the result; praise waits its turn after it.
             say(Self.praise(), waitForVoiceOver: true)
-            advance(after: 3.5)
+            advanceOnceSaid(after: 3.5)
         } else if onYourOwn {
+            // The next step waits for the end of this: after two and a half seconds it cut
+            // off the keys and the task of all eighty-three steps. (Return goes on sooner.)
             say(Self.praise() + " " + String(localized: "\(keys): \(task)."))
-            advance(after: 2.5)
+            advance(after: Self.wait(toSay: text, atLeast: 2.5))
         } else {
             say(Self.praise())
-            advance(after: 1.2)
+            advance(after: Self.wait(toSay: text, atLeast: 1.2))
         }
     }
 
@@ -1877,7 +1899,7 @@ final class LessonRunner: ObservableObject {
             // No second tries against the clock: hear the keys and keep going.
             answered = true
             say(keys)
-            return advance(after: 1.5)
+            return advance(after: Self.wait(toSay: text, atLeast: 1.5))
         }
         guard onYourOwn else {
             // With a trainer: just what happened. The trainer explains, or H gives a hint.
@@ -2033,6 +2055,12 @@ enum Glossary {
         (String(localized: "Item chooser"), String(localized: "A searchable list of everything in the window, opened with VO I.")),
         (String(localized: "Verbosity"), String(localized: "How much VoiceOver says about each item, such as its type and hints. Changed with VO V or in VoiceOver Utility.")),
         (String(localized: "Menu extras"), String(localized: "The icons at the right of the menu bar, such as Wi-Fi, sound and battery. VO M twice goes there.")),
+        // Not from the lessons: short forms met elsewhere in the app.
+        (String(localized: "Decibel (dB)"), String(localized: "The measure of loudness. 3 decibels more is a little louder, and 10 sound about twice as loud.")),
+        (String(localized: "OCR"), String(localized: "Optical character recognition: reading the words in a picture. Screen OCR does it with a picture of the screen.")),
+        (String(localized: "BRF"), String(localized: "Braille ready format: a file of braille, for an embosser or a notetaker.")),
+        (String(localized: "RSS feed"), String(localized: "A web address where a news site lists its newest articles, for apps such as the Audio Hub to fetch.")),
+        (String(localized: "API key"), String(localized: "A secret code that lets an app use a service in your name. Here, it lets the assistant use Claude.")),
     ]
 }
 
@@ -2057,7 +2085,7 @@ struct LessonsView: View {
                     // Every choice written out: in a menu, each one was cut short after a few words.
                     .pickerStyle(.radioGroup)
                     Toggle(String(localized: "Steer lessons with single letters and numbers"), isOn: $preferences.lessonLetterKeys)
-                        .accessibilityHint(String(localized: "R repeats, B goes back, H gives a hint, S skips, and 1 to 4 answer. Turn this off if stray keys or dictation steer a lesson by mistake; the buttons do the same."))
+                        .shownHint(String(localized: "R repeats, B goes back, H gives a hint, S skips, and 1 to 4 answer. Turn this off if stray keys or dictation steer a lesson by mistake; the buttons do the same."))
                     if runner.phase == .done { Text(runner.text) }
                 }
                 StudentsSection()
@@ -2077,7 +2105,7 @@ struct LessonsView: View {
                         ForEach(level.lessons) { lesson in
                             let done = progress.done.contains(lesson.id)
                             Button(done ? String(localized: "\(lesson.title), done") : lesson.title) { runner.start(lesson) }
-                                .accessibilityHint(lesson.summary)
+                                .shownHint(lesson.summary)
                         }
                     }
                 }
@@ -2085,7 +2113,7 @@ struct LessonsView: View {
                 Section(String(localized: "Keep practicing")) {
                     let due = LessonSchedule.due(in: progress.schedule).count
                     Button(String(localized: "Daily Practice (\(due) due)")) { runner.start(Lesson.daily) }
-                        .accessibilityHint(String(localized: "Keys come back for practice on a schedule: soon after a miss, and less often once you know them."))
+                        .shownHint(String(localized: "Keys come back for practice on a schedule: soon after a miss, and less often once you know them."))
                     Button(progress.challengeBest > 0
                            ? String(localized: "One-Minute Challenge (best \(progress.challengeBest))")
                            : String(localized: "One-Minute Challenge")) { runner.start(Lesson.challenge) }

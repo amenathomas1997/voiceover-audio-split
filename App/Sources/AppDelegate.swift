@@ -1163,7 +1163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !UserDefaults.standard.bool(forKey: "_HIHideMenuBar") else { return }
         let visible = statusItemIsVisible
         log("Menu bar icon visible: \(visible), at \(statusItem?.button?.window?.frame ?? .zero)")
-        guard !visible, !saidIconHidden else { return }
+        guard !visible, !saidIconHidden, preferences.announceAppTrouble else { return }
         guard confirming else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkStatusItemVisible(confirming: true) }
             return
@@ -1175,6 +1175,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Announcer.say(String(localized: "The VoiceOver Audio Split icon can't be seen in the menu bar right now. The app is running: choose a key for Open the Menu in Settings, Keys."))
         }
     }
+
+    var paletteIsOpen: Bool { paletteWindow?.isVisible ?? false }
 
     /// Shows the app's menu where the pointer is, for the menu shortcut. Works
     /// even when the menu bar item is hidden behind the notch or a full menu bar.

@@ -889,7 +889,7 @@ struct CustomLessonsSection: View {
                     Button(done ? String(localized: "\(custom.lesson.title), done") : custom.lesson.title) {
                         LessonRunner.shared.start(custom.lesson)
                     }
-                    .accessibilityHint(custom.lesson.summary)
+                    .shownHint(custom.lesson.summary)
                     Spacer()
                     Button(String(localized: "Remove")) { removing = custom }
                         .accessibilityLabel(String(localized: "Remove \(custom.lesson.title)"))

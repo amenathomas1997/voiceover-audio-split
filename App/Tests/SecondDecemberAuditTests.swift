@@ -3,6 +3,7 @@
 
 import CoreText
 import PDFKit
+import SwiftUI
 import XCTest
 @testable import VoiceOverAudioSplit
 
@@ -853,6 +854,19 @@ final class SecondAuditLessonTests: XCTestCase {
         }
     }
 
+    /// Return after a right answer goes on at once: it repeated the step, and there was no
+    /// way past the praise.
+    func testReturnAfterARightAnswerGoesOn() {
+        runner.start(lesson([question, .say("The next step.")]))
+        timeGoesBy()
+        XCTAssertTrue(press(18))
+        XCTAssertEqual(runner.stepNumber, 1)
+        XCTAssertTrue(press(36))
+        XCTAssertEqual(runner.stepNumber, 2)
+        timeGoesBy()
+        XCTAssertEqual(runner.stepNumber, 2, "the wait that was under way doesn't go on once more")
+    }
+
     // MARK: Lessons of one's own
 
     /// A name before the lesson's own had become free, and the corrected lesson was taken
@@ -888,5 +902,210 @@ final class SecondAuditLessonTests: XCTestCase {
         var lessonSchedule: [String: [Double]] = [:]
         var lessonChallengeBest = 0
         var typingBest: [String: Int] = [:]
+    }
+}
+
+/// What the check against WCAG 2.2, up to level AAA, found in the windows and in what is said.
+@MainActor
+final class SecondAuditAccessTests: XCTestCase {
+    // MARK: Keys
+
+    /// Every command has one place in the lists, or it could be given no key in Settings.
+    func testEveryCommandIsInOneGroup() {
+        let listed = CommandGroup.allCases.flatMap(\.commands)
+        XCTAssertEqual(listed.count, Set(listed).count, "none twice")
+        XCTAssertEqual(Set(listed), Set(Command.allCases))
+    }
+
+    /// The setup guide names the keys that are set, not the ones on a US keyboard.
+    func testTheGuideNamesTheKeysThatAreSet() throws {
+        let line = try XCTUnwrap(CommandGroup.speech.keyLine { $0 == .silence ? Key.named(46) : nil })
+        let name = try XCTUnwrap(Key.named(46)).name
+        XCTAssertEqual(line, "\(CommandGroup.speech.title). \(name): \(Command.silence.title).")
+        XCTAssertNil(CommandGroup.speech.keyLine { _ in nil }, "a group without keys has no line")
+    }
+
+    func testTheLayerKeyGivesTime() {
+        let now = Date()
+        XCTAssertEqual(Hotkeys.layerEnds(waits: false, from: now).timeIntervalSince(now), 20, accuracy: 0.01)
+        XCTAssertEqual(Hotkeys.layerEnds(waits: true, from: now), .distantFuture)
+    }
+
+    func testVoiceOverCommandsAreGroupedInOrder() {
+        let groups = VoiceOverCommands.grouped(VoiceOverCommands.all)
+        XCTAssertEqual(groups.map(\.group).count, Set(groups.map(\.group)).count)
+        XCTAssertEqual(groups.reduce(0) { $0 + $1.commands.count }, VoiceOverCommands.all.count)
+        XCTAssertEqual(groups.first?.commands.first, VoiceOverCommands.all.first)
+    }
+
+    // MARK: Doc Reader
+
+    /// Read from beginning to end, whatever the size, the line being read is in the window.
+    func testTheLineBeingReadStaysInTheWindow() {
+        for (lines, line, view) in [(40, 48.0, 440.0), (40, 144.0, 440.0), (3, 48.0, 440.0), (9, 48.0, 440.0), (200, 30.0, 900.0)] {
+            let height = Double(lines) * line, last = max(0, height - view)
+            var top: CGFloat?, moves = 0
+            for number in 0..<lines {
+                let y = Double(number) * line
+                if let new = ReaderLines.top(for: y, line: line, height: height, view: view, from: top) {
+                    top = new
+                    moves += 1
+                }
+                let began = Double(top ?? -1)
+                XCTAssertTrue((0...last).contains(began), "\(lines) lines, line \(number): \(began)")
+                XCTAssertTrue(y >= began && y + line <= began + view, "\(lines) lines, line \(number)")
+            }
+            XCTAssertLessThan(moves, max(2, lines), "not at every line")
+        }
+        // Scrolled by hand meanwhile: left alone while the line is where it was put.
+        XCTAssertNil(ReaderLines.top(for: 100, line: 48, height: 2000, view: 440, from: 50))
+    }
+
+    func testLinesBeginWhereTheTextWraps() {
+        let text = String(repeating: "word ", count: 200)
+        let starts = ReaderLines.starts(of: text, size: 32, width: 592)
+        XCTAssertGreaterThan(starts.count, 10)
+        XCTAssertEqual(starts, starts.sorted())
+        XCTAssertEqual(starts.first, 0)
+        XCTAssertLessThan(starts.count, ReaderLines.starts(of: text, size: 64, width: 592).count)
+        XCTAssertEqual(ReaderLines.starts(of: "", size: 32, width: 592), [0])
+    }
+
+    /// One and a half lines apart at every size, and paragraphs one and a half times that.
+    func testLineSpacingFollowsTheSize() {
+        for size in [14.0, 32, 64, 96] as [CGFloat] {
+            let pitch = ReaderLines.pitch(size: size, percent: 150)
+            XCTAssertEqual(pitch, size * 1.5, accuracy: 0.01)
+            XCTAssertEqual(ReaderLines.paragraphGap(size: size, percent: 150) + ReaderLines.natural(size), pitch * 1.5, accuracy: 0.01)
+            XCTAssertGreaterThanOrEqual(ReaderLines.pitch(size: size, percent: 100), ReaderLines.natural(size), "lines never overlap")
+        }
+        // What was chosen in points becomes the nearest share.
+        XCTAssertEqual(Preferences.linePercent(points: 10, size: 32), 150)
+        XCTAssertEqual(Preferences.linePercent(points: 0, size: 32), 125)
+        XCTAssertEqual(Preferences.linePercent(points: 40, size: 14), 250)
+        XCTAssertEqual(Preferences.linePercent(points: 10, size: 0), 150, "a damaged file")
+    }
+
+    /// Next Sentence moved the place without a word when nothing was being read.
+    func testSteppingWithoutReadingSaysWhereItLands() {
+        let reader = DocReaderModel()
+        reader.load("The first sentence is here. The second one follows it.\n\nAnother paragraph begins now. And it ends.")
+        reader.step(sentences: 1)
+        XCTAssertEqual(Announcer.lastText, "The second one follows it.")
+        XCTAssertGreaterThan(reader.highlight?.length ?? 0, 10, "and it is marked")
+        reader.step(paragraphs: 1)
+        XCTAssertEqual(Announcer.lastText, "Another paragraph begins now.")
+        reader.step(paragraphs: 1)
+        XCTAssertEqual(Announcer.lastText, String(localized: "No more"))
+    }
+
+    func testATextInAnotherLanguageIsKnown() {
+        let reader = DocReaderModel()
+        let french = "Le petit chat dort sur le canapé pendant que la pluie tombe doucement dehors. Il rêve de souris et de poissons."
+        reader.load(french)
+        XCTAssertEqual(reader.language, DocReaderModel.otherLanguage(of: french, system: Locale.preferredLanguages.first ?? "en"))
+        XCTAssertEqual(DocReaderModel.otherLanguage(of: french, system: "en-US"), "fr")
+    }
+
+    // MARK: For the eye
+
+    /// Seven to one, in every appearance of the Mac: with Increase Contrast the yellow turned brown.
+    func testReadingThemesKeepTheirContrast() throws {
+        func brightness(_ color: Color, _ appearance: NSAppearance) throws -> Double {
+            var parts: [Double] = []
+            appearance.performAsCurrentDrawingAppearance {
+                if let color = NSColor(color).usingColorSpace(.sRGB) { parts = [color.redComponent, color.greenComponent, color.blueComponent].map(Double.init) }
+            }
+            XCTAssertEqual(parts.count, 3)
+            let linear = parts.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+        }
+        for name in [NSAppearance.Name.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua] {
+            let appearance = try XCTUnwrap(NSAppearance(named: name))
+            for theme in ReadingTheme.allCases {
+                let two = try [brightness(theme.foreground, appearance), brightness(theme.background, appearance)].sorted()
+                XCTAssertGreaterThan((two[1] + 0.05) / (two[0] + 0.05), 7, "\(theme) in \(name.rawValue)")
+            }
+        }
+    }
+
+    /// The strips of words never lie on each other, at the bottom or the top.
+    func testStripsDoNotCoverEachOther() {
+        let screen = NSRect(x: 0, y: 40, width: 1512, height: 900)
+        for (captions, call) in [(74.0, 74.0), (264.0, 264.0), (430.0, 340.0)] as [(CGFloat, CGFloat)] {
+            let heights: [Strips.Strip: CGFloat] = [.captions: captions, .call: call]
+            for atTop in [false, true] {
+                let callFrame = Strips.frame(of: .call, in: screen, atTop: atTop, heights: heights)
+                let words = Strips.frame(of: .words, in: screen, atTop: atTop, heights: heights)
+                if atTop {
+                    XCTAssertLessThan(callFrame.maxY, screen.maxY - 20 - captions)
+                    XCTAssertLessThan(words.maxY, callFrame.maxY - call)
+                } else {
+                    XCTAssertGreaterThan(callFrame.minY, screen.minY + 20 + captions)
+                    XCTAssertGreaterThan(words.minY, callFrame.minY + call)
+                }
+                XCTAssertGreaterThanOrEqual(words.height, 120, "room for a line")
+            }
+        }
+        // Alone, each is at the edge.
+        XCTAssertEqual(Strips.frame(of: .words, in: screen, atTop: false, heights: [:]).minY, 60)
+    }
+
+    func testTheFocusFrameFlashesAtMostTwiceASecond() {
+        let now = Date()
+        XCTAssertFalse(FocusFrame.mayFlash(last: now.addingTimeInterval(-0.3), now: now))
+        XCTAssertTrue(FocusFrame.mayFlash(last: now.addingTimeInterval(-0.6), now: now))
+        XCTAssertTrue(FocusFrame.mayFlash(last: .distantPast, now: now))
+    }
+
+    // MARK: Nothing lost at one press
+
+    func testDescribingAPictureKeepsWhatWasSaid() {
+        let assistant = AssistantModel()
+        assistant.turns = [AssistantTurn(fromUser: true, text: "How do I open the Dock?")]
+        assistant.newConversation(keepingWhatIsShown: true)
+        XCTAssertEqual(assistant.turns.count, 1)
+        assistant.newConversation()
+        XCTAssertTrue(assistant.turns.isEmpty)
+    }
+
+    func testAPresetInUseIsKnown() throws {
+        let preferences = Preferences.shared
+        let before = (preferences.presets, preferences.appPresets, preferences.sitePresets, preferences.otherAppsPreset)
+        defer { (preferences.presets, preferences.appPresets, preferences.sitePresets, preferences.otherAppsPreset) = before }
+        preferences.presets = Preset.defaults
+        (preferences.appPresets, preferences.sitePresets, preferences.otherAppsPreset) = ([:], [:], "")
+        let preset = try XCTUnwrap(preferences.presets.first)
+        XCTAssertFalse(preferences.isUsed(preset))
+        preferences.sitePresets = ["example.com": preset.id.uuidString]
+        XCTAssertTrue(preferences.isUsed(preset))
+        preferences.sitePresets = [:]
+        preferences.otherAppsPreset = preset.id.uuidString
+        XCTAssertTrue(preferences.isUsed(preset))
+    }
+
+    // MARK: Practice and the tutorial
+
+    func testPracticeSaysTheTaskAgain() throws {
+        let granted = Hotkeys.KeysPermission.isGranted
+        Hotkeys.KeysPermission.isGranted = { true }
+        let practice = PracticeModel.shared
+        defer {
+            practice.stop()
+            Hotkeys.KeysPermission.isGranted = granted
+        }
+        practice.start()
+        practice.current = try XCTUnwrap(Drill.all.first)
+        Announcer.say("Something else")
+        practice.sayAgain()
+        XCTAssertTrue(Announcer.lastText.contains(Drill.all[0].task), Announcer.lastText)
+    }
+
+    /// What speaks on a clock of its own waits until the last words have been said.
+    func testAnAnnouncementIsKnownToBeUnderWay() {
+        Announcer.say("These are quite a few words that take some seconds to say.")
+        XCTAssertTrue(Announcer.isStillSpeaking)
+        Announcer.stop()
+        XCTAssertFalse(Announcer.isStillSpeaking)
     }
 }

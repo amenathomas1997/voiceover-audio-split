@@ -122,6 +122,8 @@ final class ScreenWatch {
                 guard Date().timeIntervalSince(began) < Self.limit else {
                     return stop(saying: String(localized: "Stopped watching the window after 15 minutes. Use the command again to carry on."))
                 }
+                // Not over the lines it is still saying: what is new by then is said next.
+                guard !Announcer.isStillSpeaking else { continue }
                 // A look that fails (the screen locked, the window on another desktop) is
                 // skipped; three in a row and it stops.
                 guard let capture = try? await ScreenPicture.windowCapture(windowID) else {

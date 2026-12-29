@@ -9,12 +9,59 @@ import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+extension Color {
+    /// The yellow of the reading themes, always the same. The Mac's own turns brown with
+    /// Increase Contrast on, for white backgrounds: on black that was 4 to 1, where this
+    /// has nearly 14.
+    static let readingYellow = Color(red: 1, green: 0.8, blue: 0)
+}
+
+/// Where the lines of a paragraph in the Doc Reader are, and how far apart.
+enum ReaderLines {
+    /// From the top of one line to the top of the next, at `percent` of the text's size.
+    /// Never closer together than the letters are tall.
+    static func pitch(size: CGFloat, percent: Int) -> CGFloat { max(natural(size), size * CGFloat(percent) / 100) }
+
+    static func natural(_ size: CGFloat) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: size)
+        return font.ascender - font.descender + font.leading
+    }
+
+    /// Between two paragraphs: one and a half times what is between two lines.
+    static func paragraphGap(size: CGFloat, percent: Int) -> CGFloat {
+        1.5 * pitch(size: size, percent: percent) - natural(size)
+    }
+
+    /// Where each line of `text` begins, when it is `width` wide.
+    static func starts(of text: String, size: CGFloat, width: CGFloat) -> [Int] {
+        let setter = CTTypesetterCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: size)]))
+        let length = (text as NSString).length
+        var starts: [Int] = [], at = 0
+        while at < length {
+            starts.append(at)
+            at += max(1, CTTypesetterSuggestLineBreak(setter, at, Double(max(width, size))))
+        }
+        return starts.isEmpty ? [0] : starts
+    }
+
+    /// How far down in a paragraph the window should begin, so that the line at `y` and the
+    /// next are seen; nil when they are already. `top` is where it began last, nil for a
+    /// paragraph it has not been at. It used to go to the middle of the paragraph at each
+    /// word: of one taller than the window, the beginning and the end were never shown
+    /// while they were read, and scrolling by hand was undone a word later.
+    static func top(for y: CGFloat, line: CGFloat, height: CGFloat, view: CGFloat, from top: CGFloat?) -> CGFloat? {
+        let last = max(0, height - view)
+        if let top, y >= top, y + 2 * line <= top + view || top >= last { return nil }
+        return min(max(0, y - view / 4), last)
+    }
+}
+
 extension ReadingTheme {
     var foreground: Color {
         switch self {
         case .blackOnWhite, .blackOnYellow: .black
         case .whiteOnBlack: .white
-        case .yellowOnBlack: .yellow
+        case .yellowOnBlack: .readingYellow
         }
     }
 
@@ -22,7 +69,7 @@ extension ReadingTheme {
         switch self {
         case .blackOnWhite: .white
         case .whiteOnBlack, .yellowOnBlack: .black
-        case .blackOnYellow: .yellow
+        case .blackOnYellow: .readingYellow
         }
     }
 
@@ -80,6 +127,9 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     @Published private(set) var highlight: NSRange?
     @Published private(set) var speaking = false
     @Published private(set) var paused = false
+    /// The text's language, when it is another than the Mac's own: for the voice that reads
+    /// it, and marked in the text, so that VoiceOver reads it with one of that language too.
+    @Published private(set) var language: String?
     /// True while a file, or a long text, is being read off the main thread.
     @Published private(set) var loading = false
 
@@ -139,6 +189,7 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         layout = newLayout
         position = 0
         highlight = nil
+        language = Self.otherLanguage(of: newText, system: Locale.preferredLanguages.first ?? "en")
     }
 
     func loadClipboard() {
@@ -244,7 +295,7 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         let utterance = Announcer.utterance(ns.substring(from: offset)) // Under the volume limit.
         // A document in another language is read by a voice for that language, not by
         // the system's voice with the wrong pronunciation.
-        if let language = Self.otherLanguage(of: text, system: Locale.preferredLanguages.first ?? "en"),
+        if let language,
            let voice = AVSpeechSynthesisVoice(language: language) {
             utterance.voice = voice
         }
@@ -265,13 +316,23 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
     func step(sentences delta: Int) { jump(TextLayout.step(layout.sentences, from: position, by: delta)) }
     func step(paragraphs delta: Int) { jump(TextLayout.step(layout.paragraphs, from: position, by: delta)) }
 
+    /// The sentence at a place, to say and to mark when Next or Previous lands on it.
+    func sentence(at offset: Int) -> NSRange {
+        layout.sentences.first { NSLocationInRange(offset, $0) } ?? NSRange(location: offset, length: 0)
+    }
+
     private func jump(_ offset: Int?) {
         guard let offset else { return Announcer.say(String(localized: "No more")) }
         position = offset
         if speaking && !paused { return play(from: offset) }
         // Paused: Read goes on from the new place, not from where it was paused.
         if paused { stop() }
-        highlight = NSRange(location: offset, length: 0)
+        // Said and marked: the place moved without a word or a sign, so there was no
+        // telling that the button had worked, nor where Read would begin.
+        let landed = sentence(at: offset)
+        highlight = landed
+        let words = (text as NSString).substring(with: landed).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !words.isEmpty { Announcer.say(words) }
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString range: NSRange,
@@ -295,13 +356,21 @@ struct DocReaderView: View {
     @ObservedObject var model = DocReaderModel.shared
     @ObservedObject var preferences = Preferences.shared
     @State private var choosingFile = false
+    /// The paragraph shown last, its lines, and how far down in it the window began.
+    @State private var following: (index: Int, starts: [Int], width: CGFloat, size: CGFloat, top: CGFloat)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var size: CGFloat { CGFloat(preferences.readerFontSize) }
+    private var pitch: CGFloat { ReaderLines.pitch(size: size, percent: preferences.readerLinePercent) }
+    private static let margin: CGFloat = 24
 
     var body: some View {
         VStack(spacing: 0) {
             controls.padding(10)
+            GeometryReader { space in
             ScrollViewReader { scroll in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: CGFloat(preferences.readerLineSpacing) * 2) {
+                    LazyVStack(alignment: .leading, spacing: ReaderLines.paragraphGap(size: size, percent: preferences.readerLinePercent)) {
                         if model.loading {
                             Text(String(localized: "Opening…"))
                                 .font(.system(size: CGFloat(preferences.readerFontSize)))
@@ -312,19 +381,24 @@ struct DocReaderView: View {
                         ForEach(Array(model.layout.paragraphs.enumerated()), id: \.offset) { index, range in
                             Text(paragraph(range))
                                 .font(.system(size: CGFloat(preferences.readerFontSize)))
-                                .lineSpacing(CGFloat(preferences.readerLineSpacing))
+                                .lineSpacing(pitch - ReaderLines.natural(size))
+                                // About eighty letters a line at most: the eye finds the next one.
+                                .frame(maxWidth: size * 40, alignment: .leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .id(index)
                         }
                     }
-                    .padding(24)
+                    .padding(Self.margin)
                 }
                 .onChange(of: model.highlight) { _, highlight in
-                    guard let highlight,
-                          let index = model.layout.paragraphs.lastIndex(where: { $0.location <= highlight.location })
-                    else { return }
-                    withAnimation { scroll.scrollTo(index, anchor: .center) }
+                    if let highlight { follow(highlight.location, in: space.size, scroll) }
                 }
+                // Another text has other lines, and begins at its beginning.
+                .onChange(of: model.text) {
+                    following = nil
+                    scroll.scrollTo(0, anchor: .top)
+                }
+            }
             }
             .foregroundStyle(preferences.readingTheme.foreground)
             .background(preferences.readingTheme.background)
@@ -338,6 +412,25 @@ struct DocReaderView: View {
         // running. It used to go on to the end of the document over VoiceOver, with no
         // key or menu item to stop it short of opening Doc Reader again.
         .onDisappear { model.stop() }
+    }
+
+    /// Keeps the line being read in the window, and what follows it.
+    private func follow(_ offset: Int, in view: CGSize, _ scroll: ScrollViewProxy) {
+        guard let index = model.layout.paragraphs.lastIndex(where: { $0.location <= offset }) else { return }
+        let paragraph = model.layout.paragraphs[index]
+        let width = min(view.width - 2 * Self.margin, size * 40)
+        var starts = following?.starts ?? [], top = following?.top
+        if following?.index != index || following?.width != width || following?.size != size {
+            starts = ReaderLines.starts(of: (model.text as NSString).substring(with: paragraph), size: size, width: width)
+            top = nil
+        }
+        let line = starts.lastIndex { $0 <= offset - paragraph.location } ?? 0
+        let height = CGFloat(starts.count) * pitch
+        guard let new = ReaderLines.top(for: CGFloat(line) * pitch, line: pitch, height: height, view: view.height, from: top) else { return }
+        following = (index, starts, width, size, new)
+        // The point this far down in the paragraph goes to the point this far down in the window.
+        let anchor = height > view.height ? UnitPoint(x: 0.5, y: new / (height - view.height)) : .center
+        if reduceMotion { scroll.scrollTo(index, anchor: anchor) } else { withAnimation { scroll.scrollTo(index, anchor: anchor) } }
     }
 
     /// As many rows as the names need. (In one row the ten controls need about 1100 points
@@ -389,7 +482,13 @@ struct DocReaderView: View {
                     ForEach(ReadingTheme.allCases) { Text($0.title).tag($0) }
                 }
                 Stepper(String(localized: "Text size: \(preferences.readerFontSize)"), value: $preferences.readerFontSize, in: 14...96, step: 4)
-                Stepper(String(localized: "Line spacing: \(preferences.readerLineSpacing)"), value: $preferences.readerLineSpacing, in: 0...40, step: 2)
+                // A share of the text's size. As a number of points, what was right for small
+                // letters was too tight for large ones.
+                Picker(String(localized: "Line spacing"), selection: $preferences.readerLinePercent) {
+                    ForEach(Preferences.linePercents, id: \.self) { percent in
+                        Text((Double(percent) / 100).formatted()).tag(percent)
+                    }
+                }
             }
             .fixedSize()
             NamedSlider(name: String(localized: "Reading speed"), value: $preferences.readerRate, range: 0.1...0.9)
@@ -400,6 +499,7 @@ struct DocReaderView: View {
     private func paragraph(_ range: NSRange) -> AttributedString {
         let string = (model.text as NSString).substring(with: range)
         var attributed = AttributedString(string)
+        if let language = model.language { attributed.languageIdentifier = language }
         guard let highlight = model.highlight, highlight.length > 0,
               NSLocationInRange(highlight.location, range) else { return attributed }
         let local = NSRange(location: highlight.location - range.location,

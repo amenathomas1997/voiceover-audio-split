@@ -76,22 +76,14 @@ struct SetupGuideView: View {
 
             Section(String(localized: "Shortcuts")) {
                 Text(String(localized: "Hold \(Preferences.shared.modifier.title) and press:"))
-                Text(String(localized: "Left Arrow or Right Arrow: put speech in that ear. Press again to turn the split off."))
-                Text(String(localized: "Up Arrow: speech louder. Down Arrow: other sounds louder."))
-                Text(String(localized: "Space: hear what is on."))
-                Text(String(localized: "M: open the VoiceOver Audio Split menu, with every command and Settings."))
-                Text(String(localized: "Q: quiet everything but VoiceOver. W: hear which apps are playing."))
-                Text(String(localized: "Equals and minus: the app in front louder or quieter. Zero: mute it."))
-                Text(String(localized: "D: next output device. X: mute the microphone. 1 to 9: presets."))
-                Text(String(localized: "S: silence VoiceOver. R: read the item under the VoiceOver cursor. H: speech history."))
-                Text(String(localized: "C: hear the clipboard. F: check camera framing for video calls."))
-                Text(String(localized: "L: layer. After it, press any of these keys on its own. Slash lists them; Escape cancels."))
-                Text(String(localized: "I: describe the image under the VoiceOver cursor. A: ask the assistant. These use the AI on this Mac (macOS 27 with Apple Intelligence), or Claude with your Anthropic API key in Settings."))
-                Text(String(localized: "T: analyze clipboard text. G: Research It. B: system status."))
-                Text(String(localized: "O: Doc Reader. N: Scan and Read. U: large-print captions. Y: focus frame. P: audio hub. J: play or pause the audio hub."))
-                Text(String(localized: "K: restart VoiceOver. E: compare text, once with the original copied and again with the new version. V: find a VoiceOver command. Comma: report a bug to Apple."))
-                Text(String(localized: "Z: read the text in the front window, such as a shared screen. Left Bracket: describe what's happening in a video. Semicolon: microphone check. Period: open the latest download. Right Bracket: identify a color with the camera. Backslash: light detector."))
-                Text(String(localized: "Return: the command palette, to search and run any command. Grave Accent: input help, to hear what keys do. Apostrophe: translate the clipboard. The tutorial in the menu lets you practice."))
+                // By the keys chosen and the keyboard in use: written out, the letters were a
+                // US keyboard's, and on a French one "M" is Microphone Check.
+                ForEach(CommandGroup.allCases) { group in
+                    if let keys = group.keyLine() { Text(keys) }
+                }
+                Text(String(localized: "1 to 9: presets."))
+                Text(String(localized: "After the layer key, any of these keys works on its own. Slash lists them; Escape cancels."))
+                Text(String(localized: "Describing images and asking the assistant use the AI on this Mac (macOS 27 with Apple Intelligence), or Claude with your Anthropic API key in Settings."))
                 Text(String(localized: "Every key can be changed in Settings, under Command keys."))
                 Text(String(localized: "The same menu is also in the menu bar as a headphones icon, if there is room for it. Opening the app again from Spotlight or Finder opens Settings."))
             }

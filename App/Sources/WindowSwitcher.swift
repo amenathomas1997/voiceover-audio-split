@@ -140,6 +140,9 @@ final class WindowSwitcherModel: ObservableObject {
         generation += 1
         let current = generation
         loading = true
+        // Not the list of the last visit: what was typed was answered from it, and Return
+        // then went to the first window of the new one.
+        entries = []
         queue.async { [weak self] in
             let found = WindowSwitcher.windows()
             DispatchQueue.main.async {
@@ -170,6 +173,8 @@ struct WindowSwitcherView: View {
     @State private var query = ""
     @State private var selection: WindowEntry.ID?
     @State private var speaker = SearchResultSpeaker()
+    /// Set by Refresh, and by an answer that the windows are still being looked for.
+    @State private var owesTheCount = false
     @FocusState private var searchFocused: Bool
 
     private var results: [WindowEntry] { WindowSwitcher.filter(model.entries, query: query) }
@@ -201,6 +206,7 @@ struct WindowSwitcherView: View {
                         switchTo(entry)
                     } else {
                         speaker.cancel()
+                        owesTheCount = model.loading
                         Announcer.say(summary)
                     }
                 }
@@ -217,7 +223,10 @@ struct WindowSwitcherView: View {
                 Button(String(localized: "Switch to selected")) { switchTo(results.first { $0.id == selection }) }
                     .disabled(selection == nil)
                 Spacer()
-                Button(String(localized: "Refresh")) { model.reload() }
+                Button(String(localized: "Refresh")) {
+                    owesTheCount = true
+                    model.reload()
+                }
             }
         }
         .padding()
@@ -231,6 +240,12 @@ struct WindowSwitcherView: View {
         .onChange(of: query) {
             selection = nil // Return switches to the first, as is said.
             guard !query.isEmpty else { return speaker.cancel() }
+            speaker.say(spokenSummary)
+        }
+        .onChange(of: model.loading) { _, loading in
+            // The new list is there: said when something was typed or asked meanwhile.
+            guard !loading, owesTheCount || !query.isEmpty else { return }
+            owesTheCount = false
             speaker.say(spokenSummary)
         }
         .onDisappear { speaker.cancel() }

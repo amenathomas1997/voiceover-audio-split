@@ -293,6 +293,10 @@ private struct TranslateContent: View {
     @ObservedObject var model = TranslateModel.shared
     @ObservedObject var preferences = Preferences.shared
     @State private var configuration: TranslationSession.Configuration?
+    /// The language asked for last, and the one the translation shown is in. (Marked with
+    /// the choice in the menu, a Spanish text was read by a French voice once French was chosen.)
+    @State private var asked = ""
+    @State private var resultLanguage = ""
 
     var body: some View {
         Form {
@@ -312,7 +316,7 @@ private struct TranslateContent: View {
             if !model.status.isEmpty { Text(model.status) }
             if !model.result.isEmpty {
                 Section(String(localized: "Translation")) {
-                    Text(TranslateModel.marked(model.result, language: preferences.translateTarget)).textSelection(.enabled)
+                    Text(TranslateModel.marked(model.result, language: resultLanguage)).textSelection(.enabled)
                     Button(String(localized: "Copy Translation")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(model.result, forType: .string)
@@ -327,15 +331,17 @@ private struct TranslateContent: View {
         .frame(width: 560, height: 480)
         .onChange(of: model.request) {
             // A new configuration (or invalidating the same one) runs the translation task again.
-            let target = Locale.Language(identifier: preferences.translateTarget)
+            asked = preferences.translateTarget
+            let target = Locale.Language(identifier: asked)
             if configuration?.target == target { configuration?.invalidate() }
             else { configuration = TranslationSession.Configuration(source: nil, target: target) }
         }
         .translationTask(configuration) { session in
-            let text = model.source
+            let text = model.source, language = asked
             do {
                 let response = try await session.translate(text)
                 await MainActor.run {
+                    resultLanguage = language
                     model.result = response.targetText
                     model.status = ""
                     Announcer.say(response.targetText)

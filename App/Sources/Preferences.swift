@@ -337,7 +337,16 @@ final class Preferences: ObservableObject {
     @Published var allowImageUpload: Bool { didSet { save(allowImageUpload, "allowImageUpload") } }
     @Published var readingTheme: ReadingTheme { didSet { save(readingTheme.rawValue, "readingTheme") } }
     @Published var readerFontSize: Int { didSet { save(readerFontSize, "readerFontSize") } }
-    @Published var readerLineSpacing: Int { didSet { save(readerLineSpacing, "readerLineSpacing") } }
+    /// How far apart the Doc Reader's lines are, as a percentage of the text's size.
+    @Published var readerLinePercent: Int { didSet { save(readerLinePercent, "readerLinePercent") } }
+    static let linePercents = [125, 150, 175, 200, 250]
+
+    /// The nearest choice to the points between lines that were chosen before (1.4.12 and earlier).
+    static func linePercent(points: Int, size: Int) -> Int {
+        guard size > 0 else { return 150 }
+        let share = Int((ReaderLines.natural(CGFloat(size)) + CGFloat(points)) / CGFloat(size) * 100)
+        return linePercents.min { abs($0 - share) < abs($1 - share) } ?? 150
+    }
     /// Words per minute for the Doc Reader, as a fraction of the system range (0 to 1).
     @Published var readerRate: Double { didSet { save(readerRate, "readerRate") } }
     @Published var captionsOn: Bool { didSet { save(captionsOn, "captionsOn") } }
@@ -377,6 +386,10 @@ final class Preferences: ObservableObject {
     @Published var speechHistory: Bool { didSet { save(speechHistory, "speechHistory") } }
     /// Say when another app turns the camera or microphone on or off.
     @Published var announceCamera: Bool { didSet { save(announceCamera, "announceCamera") } }
+    /// Whether the layer key waits for the next key for as long as it takes.
+    @Published var layerWaits: Bool { didSet { save(layerWaits, "layerWaits"); Hotkeys.layerWaits = layerWaits } }
+    /// The app's words about itself: its keys or its icon can't be had, or it has started again.
+    @Published var announceAppTrouble: Bool { didSet { save(announceAppTrouble, "announceAppTrouble") } }
     @Published var announceMicrophone: Bool { didSet { save(announceMicrophone, "announceMicrophone") } }
     /// Say when a headset's own microphone is in use, which can end the split.
     @Published var announceHeadsetMicrophone: Bool { didSet { save(announceHeadsetMicrophone, "announceHeadsetMicrophone") } }
@@ -459,7 +472,7 @@ final class Preferences: ObservableObject {
             "keepAudioAwake": false, "announceDownloads": true, "announceDevices": true,
             "announceNetwork": true, "announceBattery": true, "announceLock": false, "clockInterval": 0,
             "beepsWhenSilenced": true, "announceClipboard": false, "translateTarget": "es", "preferIPhoneCamera": true,
-            "announceCamera": true, "announceMicrophone": true, "announceHeadsetMicrophone": true,
+            "announceCamera": true, "announceAppTrouble": true, "layerWaits": false, "announceMicrophone": true, "announceHeadsetMicrophone": true,
         ])
         layout = Layout(rawValue: store.string(forKey: "layout") ?? "") ?? .opposite
         stereoOthers = store.bool(forKey: "stereoOthers")
@@ -489,7 +502,8 @@ final class Preferences: ObservableObject {
         allowImageUpload = store.bool(forKey: "allowImageUpload")
         readingTheme = ReadingTheme(rawValue: store.string(forKey: "readingTheme") ?? "") ?? .yellowOnBlack
         readerFontSize = store.integer(forKey: "readerFontSize")
-        readerLineSpacing = store.integer(forKey: "readerLineSpacing")
+        readerLinePercent = store.object(forKey: "readerLinePercent") as? Int
+            ?? Self.linePercent(points: store.integer(forKey: "readerLineSpacing"), size: store.integer(forKey: "readerFontSize"))
         readerRate = store.double(forKey: "readerRate")
         captionsOn = store.bool(forKey: "captionsOn")
         captionsAtTop = store.bool(forKey: "captionsAtTop")
@@ -514,6 +528,8 @@ final class Preferences: ObservableObject {
         preferIPhoneCamera = store.bool(forKey: "preferIPhoneCamera")
         announceCamera = store.bool(forKey: "announceCamera")
         announceMicrophone = store.bool(forKey: "announceMicrophone")
+        announceAppTrouble = store.bool(forKey: "announceAppTrouble")
+        layerWaits = store.bool(forKey: "layerWaits")
         announceHeadsetMicrophone = store.bool(forKey: "announceHeadsetMicrophone")
         customLabels = store.data(forKey: "customLabels").flatMap { JSONDecoder().decodeList(CustomLabel.self, from: $0) } ?? []
         typingBest = store.dictionary(forKey: "typingBest") as? [String: Int] ?? [:]
@@ -564,6 +580,12 @@ final class Preferences: ObservableObject {
     private var loading = true
 
     /// Apps and sites set to a preset that's gone go back to no preset.
+    /// Whether an app, a website or "all other apps" switches to this preset.
+    func isUsed(_ preset: Preset) -> Bool {
+        let id = preset.id.uuidString
+        return appPresets.values.contains(id) || sitePresets.values.contains(id) || otherAppsPreset == id
+    }
+
     func forgetMissingPresets() {
         let ids = Set(presets.map(\.id.uuidString))
         let apps = appPresets.filter { ids.contains($0.value) }
@@ -610,7 +632,7 @@ final class Preferences: ObservableObject {
         if earBalance != clamp(earBalance, -12...12) { earBalance = clamp(earBalance, -12...12) }
         if captionSize != clamp(captionSize, 20...96) { captionSize = clamp(captionSize, 20...96) }
         if readerFontSize != clamp(readerFontSize, 14...96) { readerFontSize = clamp(readerFontSize, 14...96) }
-        if readerLineSpacing != clamp(readerLineSpacing, 0...40) { readerLineSpacing = clamp(readerLineSpacing, 0...40) }
+        if !Self.linePercents.contains(readerLinePercent) { readerLinePercent = 150 }
         if !(0.1...0.9).contains(readerRate) { readerRate = 0.5 }
         if focusFrameThickness != clamp(focusFrameThickness, 2...24) { focusFrameThickness = clamp(focusFrameThickness, 2...24) }
         if ![0, 15, 30, 60].contains(clockInterval) { clockInterval = 0 }

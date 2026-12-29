@@ -117,6 +117,8 @@ struct SettingsView: View {
     @State private var ruleAppToAdd = ""
     @State private var newPresetName = ""
     @State private var restoring: RestoreChoice?
+    @State private var presetToRemove: Preset?
+    @State private var removingKey = false
     @State private var presetAppToAdd = ""
     @State private var apiKey = ""
     /// Looked up when the page with the key is shown, not on the main thread.
@@ -138,6 +140,13 @@ struct SettingsView: View {
             }
             .listStyle(.sidebar)
             .accessibilityLabel(String(localized: "Categories"))
+            // For the eye, what VoiceOver has as a hint on every category.
+            .safeAreaInset(edge: .bottom) {
+                Text(String(localized: "Command 1 to 9 shows a category from anywhere in Settings."))
+                    .helpText()
+                    .padding(10)
+                    .accessibilityHidden(true)
+            }
             .frame(width: Self.sidebarWidth)
             Divider()
             VStack(alignment: .leading, spacing: 0) {
@@ -366,6 +375,7 @@ struct SettingsView: View {
                         // Start at a slightly lower volume so the new rule takes effect.
                         preferences.setRule(AppRule(name: app.name, bundleID: app.bundleID, volume: -3))
                         ruleAppToAdd = ""
+                        Announcer.say(String(localized: "Added \(app.name), 3 decibels quieter"))
                     }
                 }
                 .disabled(ruleAppToAdd.isEmpty)
@@ -383,9 +393,8 @@ struct SettingsView: View {
                     Spacer()
                     Button(String(localized: "Use \(preset.name)")) { Controller.shared.applyPreset(preset) }
                     Button(String(localized: "Remove \(preset.name)")) {
-                        preferences.presets.removeAll { $0.id == preset.id }
-                        preferences.forgetMissingPresets()
-                        Announcer.say(String(localized: "Removed"))
+                        // One that apps or websites use takes their choice with it: asked first.
+                        if preferences.isUsed(preset) { presetToRemove = preset } else { remove(preset) }
                     }
                 }
             }
@@ -398,7 +407,21 @@ struct SettingsView: View {
                 .disabled(newPresetName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             Button(String(localized: "Restore default presets…")) { restoring = .presets }
+                .alert(String(localized: "Remove the preset \(presetToRemove?.name ?? "")?"),
+                       isPresented: Binding(get: { presetToRemove != nil }, set: { if !$0 { presetToRemove = nil } }),
+                       presenting: presetToRemove) { preset in
+                    Button(String(localized: "Remove"), role: .destructive) { remove(preset) }
+                    Button(String(localized: "Cancel"), role: .cancel) {}
+                } message: { _ in
+                    Text(String(localized: "Apps or websites use this preset. They stop switching to it."))
+                }
         }
+    }
+
+    private func remove(_ preset: Preset) {
+        preferences.presets.removeAll { $0.id == preset.id }
+        preferences.forgetMissingPresets()
+        Announcer.say(String(localized: "Removed"))
     }
 
     private var automaticPresetsSection: some View {
@@ -422,8 +445,10 @@ struct SettingsView: View {
                 }
                 Button(String(localized: "Add app preset")) {
                     if let first = preferences.presets.first, !presetAppToAdd.isEmpty {
+                        let added = appName(presetAppToAdd)
                         preferences.appPresets[presetAppToAdd] = first.id.uuidString
                         presetAppToAdd = ""
+                        Announcer.say(String(localized: "Added \(added), with the preset \(first.name)"))
                     }
                 }
                 .disabled(presetAppToAdd.isEmpty || preferences.presets.isEmpty)
@@ -452,8 +477,10 @@ struct SettingsView: View {
                 TextField(String(localized: "Website, for example youtube.com"), text: $newSite)
                 Button(String(localized: "Add website")) {
                     if let first = preferences.presets.first {
-                        preferences.sitePresets[SitePresets.normalize(newSite)] = first.id.uuidString
+                        let added = SitePresets.normalize(newSite)
+                        preferences.sitePresets[added] = first.id.uuidString
                         newSite = ""
+                        Announcer.say(String(localized: "Added \(added), with the preset \(first.name)"))
                     }
                 }
                 .disabled(SitePresets.normalize(newSite).isEmpty || preferences.presets.isEmpty)
@@ -485,6 +512,7 @@ struct SettingsView: View {
                     if let app = addableApps.first(where: { $0.bundleID == appToAdd }) {
                         preferences.callApps.append(app)
                         appToAdd = ""
+                        Announcer.say(String(localized: "Added \(app.name)"))
                     }
                 }
                 .disabled(appToAdd.isEmpty)
@@ -523,6 +551,7 @@ struct SettingsView: View {
             Toggle(String(localized: "Say when the screen locks"), isOn: $preferences.announceLock)
             Toggle(String(localized: "Say when another app turns the camera on or off"), isOn: $preferences.announceCamera)
             Toggle(String(localized: "Say when an app starts or stops using the microphone"), isOn: $preferences.announceMicrophone)
+            Toggle(String(localized: "Say when the app's own keys or menu bar icon aren't available, or it had to start itself again"), isOn: $preferences.announceAppTrouble)
             Picker(String(localized: "Talking clock"), selection: $preferences.clockInterval) {
                 Text(String(localized: "Off")).tag(0)
                 Text(String(localized: "Every hour")).tag(60)
@@ -533,7 +562,9 @@ struct SettingsView: View {
     }
 
     /// The shortcut key, then a key for every command.
-    private var commandKeysSection: some View {
+    /// A heading for every group of the menu: under one, the key of a command far down was a
+    /// hundred pickers away.
+    @ViewBuilder private var commandKeysSection: some View {
         Section(String(localized: "Command keys")) {
             Picker(String(localized: "Shortcut key"), selection: $preferences.modifier) {
                 ForEach(ShortcutModifier.allCases) { Text($0.title).tag($0) }
@@ -543,13 +574,21 @@ struct SettingsView: View {
             // Before the hundred pickers it is about, not after them.
             Text(String(localized: "Choosing a key another command uses swaps the two commands' keys."))
                 .helpText()
-            ForEach(Command.allCases) { command in
-                Picker(command.title, selection: keyBinding(command)) {
-                    Text(String(localized: "No key")).tag(Key.none)
-                    ForEach(Key.assignable) { Text($0.name).tag($0.code) }
-                }
+            Picker(String(localized: "After the layer key, wait for a command's key"), selection: $preferences.layerWaits) {
+                Text(String(localized: "20 seconds")).tag(false)
+                Text(String(localized: "Until a key is pressed")).tag(true)
             }
             Button(String(localized: "Restore default keys…")) { restoring = .keys }
+        }
+        ForEach(CommandGroup.allCases) { group in
+            Section(group.title) {
+                ForEach(group.commands) { command in
+                    Picker(command.title, selection: keyBinding(command)) {
+                        Text(String(localized: "No key")).tag(Key.none)
+                        ForEach(Key.assignable) { Text($0.name).tag($0.code) }
+                    }
+                }
+            }
         }
     }
 
@@ -608,12 +647,18 @@ struct SettingsView: View {
                     Announcer.say(APIKey.savedMessage(saved))
                 }
                 .disabled(apiKey.isEmpty)
-                Button(String(localized: "Remove key")) {
-                    let removed = APIKey.save("")
-                    hasAPIKey = APIKey.isSet
-                    Announcer.say(removed ? String(localized: "Key removed") : String(localized: "The key could not be removed from your Keychain."))
-                }
-                .disabled(!hasAPIKey)
+                Button(String(localized: "Remove key…")) { removingKey = true }
+                    .disabled(!hasAPIKey)
+                    .alert(String(localized: "Remove the API key?"), isPresented: $removingKey) {
+                        Button(String(localized: "Remove"), role: .destructive) {
+                            let removed = APIKey.save("")
+                            hasAPIKey = APIKey.isSet
+                            Announcer.say(removed ? String(localized: "Key removed") : String(localized: "The key could not be removed from your Keychain."))
+                        }
+                        Button(String(localized: "Cancel"), role: .cancel) {}
+                    } message: {
+                        Text(String(localized: "The app never shows the key, so it can't be copied back from here. Without a copy of your own, you need to make a new one at console.anthropic.com."))
+                    }
             }
             Toggle(String(localized: "Allow sending pictures of the screen for image descriptions"), isOn: $preferences.allowImageUpload)
             Text(String(localized: "Only the item under the VoiceOver cursor is sent (the whole screen when VoiceOver is off, the front window for a video, a camera picture for money), and only when you ask."))

@@ -166,6 +166,13 @@ enum Announcer {
         }
     }
 
+    /// On the main thread: whether the Mac's own voice is in the middle of something.
+    static var macVoiceIsSpeaking: Bool { synthesizer.isSpeaking }
+
+    /// Whether an announcement is still being said, by the estimate above. What speaks on a
+    /// clock of its own waits for it: a second one cuts off the first, for good.
+    static var isStillSpeaking: Bool { Date() < speakingUntil }
+
     /// Stops the Mac's own voice at once. VoiceOver is stopped with the Control key; its
     /// own voice had nothing: a scanned page, read aloud for minutes, could only be
     /// stopped by having the app say something else. From any thread.

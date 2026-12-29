@@ -350,6 +350,7 @@ enum Watchdog {
         guard Date().timeIntervalSince1970 - defaults.double(forKey: restartedAtKey) < 120 else { return }
         log("Started again by the watchdog: the last copy had stopped working (\(reason)).")
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            guard Preferences.shared.announceAppTrouble else { return }
             Announcer.say(String(localized: "VoiceOver Audio Split had stopped responding, so it has started itself again."))
         }
     }

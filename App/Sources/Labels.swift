@@ -34,7 +34,8 @@ enum CustomLabels {
     nonisolated(unsafe) private static var lastSpoken: UUID?
 
     /// Watches the VoiceOver cursor while any label exists.
-    static func update(_ current: [CustomLabel]) {
+    static func update(_ labelled: [CustomLabel]) {
+        let current = Edition.readsOtherApps ? labelled : []
         queue.async { labels = current }
         if !current.isEmpty && timer == nil {
             let timer = DispatchSource.makeTimerSource(queue: queue)

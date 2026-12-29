@@ -386,6 +386,8 @@ private final class CallSound: @unchecked Sendable {
     }
 
     private func build(_ processes: Set<AudioObjectID>) throws {
+        // As in `Splitter.start`: no permission question while tests run.
+        guard !UnderTests.isOn else { throw SplitError("no capture under tests") }
         let description = CATapDescription(stereoMixdownOfProcesses: Array(processes))
         description.name = "VOAudioSplit call captions"
         description.isPrivate = true

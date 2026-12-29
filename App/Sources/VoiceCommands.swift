@@ -23,6 +23,8 @@ struct VoiceAction {
     /// Only tells something. The others change something, and are not done when the words
     /// were a question ("is my camera on?") or a "don't" (see `VoiceCommands.match`).
     var answers = false
+    /// Asks other apps about their controls: left out of a copy that may not (see Edition.swift).
+    var needsOtherApps = false
     let perform: () -> Void
 }
 
@@ -191,7 +193,10 @@ enum VoiceCommands {
         LessonRunner.shared.start(lesson())
     }
 
-    static var all: [VoiceAction] {
+    /// What this copy of the app can be told to do.
+    static var all: [VoiceAction] { actions(readsOtherApps: Edition.readsOtherApps) }
+
+    static func actions(readsOtherApps: Bool) -> [VoiceAction] {
         var actions: [VoiceAction] = [
             // Rescue
             VoiceAction(name: String(localized: "Turn on VoiceOver"),
@@ -323,14 +328,14 @@ enum VoiceCommands {
                         phrases: phrases("am i muted|am i unmuted|am i on mute|mute status|is my mic on|is the mic on|is my microphone on|is the microphone on"
                                             + "|is my mic muted|is the mic muted|is my microphone muted|is the microphone muted|microphone status",
                                          String(localized: "am i muted|mute status", comment: "Voice command phrases, separated by |")),
-                        answers: true) {
+                        answers: true, needsOtherApps: true) {
                 MeetingHelpers.sayMuteStatus()
             },
             VoiceAction(name: String(localized: "Is my camera on?"),
                         phrases: phrases("is my camera on|is the camera on|is my camera off|is the camera off|is my video on|is the video on|is my video off"
                                             + "|am i on camera|camera status|video status",
                                          String(localized: "is my camera on|camera status", comment: "Voice command phrases, separated by |")),
-                        answers: true) {
+                        answers: true, needsOtherApps: true) {
                 MeetingHelpers.sayVideoStatus()
             },
             // Each of these goes to the state asked for. As one command per pair that just
@@ -340,61 +345,61 @@ enum VoiceCommands {
                         // ("Mute my microphone" belongs to the Mac's own mute above. Listed
                         // here as well, it could never reach this command.)
                         phrases: phrases("mute me|mute the meeting",
-                                         String(localized: "mute me", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "mute me", comment: "Voice command phrases, separated by |")), needsOtherApps: true) {
                 MeetingHelpers.setMute(true)
             },
             VoiceAction(name: String(localized: "Mute me in the meeting"),
                         phrases: phrases("unmute me|unmute the meeting",
                                          String(localized: "unmute me", comment: "Voice command phrases, separated by |")),
-                        listed: false, guarded: true) {
+                        listed: false, guarded: true, needsOtherApps: true) {
                 MeetingHelpers.setMute(false)
             },
-            VoiceAction(name: String(localized: "Mute me in the meeting"), phrases: phrases("toggle mute", ""), listed: false, guarded: true) {
+            VoiceAction(name: String(localized: "Mute me in the meeting"), phrases: phrases("toggle mute", ""), listed: false, guarded: true, needsOtherApps: true) {
                 MeetingHelpers.toggleMute()
             },
             VoiceAction(name: String(localized: "Camera on or off"),
                         phrases: phrases("camera on|turn my camera on|video on",
                                          String(localized: "camera on", comment: "Voice command phrases, separated by |")),
-                        guarded: true) {
+                        guarded: true, needsOtherApps: true) {
                 MeetingHelpers.setVideo(true)
             },
             VoiceAction(name: String(localized: "Camera on or off"),
                         phrases: phrases("camera off|turn my camera off|video off",
-                                         String(localized: "camera off", comment: "Voice command phrases, separated by |")), listed: false) {
+                                         String(localized: "camera off", comment: "Voice command phrases, separated by |")), listed: false, needsOtherApps: true) {
                 MeetingHelpers.setVideo(false)
             },
-            VoiceAction(name: String(localized: "Camera on or off"), phrases: phrases("toggle video|toggle camera", ""), listed: false, guarded: true) {
+            VoiceAction(name: String(localized: "Camera on or off"), phrases: phrases("toggle video|toggle camera", ""), listed: false, guarded: true, needsOtherApps: true) {
                 MeetingHelpers.toggleVideo()
             },
             VoiceAction(name: String(localized: "Raise my hand"),
                         phrases: phrases("raise my hand|raise hand",
                                          String(localized: "raise my hand", comment: "Voice command phrases, separated by |")),
-                        guarded: true) {
+                        guarded: true, needsOtherApps: true) {
                 MeetingHelpers.setHand(true)
             },
             VoiceAction(name: String(localized: "Raise my hand"),
                         phrases: phrases("lower my hand|lower hand",
                                          String(localized: "lower my hand", comment: "Voice command phrases, separated by |")), listed: false,
-                        guarded: true) {
+                        guarded: true, needsOtherApps: true) {
                 MeetingHelpers.setHand(false)
             },
-            VoiceAction(name: String(localized: "Raise my hand"), phrases: phrases("toggle hand|toggle my hand", ""), listed: false, guarded: true) {
+            VoiceAction(name: String(localized: "Raise my hand"), phrases: phrases("toggle hand|toggle my hand", ""), listed: false, guarded: true, needsOtherApps: true) {
                 MeetingHelpers.toggleHand()
             },
             VoiceAction(name: String(localized: "Who's talking?"),
                         phrases: phrases("who s talking|whos talking|who is talking|who is speaking|who s speaking",
-                                         String(localized: "who is talking|who is speaking", comment: "Voice command phrases, separated by |")), answers: true) {
+                                         String(localized: "who is talking|who is speaking", comment: "Voice command phrases, separated by |")), answers: true, needsOtherApps: true) {
                 MeetingHelpers.sayWhoIsTalking()
             },
             VoiceAction(name: String(localized: "Read the chat"),
                         phrases: phrases("read the chat|read meeting chat|read the meeting chat|any new messages in the chat",
-                                         String(localized: "read the chat", comment: "Voice command phrases, separated by |")), guarded: true, answers: true) {
+                                         String(localized: "read the chat", comment: "Voice command phrases, separated by |")), guarded: true, answers: true, needsOtherApps: true) {
                 MeetingHelpers.readChat()
             },
             VoiceAction(name: String(localized: "Leave the meeting"),
                         phrases: phrases("leave the meeting|leave meeting|hang up|end the call",
                                          String(localized: "leave the meeting|hang up", comment: "Voice command phrases, separated by |")),
-                        confirm: MeetingHelpers.leaveNeedsConfirmation, guarded: true) {
+                        confirm: MeetingHelpers.leaveNeedsConfirmation, guarded: true, needsOtherApps: true) {
                 MeetingHelpers.leave(confirmed: true)
             },
             VoiceAction(name: String(localized: "Call captions"),
@@ -460,7 +465,7 @@ enum VoiceCommands {
             VoiceAction(name: String(localized: "Describe images automatically"),
                         phrases: phrases("describe images automatically|automatic image descriptions|auto describe",
                                          String(localized: "describe images automatically", comment: "Voice command phrases, separated by |")),
-                        guarded: true) {
+                        guarded: true, needsOtherApps: true) {
                 controller.toggleAutoDescribe()
             },
             // Everyday tools
@@ -483,7 +488,7 @@ enum VoiceCommands {
             },
             VoiceAction(name: String(localized: "Switch window"),
                         phrases: phrases("switch window|switch windows|find a window|list windows",
-                                         String(localized: "switch window|list windows", comment: "Voice command phrases, separated by |"))) {
+                                         String(localized: "switch window|list windows", comment: "Voice command phrases, separated by |")), needsOtherApps: true) {
                 app?.showWindowSwitcher()
             },
             VoiceAction(name: String(localized: "Stop looking"),
@@ -552,16 +557,16 @@ enum VoiceCommands {
                 MainActor.assumeIsolated { Agenda.join() }
             },
             VoiceAction(name: String(localized: "Progress bar tones"),
-                        phrases: phrases("progress bar tones|progress tones|progress beeps", String(localized: "progress bar tones", comment: "Voice command phrases, separated by |"))) {
+                        phrases: phrases("progress bar tones|progress tones|progress beeps", String(localized: "progress bar tones", comment: "Voice command phrases, separated by |")), needsOtherApps: true) {
                 controller.toggleProgressTones()
             },
             VoiceAction(name: String(localized: "Indentation tones"),
-                        phrases: phrases("indentation tones|indent tones", String(localized: "indentation tones", comment: "Voice command phrases, separated by |"))) {
+                        phrases: phrases("indentation tones|indent tones", String(localized: "indentation tones", comment: "Voice command phrases, separated by |")), needsOtherApps: true) {
                 controller.toggleIndentTones()
             },
             VoiceAction(name: String(localized: "How far is this indented?"),
                         phrases: phrases("how far is this indented|say the indentation|say indentation|indentation",
-                                         String(localized: "say the indentation|indentation", comment: "Voice command phrases, separated by |")), answers: true) {
+                                         String(localized: "say the indentation|indentation", comment: "Voice command phrases, separated by |")), answers: true, needsOtherApps: true) {
                 IndentTones.sayCurrent()
             },
             VoiceAction(name: String(localized: "Resource monitor"),
@@ -636,6 +641,17 @@ enum VoiceCommands {
                 else { Announcer.say(Announcer.lastText.isEmpty ? String(localized: "Nothing to repeat yet.") : Announcer.lastText) }
             },
         ]
+        if !readsOtherApps {
+            actions.removeAll(where: \.needsOtherApps)
+            // "Am I muted?" asks the meeting. Without it, only the questions about the Mac's
+            // own microphone can be answered.
+            actions.append(VoiceAction(name: String(localized: "Microphone"),
+                                       phrases: phrases("is my mic on|is the mic on|is my microphone on|is the microphone on|is my mic muted|is the mic muted"
+                                                            + "|is my microphone muted|is the microphone muted|microphone status", ""),
+                                       listed: false, answers: true) {
+                Announcer.say(SystemStatus.microphone())
+            })
+        }
         // Presets by name: "Audio Split, meeting preset".
         let presetWord = phrases("preset", String(localized: "preset", comment: "The word preset, as said in a voice command"))
         for preset in Preferences.shared.presets {
@@ -651,6 +667,9 @@ enum VoiceCommands {
 
     static func whatCanISay() -> String {
         let names = all.filter(\.listed).map(\.name)
+        guard Edition.readsOtherApps else {
+            return String(localized: "Say Audio Split, then a command. For example: \(ListFormatter.localizedString(byJoining: names)). And Launch VoiceOver training works on its own.")
+        }
         if AI.usesOnDevice {
             return String(localized: "Say Audio Split, then a command. For example: \(ListFormatter.localizedString(byJoining: names)). You can also say find, or go to, and the name of a control, and I'll take you there; that uses Do It for Me with the AI on this Mac, and nothing is sent anywhere. And Launch VoiceOver training works on its own.")
         }
@@ -666,7 +685,7 @@ enum WhereAmI {
             var parts: [String] = []
             if let app, let name = app.localizedName {
                 parts.append(String(localized: "You're in \(name)."))
-                if let window = AX.element(AX.application(app.processIdentifier), kAXFocusedWindowAttribute) {
+                if Edition.readsOtherApps, let window = AX.element(AX.application(app.processIdentifier), kAXFocusedWindowAttribute) {
                     let title = AX.string(window, kAXTitleAttribute)
                     if !title.isEmpty { parts.append(String(localized: "The window is \(title).")) }
                 }

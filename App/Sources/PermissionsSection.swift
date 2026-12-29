@@ -32,7 +32,9 @@ enum Permission: String, CaseIterable, Identifiable {
 
     var purpose: String {
         switch self {
-        case .accessibility: String(localized: "Keyboard shortcuts, custom labels, place markers and Do It for Me.")
+        case .accessibility: Edition.readsOtherApps
+            ? String(localized: "Keyboard shortcuts, custom labels, place markers and Do It for Me.")
+            : String(localized: "Keyboard shortcuts, and clicking the text you choose with Screen OCR.")
         case .systemAudio: String(localized: "The audio split, call captions and every sound feature. Nothing is recorded. Your Mac asks the first time you turn the split on.")
         case .voiceOver: String(localized: "Announcements in your VoiceOver voice, speech history, captions and Read Item. VoiceOver must be on. Also turn on the AppleScript setting in VoiceOver Utility: see the steps below.")
         case .screen: String(localized: "Describing images and videos, and reading the front window.")

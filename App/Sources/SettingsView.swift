@@ -241,7 +241,7 @@ struct SettingsView: View {
             UserCommandsSection()
         case .tools:
             everydayToolsSection
-            PlaceMarkersSection()
+            if Edition.readsOtherApps { PlaceMarkersSection() }
         case .assistant:
             assistantSection
         case .lowVision:
@@ -521,17 +521,24 @@ struct SettingsView: View {
             Toggle(String(localized: "Say when a headset's microphone may stop the split"), isOn: $preferences.announceHeadsetMicrophone)
             Text(String(localized: "Many wireless headsets play the same sound in both ears while an app uses their microphone, so the split can't be heard in a call. To keep it, choose another microphone in the call app, such as the one in your Mac, and keep the headset as its speaker."))
                 .helpText()
-            Toggle(String(localized: "Read new meeting chat messages as they arrive"), isOn: Binding(
-                get: { MeetingHelpers.chatAnnounceEnabled }, set: { MeetingHelpers.chatAnnounceEnabled = $0 }))
-            Text(String(localized: "Call captions and the meeting commands, such as Am I Muted and Raise My Hand, are in the menu under Calls and Meetings. Captions are recognized on your Mac and never recorded or sent."))
-                .helpText()
+            if Edition.readsOtherApps {
+                Toggle(String(localized: "Read new meeting chat messages as they arrive"), isOn: Binding(
+                    get: { MeetingHelpers.chatAnnounceEnabled }, set: { MeetingHelpers.chatAnnounceEnabled = $0 }))
+                Text(String(localized: "Call captions and the meeting commands, such as Am I Muted and Raise My Hand, are in the menu under Calls and Meetings. Captions are recognized on your Mac and never recorded or sent."))
+                    .helpText()
+            } else {
+                Text(String(localized: "Call captions are in the menu under Calls and Meetings. They are recognized on your Mac and never recorded or sent."))
+                    .helpText()
+            }
         }
     }
 
     private var voiceCommandSection: some View {
         Section(String(localized: "Voice command")) {
             Toggle(String(localized: "Always listen for \u{201C}Audio Split\u{201D} and \u{201C}Launch VoiceOver training\u{201D}"), isOn: $preferences.voiceCommand)
-            Text(String(localized: "Say Audio Split, then a command, such as: Audio Split, quiet everything. Say Audio Split, what can I say, to hear them all. Launch VoiceOver training works on its own. Speech is recognized on your Mac and never recorded or saved; only Audio Split, find… sends your request to Anthropic, through Do It for Me. It uses the built-in microphone, so AirPods keep their full sound, and the microphone indicator stays on while it listens."))
+            Text(Edition.readsOtherApps
+                 ? String(localized: "Say Audio Split, then a command, such as: Audio Split, quiet everything. Say Audio Split, what can I say, to hear them all. Launch VoiceOver training works on its own. Speech is recognized on your Mac and never recorded or saved; only Audio Split, find… sends your request to Anthropic, through Do It for Me. It uses the built-in microphone, so AirPods keep their full sound, and the microphone indicator stays on while it listens.")
+                 : String(localized: "Say Audio Split, then a command, such as: Audio Split, quiet everything. Say Audio Split, what can I say, to hear them all. Launch VoiceOver training works on its own. Speech is recognized on your Mac and never recorded or saved. It uses the built-in microphone, so AirPods keep their full sound, and the microphone indicator stays on while it listens."))
                 .helpText()
             Text(String(localized: "Prefer not to keep the microphone on? Leave this off and give Listen for a Voice Command a key in Command keys: press it, then say the command without Audio Split."))
                 .helpText()
@@ -604,12 +611,14 @@ struct SettingsView: View {
                 set: { UserDefaults.standard.set($0, forKey: Reminders.notificationsKey) }))
             Text(String(localized: "Timers and reminders are always spoken. A notification is also kept in Notification Center, to find later. While VoiceOver is on it's filed there quietly, so the words aren't spoken twice; with VoiceOver off it shows on screen too."))
                 .helpText()
-            Toggle(String(localized: "Progress bar tones"), isOn: $preferences.progressTones)
-            Text(String(localized: "A short tone that rises as a progress bar in the front app fills, so you can hear a download or an installer move along without checking it."))
-                .helpText()
-            Toggle(String(localized: "Indentation tones"), isOn: $preferences.indentTones)
-            Text(String(localized: "For reading code: when the text cursor moves to a line that is indented differently, a tone plays, higher the further in the line starts. Say This Line's Indentation, in Everyday Tools, says it in words. Works best in Xcode and other native editors."))
-                .helpText()
+            if Edition.readsOtherApps {
+                Toggle(String(localized: "Progress bar tones"), isOn: $preferences.progressTones)
+                Text(String(localized: "A short tone that rises as a progress bar in the front app fills, so you can hear a download or an installer move along without checking it."))
+                    .helpText()
+                Toggle(String(localized: "Indentation tones"), isOn: $preferences.indentTones)
+                Text(String(localized: "For reading code: when the text cursor moves to a line that is indented differently, a tone plays, higher the further in the line starts. Say This Line's Indentation, in Everyday Tools, says it in words. Works best in Xcode and other native editors."))
+                    .helpText()
+            }
             Toggle(String(localized: "Keep speech history"), isOn: $preferences.speechHistory)
             Text(String(localized: "Keeps a list of what VoiceOver says, in memory only, to review and copy from the Speech History window."))
                 .helpText()
@@ -627,14 +636,18 @@ struct SettingsView: View {
             Picker(String(localized: "Use AI"), selection: $preferences.aiProvider) {
                 ForEach(AIProvider.allCases) { Text($0.title).tag($0.rawValue) }
             }
-            Text(OnDeviceAI.status + " " + String(localized: "The AI on this Mac describes images and videos, answers questions, finds controls and identifies money without sending anything anywhere, and needs no key. Claude can give longer, more detailed answers."))
+            Text(OnDeviceAI.status + " " + (Edition.readsOtherApps
+                 ? String(localized: "The AI on this Mac describes images and videos, answers questions, finds controls and identifies money without sending anything anywhere, and needs no key. Claude can give longer, more detailed answers.")
+                 : String(localized: "The AI on this Mac describes images and videos, answers questions and identifies money without sending anything anywhere, and needs no key. Claude can give longer, more detailed answers.")))
                 .helpText()
-            Toggle(String(localized: "Describe images automatically when VoiceOver lands on them"), isOn: $preferences.autoDescribeImages)
-                .disabled(!OnDeviceAI.canSeeImages)
-            Text(String(localized: "The AI on this Mac starts describing a picture as soon as VoiceOver lands on it, so you can go through photos quickly. Pictures are never sent anywhere for this. Needs screen recording permission."))
-                .helpText()
-            Toggle(String(localized: "After an automatic description, say what you can do with the picture"), isOn: $preferences.sayPictureActions)
-                .disabled(!OnDeviceAI.canSeeImages || !preferences.autoDescribeImages)
+            if Edition.readsOtherApps {
+                Toggle(String(localized: "Describe images automatically when VoiceOver lands on them"), isOn: $preferences.autoDescribeImages)
+                    .disabled(!OnDeviceAI.canSeeImages)
+                Text(String(localized: "The AI on this Mac starts describing a picture as soon as VoiceOver lands on it, so you can go through photos quickly. Pictures are never sent anywhere for this. Needs screen recording permission."))
+                    .helpText()
+                Toggle(String(localized: "After an automatic description, say what you can do with the picture"), isOn: $preferences.sayPictureActions)
+                    .disabled(!OnDeviceAI.canSeeImages || !preferences.autoDescribeImages)
+            }
             Text(hasAPIKey ? String(localized: "An Anthropic API key is saved in your Keychain.") :
                     String(localized: "The assistant and image descriptions use Claude. Paste an API key from console.anthropic.com. Requests are billed to that account."))
             SecureField(hasAPIKey ? String(localized: "Replace API key") : String(localized: "API key"), text: $apiKey)

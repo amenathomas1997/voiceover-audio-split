@@ -543,7 +543,7 @@ extension MeetingHelpers {
     /// Starts noting which meeting app was used last and the chat reading, if it's on.
     /// Call once at launch; the commands also call it.
     static func start() {
-        guard !started else { return }
+        guard !started, Edition.readsOtherApps else { return }
         started = true
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
@@ -1065,7 +1065,7 @@ extension MeetingHelpers {
     /// Polls every 2 seconds only while chat reading is on and a meeting app is running.
     static func updateChatWatch() {
         let ranked = rank(runningCandidates(front: NSWorkspace.shared.frontmostApplication, lastUsed: nil))
-        let wanted = chatAnnounceEnabled && !ranked.isEmpty && Hotkeys.isTrusted
+        let wanted = Edition.readsOtherApps && chatAnnounceEnabled && !ranked.isEmpty && Hotkeys.isTrusted
         chatQueue.async {
             // Another meeting app has opened or come forward: look soon again.
             if ranked.map(\.bundleID) != watchRanking.map(\.bundleID) { searchGap = firstSearchGap }

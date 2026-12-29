@@ -12246,6 +12246,28 @@
         }
       }
     },
+    "Call captions are in the menu under Calls and Meetings. They are recognized on your Mac and never recorded or sent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anrufuntertitel sind im Menü unter „Anrufe und Meetings“. Sie werden auf deinem Mac erkannt und nie aufgezeichnet oder gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los subtítulos de llamadas están en el menú, en Llamadas y reuniones. Se reconocen en tu Mac y nunca se graban ni se envían."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les sous-titres d'appel se trouvent dans le menu, sous Appels et réunions. Ils sont reconnus sur votre Mac et ne sont jamais enregistrés ni envoyés."
+          }
+        }
+      }
+    },
     "Call captions are off." : {
       "localizations" : {
         "de" : {
@@ -27557,6 +27579,28 @@
         }
       }
     },
+    "Keyboard shortcuts, and clicking the text you choose with Screen OCR." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastaturkurzbefehle und das Klicken auf Text, den du mit der Bildschirm-OCR auswählst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajos de teclado y hacer clic en el texto que eliges con OCR de pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les raccourcis clavier, et le clic sur le texte que vous choisissez avec OCR d’écran."
+          }
+        }
+      }
+    },
     "Keyboard shortcuts, custom labels, place markers and Do It for Me." : {
       "localizations" : {
         "de" : {
@@ -39465,6 +39509,28 @@
         }
       }
     },
+    "Press Return here when you've done it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke hier den Zeilenschalter, wenn du fertig bist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Retorno aquí cuando lo hayas hecho."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur Retour ici quand c'est fait."
+          }
+        }
+      }
+    },
     "Press Return to copy the selected item again. Kept in memory only, never saved to disk. Passwords that password managers mark as private are left out." : {
       "localizations" : {
         "de" : {
@@ -44757,6 +44823,28 @@
         }
       }
     },
+    "Say Audio Split, then a command, such as: Audio Split, quiet everything. Say Audio Split, what can I say, to hear them all. Launch VoiceOver training works on its own. Speech is recognized on your Mac and never recorded or saved. It uses the built-in microphone, so AirPods keep their full sound, and the microphone indicator stays on while it listens." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag Audio Split und dann einen Befehl, zum Beispiel: Audio Split, alles stumm. Sag Audio Split, was kann ich sagen, um alle zu hören. „VoiceOver-Training starten“ funktioniert auch allein. Die Sprache wird auf deinem Mac erkannt und nie aufgenommen oder gesichert. Es wird das eingebaute Mikrofon verwendet, damit AirPods ihren vollen Klang behalten, und die Mikrofonanzeige bleibt an, solange zugehört wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di Audio Split y luego un comando, por ejemplo: Audio Split, silencia todo. Di Audio Split, qué puedo decir, para oírlos todos. Abrir entrenamiento de VoiceOver funciona por sí solo. La voz se reconoce en tu Mac y nunca se graba ni se guarda. Usa el micrófono integrado, así que los AirPods conservan todo su sonido, y el indicador del micrófono permanece encendido mientras escucha."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites Audio Split, puis une commande, par exemple : Audio Split, silence total. Dites Audio Split, que puis-je dire, pour toutes les entendre. Lancer la formation VoiceOver fonctionne seul. La parole est reconnue sur votre Mac et n'est jamais enregistrée ni conservée. Le micro intégré est utilisé, donc les AirPods gardent tout leur son, et l'indicateur du micro reste allumé pendant l'écoute."
+          }
+        }
+      }
+    },
     "Say Audio Split, then a command, such as: Audio Split, quiet everything. Say Audio Split, what can I say, to hear them all. Launch VoiceOver training works on its own. Speech is recognized on your Mac and never recorded or saved; only Audio Split, find… sends your request to Anthropic, through Do It for Me. It uses the built-in microphone, so AirPods keep their full sound, and the microphone indicator stays on while it listens." : {
       "localizations" : {
         "de" : {
@@ -44775,6 +44863,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dites Audio Split, puis une commande, par exemple : Audio Split, silence total. Dites Audio Split, que puis-je dire, pour toutes les entendre. Lancer la formation VoiceOver fonctionne seul. La parole est reconnue sur votre Mac et n'est jamais enregistrée ni conservée ; seul Audio Split, trouve… envoie votre demande à Anthropic, via Fais-le pour moi. Le micro intégré est utilisé, donc les AirPods gardent tout leur son, et l'indicateur du micro reste allumé pendant l'écoute."
+          }
+        }
+      }
+    },
+    "Say Audio Split, then a command. For example: %@. And Launch VoiceOver training works on its own." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag Audio Split und dann einen Befehl. Zum Beispiel: %@. Und „VoiceOver-Training starten“ funktioniert auch allein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di Audio Split y luego un comando. Por ejemplo: %@. Y Abrir entrenamiento de VoiceOver funciona por sí solo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites Audio Split, puis une commande. Par exemple : %@. Et Lancer la formation VoiceOver fonctionne seul."
           }
         }
       }
@@ -51656,6 +51766,28 @@
         }
       }
     },
+    "The AI on this Mac describes images and videos, answers questions and identifies money without sending anything anywhere, and needs no key. Claude can give longer, more detailed answers." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI auf diesem Mac beschreibt Bilder und Videos, beantwortet Fragen und erkennt Geld, ohne etwas irgendwohin zu senden, und braucht keinen Schlüssel. Claude kann längere, ausführlichere Antworten geben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA de esta Mac describe imágenes y videos, responde preguntas e identifica dinero sin enviar nada a ningún sitio, y no necesita clave. Claude puede dar respuestas más largas y detalladas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'IA de ce Mac décrit les images et les vidéos, répond aux questions et identifie l'argent sans rien envoyer nulle part, et ne nécessite aucune clé. Claude peut donner des réponses plus longues et plus détaillées."
+          }
+        }
+      }
+    },
     "The AI on this Mac describes images and videos, answers questions, finds controls and identifies money without sending anything anywhere, and needs no key. Claude can give longer, more detailed answers." : {
       "localizations" : {
         "de" : {
@@ -55771,6 +55903,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cette conversation contient une image, et l’envoi d’images à Anthropic n’est pas autorisé dans les Réglages. Commencez-en une nouvelle, ou autorisez-le dans les Réglages."
+          }
+        }
+      }
+    },
+    "This copy of VoiceOver Audio Split can't read other apps' controls, so it doesn't have this command." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Ausgabe von VoiceOver Audio Split kann die Bedienelemente anderer Apps nicht lesen und hat diesen Befehl deshalb nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta copia de VoiceOver Audio Split no puede leer los controles de otras apps, así que no tiene este comando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette copie de VoiceOver Audio Split ne peut pas lire les commandes des autres apps ; elle n’a donc pas cette commande."
           }
         }
       }

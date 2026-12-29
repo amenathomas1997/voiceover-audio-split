@@ -51,6 +51,8 @@ enum AutoDescribe {
 
     /// Starts or stops watching the VoiceOver cursor, to match the setting. On the main thread.
     static func update(enabled: Bool) {
+        // The pictures are found by asking the app under the cursor.
+        let enabled = enabled && Edition.readsOtherApps
         let on = enabled && OnDeviceAI.canSeeImages
         if enabled, !on, !waitingForModel, OnDeviceAI.mayBecomeReady {
             waitingForModel = true

@@ -138,8 +138,13 @@ struct LessonStep: Hashable {
     static func press(_ task: String, _ keys: String, _ combo: KeyCombo, tip: String = "", real: Bool = false) -> LessonStep {
         LessonStep(kind: .practice(task: task, keys: keys, combo: combo, tip: tip, realKeys: real))
     }
-    static func doIt(_ task: String, _ check: Mission, tip: String = "") -> LessonStep {
-        LessonStep(kind: .mission(task: task, check: check, tip: tip))
+    /// A task that is noticed by the title of another app's window can't be noticed by a
+    /// copy that may not ask for it: there the learner says when it's done.
+    static func doIt(_ task: String, _ check: Mission, tip: String = "", readsOtherApps: Bool = Edition.readsOtherApps) -> LessonStep {
+        guard readsOtherApps || !check.isSeenByWindowTitle else {
+            return LessonStep(kind: .mission(task: task + " " + String(localized: "Press Return here when you've done it."), check: .yourWord, tip: tip))
+        }
+        return LessonStep(kind: .mission(task: task, check: check, tip: tip))
     }
     static func ask(_ prompt: String, _ options: [String], answer: Int, why: String) -> LessonStep {
         LessonStep(kind: .question(prompt: prompt, options: options, answer: answer, why: why))
@@ -399,6 +404,14 @@ enum Mission: Hashable {
         default: return nil
         }
         return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first.map { Sparing.key($0.processIdentifier) }
+    }
+
+    /// Checks that ask another app for the title of its window.
+    var isSeenByWindowTitle: Bool {
+        switch self {
+        case .finderShowing, .finderWindowTitled, .documentSaved, .settingsPage: true
+        default: false
+        }
     }
 
     /// Checks that ask another app (a window title, Safari's address) run off the main thread.

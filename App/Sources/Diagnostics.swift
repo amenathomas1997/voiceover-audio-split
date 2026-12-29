@@ -22,7 +22,7 @@ enum Diagnostics {
         Sound through the app: \(Splitter.timingSummary)
         Keyboard shortcuts allowed: \(Hotkeys.isTrusted ? "yes" : "no")
         Another app holds secure keyboard entry: \(Hotkeys.secureTypingSummary)
-        Other apps' controls can be read: \(AX.reach == .refused ? "no, macOS refuses it" : AX.reach.rawValue)
+        Other apps' controls can be read: \(!Edition.readsOtherApps ? "no, this copy is signed without it (App Store)" : AX.reach == .refused ? "no, macOS refuses it" : AX.reach.rawValue)
         Announcements to VoiceOver: \(Announcer.voiceOverSummary)
         Progress and indentation tones: \(FrontAppEvents.summary)
         Questions to other apps: \(Sparing.summary)

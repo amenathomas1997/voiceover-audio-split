@@ -55,6 +55,10 @@ jobs:
       - name: Check thread rules
         run: python3 App/Tools/check_thread_rules.py
 
+      # The App Store copy is signed without one exception, and otherwise the same.
+      - name: Check the two entitlements files
+        run: python3 App/Tools/check_entitlements.py
+
       # Keys, tokens and private keys must never be committed.
       - name: Check for secrets
         run: |

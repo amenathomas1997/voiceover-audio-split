@@ -723,7 +723,7 @@ final class VoiceCommand {
             log("Voice command: object finder")
             return ObjectFinder.start(target: target)
         }
-        if let request = VoiceCommands.findRequest(in: command), !request.isEmpty {
+        if Edition.readsOtherApps, let request = VoiceCommands.findRequest(in: command), !request.isEmpty {
             guard !callCouldSayIt else { return refuseOnSpeakers() }
             log("Voice command: find")
             let model = DoItModel.shared

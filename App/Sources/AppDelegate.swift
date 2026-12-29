@@ -1093,7 +1093,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             log("Self-test: system status parts = \(SystemStatus.summary().components(separatedBy: ". ").count)")
         }
         log("Self-test: text analyzer = \(TextAnalyzer.analyze("This  is is a test (with a problem .\nSecond line "))")
-        log("Self-test: command keys = \(KeyMap.commandForKey.count) of \(Command.allCases.count)")
+        log("Self-test: command keys = \(KeyMap.commandForKey.count) of \(Command.offered.count)")
         Task {
             for (query, source) in [("accessibility", ResearchSource.definition), ("VoiceOver", .wikipedia), ("Chicago", .weather)] {
                 let answer = await Research.lookUp(query, in: source)
@@ -1676,6 +1676,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(to: menu, String(localized: "Setup Guide…")) { [weak self] _ in self?.showSetupGuide() }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: String(localized: "Quit VoiceOver Audio Split"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
+        for item in menu.items { item.submenu?.dropIdleSeparators() }
     }
 
     private func submenu(in menu: NSMenu, _ title: String) -> NSMenu {
@@ -1698,6 +1699,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Adds an item; a command shows its current shortcut (chosen modifier + key) beside it.
     private func add(to menu: NSMenu, _ title: String, command: Command? = nil, equivalent: String? = nil,
                      checked: Bool = false, onlyPartly: Bool = false, action: @escaping (Controller) -> Void) {
+        guard command?.isOffered ?? true else { return }
         let item = ClosureMenuItem(title: title) { [controller] in action(controller) }
         // The mixed mark, which VoiceOver reads, for what is on in part.
         item.state = !checked ? .off : onlyPartly ? .mixed : .on
@@ -1711,6 +1713,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         menu.addItem(item)
+    }
+}
+
+extension NSMenu {
+    /// Removes the lines that separate nothing: first, last, or right after another. They
+    /// are left where a copy of the app doesn't have the commands beside them.
+    func dropIdleSeparators() {
+        for (index, item) in items.enumerated().reversed() where item.isSeparatorItem {
+            if index == 0 || index == items.count - 1 || items[index - 1].isSeparatorItem { removeItem(at: index) }
+        }
     }
 }
 

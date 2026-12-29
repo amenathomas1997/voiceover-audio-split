@@ -106,6 +106,8 @@ Commands that change something important ask "Say yes or no" first. While the ap
 
 **Get it:** [download the installer](https://github.com/amenathomas1997/voiceover-audio-split/releases/latest/download/VoiceOver-Audio-Split.pkg), signed and notarized by Apple (see [Installer package](#installer-package-outside-the-app-store)). Or [join the beta on TestFlight](https://testflight.apple.com/join/4ev98pgj), which gets new versions first: open the link on your Mac, install the free TestFlight app from the Mac App Store if you don't have it, then choose Accept and Install. It needs macOS 14.2 or later, and headphones are recommended.
 
+**The App Store version** is being reviewed by Apple. Apple doesn't let an app there read other apps' controls, so that version leaves out custom labels, place markers, Do It for Me, the window switcher, automatic image descriptions, progress bar and indentation tones, and the commands that press a meeting app's buttons. The installer and TestFlight have everything described here.
+
 **Privacy:** nothing is collected or recorded. See the [privacy policy](PRIVACY.md).
 
 **Help and feedback:** [email amena.thomas@fullcircleat.com](mailto:amena.thomas@fullcircleat.com?subject=VoiceOver%20Audio%20Split%20feedback) (no account needed), or, with a GitHub account, [open an issue](https://github.com/amenathomas1997/voiceover-audio-split/issues/new/choose). See [CONTRIBUTING.md](CONTRIBUTING.md) to help build it. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
@@ -310,7 +312,7 @@ The app remembers everything between restarts, except quiet mode, which always e
   ```
   Results go to the system log under `com.fullcircleat.VoiceOverAudioSplit`.
 
-Team: Full Circle AT LLC (9G2D7CDZ5D). Bundle ID: `com.fullcircleat.VoiceOverAudioSplit`. The app is sandboxed, as TestFlight and the App Store require. It carries two sandbox exceptions: Apple Events to VoiceOver, Safari and Chrome, and the lookup of other apps' accessibility server (`com.apple.axserver`), without which macOS refuses every question about another app's controls even with the Accessibility permission granted.
+Team: Full Circle AT LLC (9G2D7CDZ5D). Bundle ID: `com.fullcircleat.VoiceOverAudioSplit`. The app is sandboxed, as TestFlight and the App Store require. It carries two sandbox exceptions: Apple Events to VoiceOver, Safari and Chrome, and the lookup of other apps' accessibility server (`com.apple.axserver`), without which macOS refuses every question about another app's controls even with the Accessibility permission granted. App Review refused the second one, so the App Store copy is signed without it (`App/Resources/AppStore.entitlements`) and leaves out what needs it (`App/Sources/Edition.swift`).
 
 ### Sending a build to TestFlight
 

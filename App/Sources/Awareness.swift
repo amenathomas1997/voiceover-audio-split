@@ -129,8 +129,11 @@ enum FrontAppEvents {
     static func update() {
         let preferences = Preferences.shared
         var names: [String] = []
-        if preferences.progressTones { names.append(kAXValueChangedNotification) }
-        if preferences.indentTones { names.append(kAXSelectedTextChangedNotification) }
+        // (The settings may be on from another copy of the app: they are kept, and rest here.)
+        if Edition.readsOtherApps {
+            if preferences.progressTones { names.append(kAXValueChangedNotification) }
+            if preferences.indentTones { names.append(kAXSelectedTextChangedNotification) }
+        }
         var pid = names.isEmpty || !Hotkeys.isTrusted ? nil : Controller.shared.lastUsedApp?.processIdentifier
         #if DEBUG
         if let checkPID, !names.isEmpty { pid = checkPID }

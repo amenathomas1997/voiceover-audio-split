@@ -448,6 +448,8 @@ final class Controller {
         Away.note(.acted)
         let app = NSApp.delegate as? AppDelegate
         defer { NotificationCenter.default.post(name: .commandRan, object: command) }
+        // (Nothing offers one that this copy doesn't have.)
+        guard command.isOffered else { return Announcer.say(AX.refusedMessage) }
         switch command {
         case .speechLeft: toggle(.left)
         case .speechRight: toggle(.right)

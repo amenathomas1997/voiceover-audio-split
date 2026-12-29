@@ -213,25 +213,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver Audio Split erkennt Sprachbefehle wie „Audio Split, alles stumm“ oder „VoiceOver-Training starten“ auf deinem Mac, nur wenn du sie in den Einstellungen aktivierst. Was du sagst, wird nie aufgenommen oder gespeichert. Nur wenn du nach einem Bedienelement suchen lässt und dafür Claude gewählt hast, wird diese Anfrage über „Mach es für mich“ an Anthropic gesendet."
+            "value" : "VoiceOver Audio Split erkennt Sprachbefehle wie „Audio Split, alles stumm“ oder „VoiceOver-Training starten“ auf deinem Mac, nur wenn du sie in den Einstellungen aktivierst. Was du sagst, wird nie aufgenommen oder gespeichert. Wenn du in den Einstellungen Claude wählst und um etwas bittest, das Claude braucht, wird diese Anfrage an Anthropic gesendet; sonst verlässt nichts, was du sagst, deinen Mac."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "VoiceOver Audio Split recognizes voice commands, such as “Audio Split, quiet everything” or “Launch VoiceOver training”, on your Mac, only if you turn them on in Settings. What you say is never recorded or saved. Only if you ask it to find a control, and have chosen Claude for that, is the request sent to Anthropic, through Do It for Me."
+            "value" : "VoiceOver Audio Split recognizes voice commands, such as “Audio Split, quiet everything” or “Launch VoiceOver training”, on your Mac, only if you turn them on in Settings. What you say is never recorded or saved. If you choose Claude in Settings and ask for something that needs it, that request is sent to Anthropic; otherwise nothing you say leaves your Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver Audio Split reconoce comandos de voz, como “Audio Split, silencia todo” o “Abrir entrenamiento de VoiceOver”, en tu Mac, solo si los activas en Ajustes. Lo que dices nunca se graba ni se guarda. Solo si le pides que busque un control, y has elegido Claude para eso, esa petición se envía a Anthropic, mediante Hazlo por mí."
+            "value" : "VoiceOver Audio Split reconoce comandos de voz, como “Audio Split, silencia todo” o “Abrir entrenamiento de VoiceOver”, en tu Mac, solo si los activas en Ajustes. Lo que dices nunca se graba ni se guarda. Si eliges Claude en Ajustes y pides algo que lo necesita, esa petición se envía a Anthropic; por lo demás, nada de lo que dices sale de tu Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver Audio Split reconnaît des commandes vocales, comme « Audio Split, silence total » ou « Lancer la formation VoiceOver », sur votre Mac, uniquement si vous les activez dans les Réglages. Ce que vous dites n’est jamais enregistré ni conservé. Seule une demande de trouver un élément est envoyée à Anthropic, via Fais-le pour moi, et uniquement si vous avez choisi Claude pour cela."
+            "value" : "VoiceOver Audio Split reconnaît des commandes vocales, comme « Audio Split, silence total » ou « Lancer la formation VoiceOver », sur votre Mac, uniquement si vous les activez dans les Réglages. Ce que vous dites n’est jamais enregistré ni conservé. Si vous choisissez Claude dans les Réglages et demandez quelque chose qui en a besoin, cette demande est envoyée à Anthropic ; sinon, rien de ce que vous dites ne quitte votre Mac."
           }
         }
       }

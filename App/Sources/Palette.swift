@@ -30,7 +30,7 @@ struct PaletteEntry: Identifiable, Hashable {
 
     static func all() -> [PaletteEntry] {
         let preferences = Preferences.shared
-        let commands = Command.allCases.filter { $0 != .commandPalette }.map { command in
+        let commands = Command.offered.filter { $0 != .commandPalette }.map { command in
             PaletteEntry(id: command.rawValue, title: command.title,
                          detail: KeyMap.key(for: command).map { "\(preferences.modifier.title) \($0.name)" } ?? "",
                          action: .command(command))

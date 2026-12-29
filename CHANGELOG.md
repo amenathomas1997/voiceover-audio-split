@@ -1,8 +1,18 @@
 # Changelog
 
+## 1.4.13, build 202612291652, 29 December 2026
+
+The version for the App Store. App Review refused 1.4.8 on 23 December 2026, because the app was signed with a sandbox exception that Apple "will not grant": the one that lets it ask other apps about their controls. It is the only way a sandboxed app can. So there are now two copies of the same program.
+
+- **The App Store copy is signed without that exception,** and leaves out the commands that need it: custom labels, place markers, Do It for Me, the window switcher, automatic image descriptions, progress bar and indentation tones, and the commands that press a meeting app's buttons. They are in none of its menus, keys, spoken commands or settings. A task in the lessons that was noticed by another app's window title is done when you press Return. Everything else is the same, the split and all its sound controls, Screen OCR, Describe Image, call captions and the lessons among them.
+- **The website's installer and TestFlight keep everything.** Nothing changes there. Settings move between the copies, and what one of them can't use it keeps.
+- **The app tells which copy it is from its own signature** (Edition.swift), so there is one program to build and test. `App/release.sh upload appstore` makes the App Store copy, and stops if the signature is not the one meant. CI checks that the two entitlements files differ in that one line only.
+- **The question for Speech Recognition is worded so that it is true of both copies:** what you say leaves your Mac only when you have chosen Claude and ask for something that needs it.
+- **For whoever works on the app:** no test can start capturing sound any more. One that turned the split on and off again could reach macOS' question about recording system audio, depending on which came first, and on 29 December it did.
+
 ## 1.4.12, build 202612282143, 29 December 2026
 
-Out on 29 December 2026 at 9:58 in the morning as the GitHub release v1.4.12, which is what the website's download and Check for Updates offer. GitHub ran every step of its checks on this very commit, and all passed. As build 202612282144 it was uploaded to App Store Connect the evening before, for the internal Team group on TestFlight. The developer had tried 1.4.12 up to the build before it, 202612281925, and found that it works well; what came after that is only finding "the 7 a.m. alarm" written with dots, and how lists and cancellations name the day. At 10:05 the same morning that build was added to the Public beta group with a note for testers about reminders, alarms, questions and the longer picture description, where it waits for Apple's beta review. It is not in App Review (see 1.4.9 below).
+Out on 29 December 2026 at 9:58 in the morning as the GitHub release v1.4.12, which is what the website's download and Check for Updates offer. GitHub ran every step of its checks on this very commit, and all passed. As build 202612282144 it was uploaded to App Store Connect the evening before, for the internal Team group on TestFlight. The developer had tried 1.4.12 up to the build before it, 202612281925, and found that it works well; what came after that is only finding "the 7 a.m. alarm" written with dots, and how lists and cancellations name the day. At 10:05 the same morning that build was added to the Public beta group with a note for testers about reminders, alarms, questions and the longer picture description, and by that afternoon it had passed Apple's beta review.
 
 The longer description that comes with a key, and the answers to questions about it, no longer make up writing that is too small to read.
 

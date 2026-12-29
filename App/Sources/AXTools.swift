@@ -166,6 +166,7 @@ enum AX {
     /// main thread reads this); while it isn't a yes, it is asked for again in the
     /// background once it is a minute old.
     static var reach: Reach {
+        guard Edition.readsOtherApps else { return .refused }
         let known = reachKnown.withLock { $0 }
         if known.reach != .yes, Date().timeIntervalSince(known.asked) > 60 { checkReach() }
         return known.reach
@@ -175,6 +176,9 @@ enum AX {
     /// the answer on a background queue.
     static func checkReach(then done: ((Reach) -> Void)? = nil) {
         reachQueue.async {
+            // A copy signed without the exception doesn't ask: each question would only be
+            // one more refusal in macOS' log.
+            guard Edition.readsOtherApps else { done?(.refused); return }
             var answers: [AXError] = []
             for bundle in ["com.apple.finder", "com.apple.dock"] {
                 guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { continue }
@@ -194,7 +198,10 @@ enum AX {
 
     /// What a feature says when macOS refuses.
     static var refusedMessage: String {
-        String(localized: "macOS isn't letting VoiceOver Audio Split read other apps' controls, so this can't work right now. Save a diagnostics report from the menu and send it to us.")
+        guard Edition.readsOtherApps else {
+            return String(localized: "This copy of VoiceOver Audio Split can't read other apps' controls, so it doesn't have this command.")
+        }
+        return String(localized: "macOS isn't letting VoiceOver Audio Split read other apps' controls, so this can't work right now. Save a diagnostics report from the menu and send it to us.")
     }
 
     /// The element in the middle of what the VoiceOver cursor is on.
@@ -206,6 +213,7 @@ enum AX {
     /// The element in the middle of a rectangle on the screen. Off the main thread, nil
     /// when the place is in one of this app's own windows: see `ScreenPlace`.
     static func element(atMiddleOf bounds: CGRect) -> AXUIElement? {
+        guard Edition.readsOtherApps else { return nil }
         var found: AXUIElement?
         let point = CGPoint(x: bounds.midX, y: bounds.midY)
         let onMain = Thread.isMainThread

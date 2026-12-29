@@ -197,6 +197,30 @@ enum Command: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+extension Command {
+    /// Whether the command asks other apps about their own controls. The App Store copy
+    /// may not, and leaves these commands out (see Edition.swift).
+    var needsOtherApps: Bool {
+        switch self {
+        case .customLabel, .placeMarker, .nextPlaceMarker, .doItForMe, .windowSwitcher, .autoDescribeImages,
+             .progressTones, .indentTones, .sayIndentation,
+             .meetingMuteStatus, .meetingToggleMute, .meetingToggleVideo, .meetingToggleHand, .meetingOpenChat,
+             .meetingReadChat, .meetingWhoIsTalking, .meetingLeave, .meetingChatAnnounce: true
+        default: false
+        }
+    }
+
+    static func offered(readsOtherApps: Bool) -> [Command] {
+        allCases.filter { readsOtherApps || !$0.needsOtherApps }
+    }
+
+    /// The commands this copy of the app has. Everything that lists commands, or gives
+    /// them keys, goes by this and not by `allCases`.
+    static let offered = offered(readsOtherApps: Edition.readsOtherApps)
+
+    var isOffered: Bool { Edition.readsOtherApps || !needsOtherApps }
+}
+
 /// A key a command can use: its virtual key code, spoken name, and menu key equivalent.
 struct Key: Identifiable, Hashable {
     let code: Int64
@@ -378,7 +402,14 @@ enum CommandGroup: CaseIterable, Identifiable {
         }
     }
 
-    var commands: [Command] {
+    /// The group's commands in this copy of the app.
+    var commands: [Command] { commands(readsOtherApps: Edition.readsOtherApps) }
+
+    func commands(readsOtherApps: Bool) -> [Command] {
+        everyCommand.filter { readsOtherApps || !$0.needsOtherApps }
+    }
+
+    private var everyCommand: [Command] {
         switch self {
         case .main: [.menu, .commandPalette, .layer, .speechLeft, .speechRight, .speechLouder, .othersLouder, .quiet, .status]
         case .sound: [.appLouder, .appQuieter, .appMute, .playing, .device, .microphone, .micCheck, .sensorStatus,
@@ -438,12 +469,15 @@ enum KeyMap {
     /// Keys the user chose always win. A command whose default key is already
     /// taken by a chosen key (for example a default added in a later version)
     /// has no key until one is chosen for it in Settings.
-    private static func build(_ custom: [String: Int64]) -> [Int64: Command] {
+    ///
+    /// Only the commands this copy has: a key chosen in another copy for one that is left
+    /// out here (settings move between them) is free, not silent.
+    static func build(_ custom: [String: Int64], from commands: [Command] = Command.offered) -> [Int64: Command] {
         var map: [Int64: Command] = [:]
-        for command in Command.allCases {
+        for command in commands {
             if let key = custom[command.rawValue], key != Key.none { map[key] = command }
         }
-        for command in Command.allCases where custom[command.rawValue] == nil {
+        for command in commands where custom[command.rawValue] == nil {
             if let key = command.defaultKey, map[key] == nil { map[key] = command }
         }
         return map
@@ -455,7 +489,7 @@ enum KeyMap {
 
     /// Spoken list of commands, for layer help.
     static var spokenList: String {
-        Command.allCases.compactMap { command in
+        Command.offered.compactMap { command in
             key(for: command).map { "\($0.name): \(command.title)" }
         }.joined(separator: ". ") + ". " + String(localized: "1 to 9: presets. Escape cancels.")
     }

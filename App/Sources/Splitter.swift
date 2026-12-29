@@ -282,6 +282,10 @@ final class Splitter: @unchecked Sendable {
 
     /// Starts capturing. Returns at once; the audio is built in turn, off the main thread.
     func start() {
+        // The first capture puts macOS' question about recording system audio on the screen.
+        // A test that turned the split on and off again got there first or not by chance; on
+        // 29 December 2026 it did, and the question came up in the middle of other work.
+        guard !UnderTests.isOn else { return }
         Splitter.control.async { self.begin() }
     }
 

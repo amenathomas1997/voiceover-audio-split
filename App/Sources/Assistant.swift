@@ -211,7 +211,9 @@ enum ScreenPicture {
     /// picture to the whole display, every window on it, and that was sent in its place
     /// with the words "It is what my VoiceOver cursor is on". Now VoiceOver is asked
     /// whatever it was asked lately, and with no cursor nothing is taken and nothing sent.
-    static func underVoiceOverCursor(leavesTheMac: Bool = false) async throws -> Data {
+    ///
+    /// With it comes whether that item is a picture by itself: a photo, an image on a page.
+    static func underVoiceOverCursor(leavesTheMac: Bool = false) async throws -> (png: Data, isPhoto: Bool) {
         let content = try await onScreen()
         let cursor = await Task.detached { VoiceOverText.cursorBoundsNow() }.value
         guard maySend(cursor: cursor, voiceOverOn: NSWorkspace.shared.isVoiceOverEnabled) else {
@@ -219,11 +221,13 @@ enum ScreenPicture {
                 ? String(localized: "VoiceOver's cursor couldn't be found, so no picture was taken and nothing was sent. Try again in a moment.")
                 : String(localized: "VoiceOver's cursor couldn't be found, so no picture was taken. Try again in a moment."))
         }
+        // Asked while the picture is taken: the cursor may be elsewhere afterwards.
+        async let isPhoto = Task.detached { cursor.map(AutoDescribe.isPicture) ?? false }.value
         let image = try await taken(of: cursor, from: content)
         guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
             throw Failure(message: String(localized: "Couldn't capture the screen."))
         }
-        return png
+        return (png, await isPhoto)
     }
 
     /// What is on the screen, to take pictures of. Fails without the permission for it.
@@ -440,10 +444,28 @@ final class AssistantModel: ObservableObject {
     private var messages: [[String: Any]] = []
     /// What the picture in the conversation is of.
     private var picture = PictureTalk.Kind.underCursor
+    /// The answer being waited for, and the number of the conversation it belongs to. New
+    /// Conversation ends it: the old answer was said in the new conversation, and the old
+    /// picture went along with its next question.
+    private var work: Task<Void, Never>?
+    private var conversation = 0
 
     func newConversation() {
+        work?.cancel()
+        work = nil
+        conversation += 1
+        busy = false
         turns = []
         messages = []
+    }
+
+    /// Notes for the model that a picture was asked about and not described. The window goes
+    /// on to offer a follow-up question, and that was put to the model without a picture and
+    /// without a word about it: "What color is it?" was answered all the same.
+    static func afterFailure(of message: [String: Any]) -> [[String: Any]] {
+        let reply = Claude.hasImage(message) ? "I could not describe the picture this time."
+            : "No picture could be taken, so I have not seen anything. If you ask about it, I can only say that."
+        return [message, ["role": "assistant", "content": [["type": "text", "text": reply]]]]
     }
 
     enum ImageTarget {
@@ -476,37 +498,42 @@ final class AssistantModel: ObservableObject {
         picture = !opensWindow ? .video : voiceOverOn ? .underCursor : .screen
         // While the picture is taken, so that it is ready when that is done.
         if AI.usesOnDevice { PictureWords.reader.prepare() }
-        Task { @MainActor in
+        let mine = conversation
+        work = Task { @MainActor in
             do {
                 let png: Data
                 let request: String
                 switch target {
                 case .voiceOverCursor:
-                    png = try await ScreenPicture.underVoiceOverCursor(leavesTheMac: !AI.usesOnDevice)
+                    let taken = try await ScreenPicture.underVoiceOverCursor(leavesTheMac: !AI.usesOnDevice)
+                    guard mine == conversation else { return }
+                    png = taken.png
+                    if taken.isPhoto { picture = .photo }
                     request = voiceOverOn ? String(localized: "Describe this. It is what my VoiceOver cursor is on.")
                                           : String(localized: "Describe this. It is my whole screen.")
                     turns.append(AssistantTurn(fromUser: true, text: voiceOverOn ? String(localized: "Describe the item under the VoiceOver cursor.")
                                                                                  : String(localized: "Describe the whole screen.")))
                 case .video:
                     png = try await ScreenPicture.frontWindow(ofNoOther: true)
+                    guard mine == conversation else { return }
                     request = String(localized: "This is a frame from a video I'm watching. In two or three sentences, describe what is happening right now, and read any text on screen. Don't describe the video player's controls.")
                     turns.append(AssistantTurn(fromUser: true, text: String(localized: "What's happening in the video?")))
                 }
                 if opensWindow { showWindow?() }
                 // Resizing a big screen picture takes a moment: not on the main thread.
                 let upload = await Task.detached { ScreenPicture.forUpload(png) }.value
+                guard mine == conversation else { return }
                 let content: [[String: Any]] = [
                     ["type": "image", "source": ["type": "base64", "media_type": upload.type,
                                                  "data": upload.data.base64EncodedString()]],
                     ["type": "text", "text": request],
                 ]
                 await send(content)
-            } catch let failure as ScreenPicture.Failure {
-                if opensWindow { showWindow?() }
-                finish(failure.message)
             } catch {
+                guard mine == conversation else { return }
                 if opensWindow { showWindow?() }
-                finish(String(localized: "Couldn't capture the screen."))
+                messages += Self.afterFailure(of: ["role": "user", "content": [["type": "text", "text": "Describe the picture on my screen."]]])
+                finish((error as? ScreenPicture.Failure)?.message ?? String(localized: "Couldn't capture the screen."))
             }
         }
     }
@@ -524,25 +551,28 @@ final class AssistantModel: ObservableObject {
         busy = true
         turns.append(AssistantTurn(fromUser: true, text: question))
         Announcer.say(String(localized: "Thinking"))
-        Task { @MainActor in await send([["type": "text", "text": question]]) }
+        work = Task { @MainActor in await send([["type": "text", "text": question]]) }
         return true
     }
 
     @MainActor
     private func send(_ content: [[String: Any]]) async {
         let message: [String: Any] = ["role": "user", "content": content]
+        let mine = conversation
         do {
             let all = messages + [message]
             // The model on this Mac makes up writing it can't read, so that is seen to first.
             let reply = AI.usesOnDevice && all.contains(where: Claude.hasImage)
                 ? try await PictureTalk.send(all, about: picture) : try await Claude.send(all)
+            guard mine == conversation else { return }
             messages.append(message)
             messages.append(["role": "assistant", "content": reply.content])
             finish(reply.text)
-        } catch let failure as Claude.Failure {
-            finish(failure.message)
         } catch {
-            finish(String(localized: "The request failed."))
+            guard mine == conversation else { return }
+            // With the picture kept, a further question is about it.
+            if Claude.hasImage(message) { messages += Self.afterFailure(of: message) }
+            finish((error as? Claude.Failure)?.message ?? String(localized: "The request failed."))
         }
     }
 

@@ -29,6 +29,34 @@ enum ScreenWatchLogic {
         }
     }
 
+    /// What has been said of the window so far, and what is to be said next.
+    struct Memory {
+        /// The window's lines as of the last time there was nothing new or it was said.
+        private(set) var lines: [String]
+        private var streak = 0
+        private var lastSpoken = Date.distantPast
+
+        init(_ lines: [String]) { self.lines = lines }
+
+        /// The new lines to say after a look at the window. Text that changes at every look
+        /// (a clock, a counter) is said now and then, not every four seconds; what else is
+        /// new meanwhile is kept for then. "Installation complete" beside a running clock
+        /// was taken for old at the next look, and never said.
+        mutating func toSay(now: [String], at time: Date) -> [String] {
+            let fresh = newLines(before: lines, now: now)
+            guard !fresh.isEmpty else {
+                lines = now
+                streak = 0
+                return []
+            }
+            streak += 1
+            if streak > 3, time.timeIntervalSince(lastSpoken) < 20 { return [] }
+            lines = now
+            lastSpoken = time
+            return fresh
+        }
+    }
+
     /// What to say for new lines: the first three, then how many more.
     static func announcement(_ lines: [String]) -> String {
         let spoken = lines.prefix(3).map { String($0.prefix(200)) }.joined(separator: ". ")
@@ -76,15 +104,14 @@ final class ScreenWatch {
             guard let windowID = first.windowID else {
                 return stop(saying: String(localized: "No window to read."))
             }
-            var lines = await Self.text(of: first.image)
+            var memory = ScreenWatchLogic.Memory(await Self.text(of: first.image))
             guard !Task.isCancelled else { return }
             let name = first.processID.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
             Announcer.say(name.map { String(localized: "Watching the \($0) window. I'll say when its text changes. Use the same command to stop.") }
                 ?? String(localized: "Watching the front window. I'll say when its text changes. Use the same command to stop."))
             log("Screen watch: started.")
             let began = Date()
-            var missing = 0, streak = 0
-            var lastSpoken = Date.distantPast
+            var missing = 0
             while !Task.isCancelled {
                 try await Task.sleep(for: .seconds(Self.seconds))
                 guard !Task.isCancelled else { return }
@@ -107,17 +134,8 @@ final class ScreenWatch {
                 missing = 0
                 let now = await Self.text(of: capture.image)
                 guard !Task.isCancelled else { return }
-                let fresh = ScreenWatchLogic.newLines(before: lines, now: now)
-                lines = now
-                guard !fresh.isEmpty else {
-                    streak = 0
-                    continue
-                }
-                streak += 1
-                // Text that changes at every look (a clock, a counter) is said now and then,
-                // not every four seconds.
-                if streak > 3, Date().timeIntervalSince(lastSpoken) < 20 { continue }
-                lastSpoken = Date()
+                let fresh = memory.toSay(now: now, at: Date())
+                guard !fresh.isEmpty else { continue }
                 Tones.play(.beep)
                 Announcer.say(ScreenWatchLogic.announcement(fresh))
             }

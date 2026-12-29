@@ -39,7 +39,33 @@ struct AskBudget: Equatable {
     }
 }
 
+/// Whose turn it is among features that share one app's budget. Two that ask at the same
+/// pace, the second always just after the first, left the second without an answer for as
+/// long as both were on: with speech history on, automatic descriptions looked while
+/// VoiceOver was resting from it, every time.
+struct AskTurns: Equatable {
+    /// How long one that was refused is waited for.
+    static let patience: TimeInterval = 1.5
+
+    private var last: String?
+    private var refused: [String: TimeInterval] = [:]
+
+    /// Whether `asker` lets another go first: it was the last to ask, and another has been
+    /// refused since.
+    func givesWay(_ asker: String, now: TimeInterval) -> Bool {
+        last == asker && refused.contains { $0.key != asker && now - $0.value <= Self.patience }
+    }
+
+    mutating func wasRefused(_ asker: String, now: TimeInterval) { refused[asker] = now }
+
+    mutating func asked(_ asker: String) {
+        last = asker
+        refused[asker] = nil
+    }
+}
+
 enum Sparing {
+    private static let turns = OSAllocatedUnfairLock(initialState: [String: AskTurns]())
     private static let budgets = OSAllocatedUnfairLock(initialState: [String: AskBudget]())
     /// Rounds asked and rounds left unasked, since the app started.
     private static let counts = OSAllocatedUnfairLock(initialState: (asked: 0, rested: 0))
@@ -75,11 +101,20 @@ enum Sparing {
     static var clock: TimeInterval { now }
 
     /// Asks unless `target` is resting, and notes how long the asking took. True when the
-    /// questions were asked.
+    /// questions were asked. Those that ask one app all the time give their name (`asker`)
+    /// and take turns.
     @discardableResult
-    static func ask(_ target: String, least: TimeInterval = 0, _ questions: () -> Void) -> Bool {
-        guard mayAsk(target) else { return false }
+    static func ask(_ target: String, as asker: String? = nil, least: TimeInterval = 0, _ questions: () -> Void) -> Bool {
         let began = now
+        if let asker, turns.withLock({ $0[target]?.givesWay(asker, now: began) ?? false }) {
+            counts.withLock { $0.rested += 1 }
+            return false
+        }
+        guard mayAsk(target) else {
+            if let asker { turns.withLock { $0[target, default: AskTurns()].wasRefused(asker, now: began) } }
+            return false
+        }
+        if let asker { turns.withLock { $0[target, default: AskTurns()].asked(asker) } }
         questions()
         asked(target, from: began, least: least)
         return true
@@ -95,6 +130,7 @@ enum Sparing {
     /// For the tests: every budget afresh.
     static func forgetAll() {
         budgets.withLock { $0 = [:] }
+        turns.withLock { $0 = [:] }
         counts.withLock { $0 = (0, 0) }
     }
     #endif

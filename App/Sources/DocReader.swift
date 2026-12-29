@@ -163,7 +163,9 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
         let notice = StillWorking(String(localized: "Still opening…"))
         let accessing = url.startAccessingSecurityScopedResource()
         DispatchQueue.global(qos: .userInitiated).async {
-            let loaded = Self.text(of: url)
+            let locked = PDFPages.isLocked(url)
+            let loaded = locked ? nil : Self.text(of: url)
+            let hasScans = !locked && Self.hasScannedPages(url)
             if accessing { url.stopAccessingSecurityScopedResource() }
             let usable = loaded.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
             let layout = usable.map { TextLayout($0) }
@@ -171,12 +173,25 @@ final class DocReaderModel: NSObject, ObservableObject, AVSpeechSynthesizerDeleg
                 notice.done()
                 guard mine == self.generation else { return }
                 self.loading = false
+                guard !locked else { return Announcer.say(PDFPages.lockedMessage) }
                 guard let usable, let layout else {
                     return Announcer.say(String(localized: "No text found in \(url.lastPathComponent). For scanned pages, use Scan and Read."))
                 }
                 self.show(usable, layout)
-                Announcer.say(String(localized: "\(url.deletingPathExtension().lastPathComponent) loaded. \(layout.paragraphs.count) paragraphs."))
+                let loadedText = String(localized: "\(url.deletingPathExtension().lastPathComponent) loaded. \(layout.paragraphs.count) paragraphs.")
+                // A stamp or a footer on each page of a scan is text too, and "loaded" was all that was said.
+                Announcer.say(hasScans ? loadedText + " " + String(localized: "Some pages are pictures of text, which is not in it. For those, use Scan and Read.") : loadedText)
             }
+        }
+    }
+
+    /// Whether a PDF has pages whose text is likely in a picture.
+    static func hasScannedPages(_ url: URL) -> Bool {
+        guard url.pathExtension.lowercased() == "pdf", let pdf = PDFDocument(url: url) else { return false }
+        return (0..<pdf.pageCount).contains { index in
+            guard let page = pdf.page(at: index), PDFPages.isLikelyScan(page) else { return false }
+            // An empty page at the end of a document is not worth a word.
+            return !PDFPages.pictures(on: page).isEmpty
         }
     }
 

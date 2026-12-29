@@ -25,7 +25,9 @@ enum AutoDescribe {
     nonisolated(unsafe) private static var described: String?
     /// Recent descriptions, by picture, to say again at once: each with how the picture
     /// looked, since two pictures can go by the same key (see Pictures.swift).
-    nonisolated(unsafe) private static var cache: [String: (look: [UInt8], text: String)] = [:]
+    /// `writing` is what was read in it: two slides of the same make look the same, and
+    /// what the first one says was said of the second.
+    nonisolated(unsafe) private static var cache: [String: (look: [UInt8], text: String, writing: String)] = [:]
     nonisolated(unsafe) private static var cacheOrder: [String] = []
     nonisolated(unsafe) private static var permissionWarned = false
     /// The description being worked on, cancelled when the cursor moves on.
@@ -41,9 +43,22 @@ enum AutoDescribe {
     /// Smaller than this (in points, either way) counts as an icon, not a picture.
     static let minimumSide = Pictures.minimumSide
 
-    /// Starts or stops watching the VoiceOver cursor, to match the setting.
+    /// How often the setting is looked at again while the model isn't ready: after a login
+    /// or an update of macOS it can take minutes, and descriptions stayed off until a
+    /// setting was changed.
+    static let modelAskedAgainAfter: TimeInterval = 60
+    nonisolated(unsafe) private static var waitingForModel = false
+
+    /// Starts or stops watching the VoiceOver cursor, to match the setting. On the main thread.
     static func update(enabled: Bool) {
         let on = enabled && OnDeviceAI.canSeeImages
+        if enabled, !on, !waitingForModel, OnDeviceAI.mayBecomeReady {
+            waitingForModel = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + modelAskedAgainAfter) {
+                waitingForModel = false
+                update(enabled: Preferences.shared.autoDescribeImages)
+            }
+        }
         if on && timer == nil {
             let source = DispatchSource.makeTimerSource(queue: queue)
             source.schedule(deadline: .now() + 0.5, repeating: .milliseconds(350))
@@ -84,11 +99,7 @@ enum AutoDescribe {
     /// What the cursor is on, asking the app under it only when the cursor has moved (or
     /// every few seconds while it rests): three times a second it was asked about the
     /// element, its role, its children and each child's role, moved or not.
-    private static func pictureUnderCursor() -> Found? {
-        guard let bounds = VoiceOverText.cursorBounds() else {
-            lastLook = nil
-            return nil
-        }
+    private static func picture(under bounds: CGRect) -> Found? {
         let now = Date()
         if let lastLook, lastLook.bounds == bounds, now.timeIntervalSince(lastLook.asked) < askAgain { return lastLook.picture }
         // Within the budget of the app under the cursor (see Sparing). While it rests, a
@@ -104,9 +115,24 @@ enum AutoDescribe {
         return found
     }
 
+    /// The picture for an answer about the cursor. `nil` when there is nothing to be made of
+    /// it: VoiceOver was at rest from the app's questions for so long that where the cursor
+    /// is isn't known. That was taken for a cursor that had left the picture, and when the
+    /// next answer came, the same picture was described once more.
+    private static func now(_ cursor: VoiceOverText.Cursor) -> Found?? {
+        switch cursor {
+        case .notKnown: return .none
+        case .nowhere:
+            lastLook = nil
+            return .some(nil)
+        case .at(let bounds): return .some(picture(under: bounds))
+        }
+    }
+
     private static func check() {
         guard !Away.isAway else { return }
-        guard NSWorkspace.shared.isVoiceOverEnabled, let picture = pictureUnderCursor() else {
+        guard let found = NSWorkspace.shared.isVoiceOverEnabled ? now(VoiceOverText.cursor()) : .some(nil) else { return }
+        guard let picture = found else {
             candidate = nil
             described = nil
             cancelWork()
@@ -137,7 +163,7 @@ enum AutoDescribe {
                 log("Auto describe: took \(first.width) by \(first.height) pixels, brightness \(look.min() ?? 0) to \(look.max() ?? 0).")
                 // From memory only when it is the same picture to look at: another photo
                 // can stand in the same place under the same name.
-                if let known, Pictures.alike(known.look, look) {
+                if let known, Pictures.alike(known.look, look), await isSame(writing: known.writing, in: first) {
                     log("Auto describe: said from memory.")
                     try await wait(until: soonest, after: landed)
                     guard await stillThere(picture) else { return }
@@ -149,7 +175,7 @@ enum AutoDescribe {
                 try await wait(until: soonest, after: landed)
                 guard await stillThere(picture) else { return }
                 queue.async {
-                    if words.isComplete { remember(words.text, look: seen, for: key) }
+                    if words.isComplete { remember(words.text, writing: words.writing, look: seen, for: key) }
                     log(String(format: "Auto describe: ready %.1f seconds after the cursor landed.", Date().timeIntervalSince(landed)))
                     finish(words.text, for: picture)
                 }
@@ -175,6 +201,17 @@ enum AutoDescribe {
             }
         }
     }
+
+    /// Whether a picture that looks like one described before says the same, too. Nothing to
+    /// read again when nothing was read in the first.
+    private static func isSame(writing: String, in picture: CGImage) async -> Bool {
+        guard !writing.isEmpty else { return true }
+        guard let lines = await PictureWords.reader.read(ScreenPicture.plain(picture)) else { return false }
+        return Self.writing(of: lines) == writing
+    }
+
+    /// What is compared of the writing in a picture: the words that can be believed.
+    static func writing(of lines: [PictureWords.Line]) -> String { lines.filter(\.isClear).map(\.text).joined(separator: "\n") }
 
     /// Whether the cursor is still on `picture`, asked of VoiceOver now and once for each
     /// description. What `check` knows is up to a third of a second old, and a
@@ -278,7 +315,8 @@ enum AutoDescribe {
         async let reading = PictureWords.reader.read(plain)
         let seen = try await OnDeviceAI.look(at: plain, asking: prompt)
         let lines = await reading
-        return Words(text: PictureWords.said(scene: seen.scene, hasWriting: seen.hasWriting, lines: lines ?? []), isComplete: lines != nil || !seen.hasWriting)
+        return Words(text: PictureWords.said(scene: seen.scene, hasWriting: seen.hasWriting, lines: lines ?? []), isComplete: lines != nil || !seen.hasWriting,
+                     writing: seen.hasWriting ? writing(of: lines ?? []) : "")
     }
 
     /// What is said about a picture, and whether its writing could be read. If not, it is
@@ -286,6 +324,15 @@ enum AutoDescribe {
     struct Words: Sendable {
         var text: String
         var isComplete: Bool
+        /// The writing that is part of the words, if any.
+        var writing = ""
+    }
+
+    /// Whether what the cursor is on is a picture by itself, for the longer description,
+    /// which the user asked for with a key. Not on the main thread.
+    static func isPicture(under cursor: CGRect) -> Bool {
+        guard let element = AX.element(atMiddleOf: cursor) else { return false }
+        return picture(at: element, cursor: cursor, known: nil) != nil
     }
 
     /// The picture under the cursor, when `element` is the control in its middle: what
@@ -325,9 +372,9 @@ enum AutoDescribe {
         described = nil
     }
 
-    private static func remember(_ text: String, look: [UInt8], for key: String) {
+    private static func remember(_ text: String, writing: String, look: [UInt8], for key: String) {
         if cache[key] == nil { cacheOrder.append(key) }
-        cache[key] = (look, text)
+        cache[key] = (look, text, writing)
         if cacheOrder.count > 100 { cache[cacheOrder.removeFirst()] = nil }
     }
 

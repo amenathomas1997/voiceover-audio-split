@@ -337,23 +337,29 @@ enum AccessiblePDF {
         if url.pathExtension.lowercased() == "pdf", let pdf = PDFDocument(url: url) {
             return (0..<pdf.pageCount).map { index in autoreleasepool {
                 guard let page = pdf.page(at: index) else { return [] }
-                let bounds = page.bounds(for: .mediaBox)
-                if let text = page.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                   let lines = page.selection(for: bounds)?.selectionsByLine(), bounds.width > 0, bounds.height > 0 {
-                    return lines.compactMap { line -> Line? in
-                        guard let string = line.string?.trimmingCharacters(in: .whitespacesAndNewlines), !string.isEmpty else { return nil }
-                        let box = line.bounds(for: page)
-                        return Line(text: string, box: CGRect(x: (box.minX - bounds.minX) / bounds.width, y: (box.minY - bounds.minY) / bounds.height,
-                                                              width: box.width / bounds.width, height: box.height / bounds.height))
-                    }
-                }
-                // A scanned page: render it and recognize the text.
-                let image = page.thumbnail(of: CGSize(width: 2000, height: 2600), for: .mediaBox)
-                return image.cgImage(forProposedRect: nil, context: nil, hints: nil).map(recognized) ?? []
+                let own = ownLines(of: page)
+                guard own.isEmpty || PDFPages.isLikelyScan(page) else { return own }
+                // A scanned page: render it and recognize the text. It may have a line of
+                // its own as well (a stamp, "Scanned with ..."), which was all that was kept.
+                let read = PDFPages.picture(of: page).map(recognized) ?? []
+                func letters(_ lines: [Line]) -> Int { lines.reduce(0) { $0 + PDFPages.letters(in: $1.text) } }
+                return letters(read) > letters(own) ? read : own
             } }
         }
-        guard let image = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return [] }
-        return [recognized(image)]
+        return PictureFile.each(in: url, recognized)
+    }
+
+    /// The lines of text a PDF page has itself, as they lie on the page when it is shown.
+    static func ownLines(of page: PDFPage) -> [Line] {
+        let bounds = page.bounds(for: .mediaBox)
+        guard bounds.width > 0, bounds.height > 0 else { return [] }
+        return (page.selection(for: bounds)?.selectionsByLine() ?? []).compactMap { line -> Line? in
+            guard let string = line.string?.trimmingCharacters(in: .whitespacesAndNewlines), !string.isEmpty else { return nil }
+            let box = line.bounds(for: page)
+            let share = CGRect(x: (box.minX - bounds.minX) / bounds.width, y: (box.minY - bounds.minY) / bounds.height,
+                               width: box.width / bounds.width, height: box.height / bounds.height)
+            return Line(text: string, box: PDFPages.turned(share, by: page.rotation))
+        }
     }
 
     static func recognized(_ image: CGImage) -> [Line] {
@@ -366,24 +372,8 @@ enum AccessiblePDF {
     static func hasPictures(in url: URL) -> Bool {
         guard url.pathExtension.lowercased() == "pdf", let pdf = PDFDocument(url: url) else { return false }
         return (0..<pdf.pageCount).contains { index in
-            guard let page = pdf.page(at: index), let text = page.string,
-                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let dictionary = page.pageRef?.dictionary else { return false }
-            var resources: CGPDFDictionaryRef?
-            var objects: CGPDFDictionaryRef?
-            guard CGPDFDictionaryGetDictionary(dictionary, "Resources", &resources), let resources,
-                  CGPDFDictionaryGetDictionary(resources, "XObject", &objects), let objects else { return false }
-            var found = false
-            CGPDFDictionaryApplyBlock(objects, { _, object, _ in
-                var stream: CGPDFStreamRef?
-                guard CGPDFObjectGetValue(object, .stream, &stream), let stream, let about = CGPDFStreamGetDictionary(stream) else { return true }
-                var kind: UnsafePointer<CChar>?
-                var width: CGPDFInteger = 0, height: CGPDFInteger = 0
-                guard CGPDFDictionaryGetName(about, "Subtype", &kind), let kind, String(cString: kind) == "Image",
-                      CGPDFDictionaryGetInteger(about, "Width", &width), CGPDFDictionaryGetInteger(about, "Height", &height) else { return true }
-                found = isPicture(width: width, height: height)
-                return !found
-            }, nil)
-            return found
+            guard let page = pdf.page(at: index), PDFPages.letters(in: page.string ?? "") > 0 else { return false }
+            return PDFPages.pictures(on: page).contains { isPicture(width: $0.width, height: $0.height) }
         }
     }
 
@@ -392,8 +382,16 @@ enum AccessiblePDF {
 
     /// What is said after saving about what the new PDF does not carry over or could not
     /// be sure of.
-    static func notes(columns: Bool, pictures: Bool) -> [String] {
+    /// `empty`: the pages, counted from 1, on which nothing could be read. They are left
+    /// out, and a PDF of seven pages made from one of ten was "Saved", with no problems found.
+    static func notes(columns: Bool, pictures: Bool, empty: [Int] = []) -> [String] {
         var notes: [String] = []
+        if let only = empty.first, empty.count == 1 {
+            notes.append(String(localized: "Nothing could be read on page \(only), so it is not in the new PDF."))
+        } else if !empty.isEmpty {
+            let pages = ListFormatter.localizedString(byJoining: empty.map(String.init))
+            notes.append(String(localized: "Nothing could be read on pages \(pages), so they are not in the new PDF."))
+        }
         if columns {
             notes.append(String(localized: "Columns were found: each column is read from top to bottom. The reading order is a guess, so read it through."))
         }
@@ -423,14 +421,17 @@ enum AccessiblePDF {
         Task.detached(priority: .userInitiated) {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            let found = lines(in: url)
+            let locked = PDFPages.isLocked(url)
+            let found = locked ? [] : lines(in: url)
             let pages = found.map(blocks)
-            let notes = notes(columns: found.contains(where: hasColumns), pictures: hasPictures(in: url))
+            let notes = notes(columns: found.contains(where: hasColumns), pictures: hasPictures(in: url),
+                              empty: pages.indices.filter { pages[$0].isEmpty }.map { $0 + 1 })
             // The save panel stays up until it's answered: see MainRunLoop.
             MainRunLoop.perform {
                 MainActor.assumeIsolated {
                     notice.done()
                     guard generation == thisRun else { return }
+                    guard !locked else { return Announcer.say(PDFPages.lockedMessage) }
                     save(pages, name: url.deletingPathExtension().lastPathComponent + " " + String(localized: "accessible"), notes: notes)
                 }
             }

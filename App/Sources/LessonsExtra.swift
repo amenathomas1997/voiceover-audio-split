@@ -339,11 +339,11 @@ final class CustomLessons: ObservableObject {
     /// for a file that can't be read.
     static func place(for title: String, titleIn: (String) -> String?) -> (name: String, replaces: Bool) {
         let base = fileName(for: title)
-        for number in 1...500 {
-            let name = number == 1 ? base : "\(base)-\(number)"
-            guard let held = titleIn(name) else { return (name, false) }
-            if held == title { return (name, true) }
-        }
+        let names = (1...500).map { $0 == 1 ? base : "\(base)-\($0)" }
+        // All the names first: one before it may have become free since, when another
+        // lesson was removed, and the corrected lesson was taken in as a second copy.
+        if let own = names.first(where: { titleIn($0) == title }) { return (own, true) }
+        if let free = names.first(where: { titleIn($0) == nil }) { return (free, false) }
         return ("\(base)-\(UUID().uuidString.prefix(8).lowercased())", false)
     }
 
@@ -373,6 +373,8 @@ final class CustomLessons: ObservableObject {
 
     func remove(_ lesson: CustomLesson) throws {
         if let file = lesson.file { try FileManager.default.removeItem(at: file) }
+        // Its ID goes with its name, and the next lesson to get that name isn't done yet.
+        LessonProgress.shared.forget(lessonID: lesson.lesson.id)
         reload()
     }
 
@@ -583,6 +585,20 @@ final class LessonProgress: ObservableObject {
         guard moved != records else { return }
         objectWillChange.send()
         records = moved
+        put(records[currentID] ?? Record())
+        save()
+    }
+
+    /// A lesson that has been removed isn't done any more, for any student. Its reports stay.
+    func forget(lessonID: String) {
+        records[currentID, default: Record()].take(from: mirror)
+        guard records.values.contains(where: { $0.done.contains(lessonID) }) else { return }
+        objectWillChange.send()
+        records = records.mapValues { record in
+            var record = record
+            record.done.removeAll { $0 == lessonID }
+            return record
+        }
         put(records[currentID] ?? Record())
         save()
     }

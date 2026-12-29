@@ -48,7 +48,7 @@ final class SpeechHistory: ObservableObject {
         // (see Sparing), and a phrase may be missed sooner than VoiceOver held up.
         var answer: String?
         // Checked several times a second, so failures aren't logged.
-        Sparing.ask(VoiceOverText.bundleID) { answer = VoiceOverText.run("return content of last phrase", logErrors: false, keep: true) }
+        Sparing.ask(VoiceOverText.bundleID, as: "speech history") { answer = VoiceOverText.run("return content of last phrase", logErrors: false, keep: true) }
         guard let text = answer, !text.isEmpty, text != lastText else { return }
         lastText = text
         let phrase = SpokenPhrase(time: Date(), text: text)
@@ -223,22 +223,34 @@ enum VoiceOverText {
     static let cursorFreshFor: TimeInterval = 0.14
     private static let cursorMemory = OSAllocatedUnfairLock(initialState: ShortMemory<CGRect?>())
 
+    /// What is known about the cursor. Not knowing is not the same as there being none.
+    enum Cursor: Equatable {
+        case at(CGRect), nowhere, notKnown
+
+        init(_ bounds: CGRect?) { self = bounds.map(Cursor.at) ?? .nowhere }
+    }
+
     /// Where the VoiceOver cursor is, in top-left based screen coordinates. An answer up
     /// to `maxAge` seconds old is given again without asking.
     static func cursorBounds(maxAge: TimeInterval = cursorFreshFor) -> CGRect? {
+        if case .at(let bounds) = cursor(maxAge: maxAge) { return bounds }
+        return nil
+    }
+
+    static func cursor(maxAge: TimeInterval = cursorFreshFor) -> Cursor {
         if let recent = cursorMemory.withLock({ $0.recall(at: ProcessInfo.processInfo.systemUptime, within: maxAge) }) {
-            return recent
+            return Cursor(recent)
         }
         // To answer, VoiceOver asks the app the cursor is in. While VoiceOver is resting
         // from this app's questions (see Sparing), the last answer serves a little longer:
         // the frame and the labels follow the cursor a moment late rather than slow it.
         var bounds: CGRect?
-        guard Sparing.ask(bundleID, { bounds = askCursorBounds() }) else {
-            return cursorMemory.withLock { $0.recall(at: ProcessInfo.processInfo.systemUptime, within: cursorStaleAfter) } ?? nil
+        guard Sparing.ask(bundleID, as: "cursor", { bounds = askCursorBounds() }) else {
+            return cursorMemory.withLock { $0.recall(at: ProcessInfo.processInfo.systemUptime, within: cursorStaleAfter) }.map(Cursor.init) ?? .notKnown
         }
         let answer = bounds
         cursorMemory.withLock { $0.remember(answer, at: ProcessInfo.processInfo.systemUptime) }
-        return answer
+        return Cursor(answer)
     }
 
     /// Where the VoiceOver cursor is, asked now, whatever VoiceOver was asked lately: for a

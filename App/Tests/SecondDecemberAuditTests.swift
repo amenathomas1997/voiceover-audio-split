@@ -1,6 +1,8 @@
 // SecondDecemberAuditTests.swift — what the audit of 28 December 2026 found, one test for each
 // thing that was wrong. (Reminders have a file of their own, ReminderDaysTests.)
 
+import CoreText
+import PDFKit
 import XCTest
 @testable import VoiceOverAudioSplit
 
@@ -284,5 +286,607 @@ final class SecondAuditSettingsTests: XCTestCase {
         XCTAssertTrue(APIKey.isGone(errSecItemNotFound))
         XCTAssertFalse(APIKey.isGone(errSecAuthFailed))
         XCTAssertFalse(APIKey.isGone(errSecInteractionNotAllowed))
+    }
+}
+
+/// Pictures, money, scans and documents (findings 5 to 27 of 4-pictures.md).
+final class SecondAuditPictureTests: XCTestCase {
+    private func line(_ text: String, sure: Double = 1) -> PictureWords.Line { .init(text: text, height: 26, letterWidth: 12, confidence: sure) }
+
+    func testWordsTheRecognitionIsNotSureOfAreNotSaid() {
+        XCTAssertTrue(line("Magic").isClear)
+        XCTAssertFalse(line("Prosl", sure: 0.5).isClear)
+        let said = PictureWords.said(scene: "A sign.", hasWriting: true, lines: [line("SPRING FAIR"), line("Speen 0f to 1", sure: 0.3)])
+        XCTAssertTrue(said.contains("SPRING FAIR") && !said.contains("Speen"), said)
+        XCTAssertNotEqual(said, PictureWords.said(scene: "A sign.", hasWriting: true, lines: [line("SPRING FAIR")]), "says that there is more")
+    }
+
+    func testAPhotoIsNeverReadByTheModelHoweverClearItsTitle() async {
+        let poster = [line("SPRING FAIR")]
+        func way(_ isDescription: Bool, _ asked: PictureTalk.Asked) async -> PictureTalk.Way {
+            await PictureTalk.way(isDescription: isDescription, isPhoto: true, lines: poster) { asked }
+        }
+        let first = await way(true, .reading), color = await way(false, .seeing), below = await way(false, .reading)
+        XCTAssertEqual(first, .look)
+        XCTAssertEqual(color, .withoutWriting)
+        guard case .say(let words) = below else { return XCTFail("\(below)") }
+        XCTAssertTrue(words.contains("SPRING FAIR"), words)
+    }
+
+    /// In a long talk the oldest text goes first; the words from the picture mustn't.
+    func testTheWordsOfAPictureStayInALongTalk() {
+        var talk: [[String: Any]] = [["role": "user", "content": "Describe this."]]
+        for number in 1...40 {
+            talk.append(["role": "assistant", "content": "Answer \(number). " + String(repeating: "word ", count: 80)])
+            talk.append(["role": "user", "content": "Question \(number)?"])
+        }
+        let texts = PictureTalk.parts(of: talk, with: "Total 45.00").compactMap { part -> String? in
+            if case .text(let text) = part { text } else { nil }
+        }
+        XCTAssertEqual(texts.last, "Question 40?")
+        XCTAssertTrue(texts.dropLast().last?.contains("Total 45.00") == true)
+        XCTAssertTrue(texts.dropLast().last?.hasPrefix("When you say what is written") == true, "the rule before the words, so that it isn't cut")
+    }
+
+    func testAValueThatCannotBeReadOnTheMoneyIsDoubted() {
+        let english = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE")
+        func borneOut(_ answer: String, _ read: [String], _ locale: Locale = english) -> Bool { MoneyReader.isBorneOut(answer, by: read, locale: locale) }
+        XCTAssertTrue(borneOut("This is a 20 euro note.", ["20", "EURO", "S1234567890"]))
+        XCTAssertFalse(borneOut("This is a 50 euro note.", ["20", "EURO"]))
+        XCTAssertFalse(borneOut("This is a 20 dollar bill.", []))
+        XCTAssertTrue(borneOut("This is a twenty dollar bill.", ["TWENTY DOLLARS"]))
+        XCTAssertFalse(borneOut("Das ist ein Zwanzig-Euro-Schein.", ["10 EURO"], german))
+        XCTAssertTrue(borneOut("Das ist ein 20-Euro-Schein.", ["20"], german))
+        XCTAssertFalse(borneOut("One hundred dollars.", ["20"]))
+        XCTAssertTrue(borneOut("No money is visible. Hold it about 20 centimeters from the camera.", []), "how to hold it is no value")
+    }
+
+    func testWatchingAWindowKeepsNewLinesUntilTheyAreSaid() {
+        var memory = ScreenWatchLogic.Memory(["Installing", "Time left: 60"])
+        var time = Date(timeIntervalSince1970: 1_000_000), said: [[String]] = []
+        for look in 1...12 {
+            time += 4
+            var now = ["Installing", "Time left: \(60 - look)"]
+            if look >= 5 { now.append("Installation complete") }
+            said.append(memory.toSay(now: now, at: time))
+        }
+        XCTAssertEqual(said[0], ["Time left: 59"])
+        XCTAssertTrue(said[4].isEmpty, "a clock that runs is said now and then")
+        XCTAssertEqual(said.filter { $0.contains("Installation complete") }.count, 1, "once, and not lost")
+        XCTAssertTrue(memory.toSay(now: memory.lines, at: time + 4).isEmpty)
+    }
+
+    func testATitleIsNotAHeading() throws {
+        let paragraph = "<w:p><w:r><w:t>Text.</w:t></w:r></w:p>"
+        let document = "<w:p><w:pPr><w:pStyle w:val=\"Title\"/></w:pPr><w:r><w:t>Report</w:t></w:r></w:p>" + String(repeating: paragraph, count: 20)
+        let findings = DocumentCheck.checkWord(["word/document.xml": Data("<w:document><w:body>\(document)</w:body></w:document>".utf8)])
+        XCTAssertTrue(findings.contains { $0.problem == String(localized: "There are no headings.") }, "\(findings.map(\.problem))")
+    }
+
+    func testTwoThatAskTheSameAppTakeTurns() {
+        var turns = AskTurns()
+        turns.asked("speech history")
+        XCTAssertFalse(turns.givesWay("speech history", now: 10), "nobody else is waiting")
+        turns.wasRefused("cursor", now: 10)
+        XCTAssertTrue(turns.givesWay("speech history", now: 10.2))
+        XCTAssertFalse(turns.givesWay("cursor", now: 10.2))
+        XCTAssertFalse(turns.givesWay("speech history", now: 20), "one that no longer asks isn't waited for")
+        turns.asked("cursor")
+        XCTAssertFalse(turns.givesWay("speech history", now: 10.4))
+    }
+
+    /// Both ask three times a second, the cursor always just after the history, and each
+    /// answer is followed by a rest longer than the time between them.
+    func testTheCursorIsAskedForBesideTheSpeechHistory() {
+        var budget = AskBudget(), turns = AskTurns(), asked: [String: Int] = [:]
+        for look in 0..<200 {
+            for (asker, offset) in [("speech history", 0.0), ("cursor", 0.15)] {
+                let now = Double(look) * 0.35 + offset
+                if turns.givesWay(asker, now: now) { continue }
+                guard budget.mayAsk(now: now) else { turns.wasRefused(asker, now: now); continue }
+                turns.asked(asker)
+                budget.asked(from: now, to: now + 0.012)
+                asked[asker, default: 0] += 1
+            }
+        }
+        XCTAssertGreaterThan(asked["cursor"] ?? 0, 60, "\(asked)")
+        XCTAssertGreaterThan(asked["speech history"] ?? 0, 60, "\(asked)")
+    }
+
+    func testNotKnowingTheCursorIsNotThereBeingNone() {
+        XCTAssertEqual(VoiceOverText.Cursor(nil), .nowhere)
+        XCTAssertNotEqual(VoiceOverText.Cursor(nil), .notKnown)
+        XCTAssertEqual(VoiceOverText.Cursor(CGRect(x: 1, y: 2, width: 3, height: 4)), .at(CGRect(x: 1, y: 2, width: 3, height: 4)))
+    }
+
+    func testWhatIsComparedOfAPicturesWriting() {
+        XCTAssertNotEqual(AutoDescribe.writing(of: [line("Revenue up 4 percent")]), AutoDescribe.writing(of: [line("Revenue down 9 percent")]))
+        XCTAssertEqual(AutoDescribe.writing(of: [line("Title"), line("blur", sure: 0.3)]), AutoDescribe.writing(of: [line("Title")]))
+    }
+
+    func testAFailedDescriptionIsTold() {
+        let picture: [String: Any] = ["role": "user", "content": [["type": "image", "source": [:] as [String: Any]], ["type": "text", "text": "Describe this."]]]
+        let kept = AssistantModel.afterFailure(of: picture)
+        XCTAssertEqual(kept.map { $0["role"] as? String }, ["user", "assistant"])
+        XCTAssertTrue(Claude.hasImage(kept[0]), "a further question is about the picture")
+        let none = AssistantModel.afterFailure(of: ["role": "user", "content": [["type": "text", "text": "Describe this."]]])
+        let said = ((none[1]["content"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
+        XCTAssertTrue(said.contains("not seen anything"), said)
+    }
+
+    // MARK: Files
+
+    /// A PDF of one page, drawn by `draw` in a space of `width` by `height` points.
+    private func pdf(width: CGFloat = 600, height: CGFloat = 800, _ draw: (CGContext) -> Void) throws -> PDFDocument {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: width, height: height)
+        let context = try XCTUnwrap(CGContext(consumer: XCTUnwrap(CGDataConsumer(data: data)), mediaBox: &box, nil))
+        context.beginPDFPage(nil)
+        draw(context)
+        context.endPDFPage()
+        context.closePDF()
+        return try XCTUnwrap(PDFDocument(data: data as Data))
+    }
+
+    private func put(_ text: String, x: CGFloat, y: CGFloat, size: CGFloat, in context: CGContext) {
+        context.textPosition = CGPoint(x: x, y: y)
+        CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: NSFont(name: "Helvetica", size: size)!])), context)
+    }
+
+    private func page(_ lines: [String], width: Int = 1200, height: Int = 1600, x: CGFloat = 100, size: CGFloat = 40) throws -> CGImage {
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue))
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        for (number, line) in lines.enumerated() { put(line, x: x, y: CGFloat(height) - size * 2 * CGFloat(number + 2), size: size, in: context) }
+        return try XCTUnwrap(context.makeImage())
+    }
+
+    private func folder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("audit-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return folder
+    }
+
+    func testAScanWithAStampIsReadFromItsPicture() throws {
+        let scan = try page(["Dear reader", "The library opens at nine", "and closes at five", "on every working day"])
+        let document = try pdf { context in
+            context.draw(scan, in: CGRect(x: 0, y: 0, width: 600, height: 800))
+            put("Scanned with PhoneScan", x: 20, y: 10, size: 9, in: context)
+        }
+        let url = try folder().appendingPathComponent("scan.pdf")
+        XCTAssertTrue(document.write(to: url))
+        let done = expectation(description: "read")
+        DispatchQueue.global().async { [self] in
+            let text = ScanReader.text(in: url), lines = AccessiblePDF.lines(in: url).joined().map(\.text).joined(separator: " ")
+            for found in [text, lines] { XCTAssertTrue(found.contains("The library opens at nine"), found) }
+            XCTAssertTrue(DocReaderModel.hasScannedPages(url))
+            XCTAssertTrue(ScanReader.text(in: url, while: { false }).isEmpty, "stopped when the window is closed")
+            _ = self
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 60)
+    }
+
+    func testAPageOfTextWithALogoIsNotAScan() {
+        XCTAssertFalse(PDFPages.isLikelyScan(letters: 900, pictures: [(2000, 2600)], page: CGSize(width: 600, height: 800)))
+        XCTAssertFalse(PDFPages.isLikelyScan(letters: 40, pictures: [(200, 100)], page: CGSize(width: 600, height: 800)))
+        XCTAssertTrue(PDFPages.isLikelyScan(letters: 40, pictures: Array(repeating: (width: 1700, height: 200), count: 11), page: CGSize(width: 600, height: 800)), "in strips")
+        XCTAssertTrue(PDFPages.isLikelyScan(letters: 0, pictures: [], page: CGSize(width: 600, height: 800)))
+    }
+
+    /// Drawn sideways, as a page that is turned a quarter to be read.
+    func testLinesOnATurnedPageLieAsTheyAreRead() throws {
+        for turn in [90, 180, 270] {
+            let document = try pdf(width: turn == 180 ? 600 : 800, height: turn == 180 ? 800 : 600) { context in
+                switch turn {
+                case 90: context.translateBy(x: 800, y: 0)
+                case 180: context.translateBy(x: 600, y: 800)
+                default: context.translateBy(x: 0, y: 600)
+                }
+                context.rotate(by: CGFloat(turn) * .pi / 180)
+                put("A large title", x: 50, y: 700, size: 30, in: context)
+                put("The first line of the text runs along here for a while.", x: 50, y: 600, size: 12, in: context)
+                put("The second one is short.", x: 50, y: 560, size: 12, in: context)
+            }
+            let page = try XCTUnwrap(document.page(at: 0))
+            page.rotation = turn
+            let lines = AccessiblePDF.ownLines(of: page)
+            XCTAssertEqual(AccessiblePDF.readingOrder(lines).map { String($0.text.prefix(8)) }, ["A large ", "The firs", "The seco"], "turned by \(turn)")
+            XCTAssertTrue(lines.allSatisfy { $0.box.width > $0.box.height }, "turned by \(turn): \(lines.map(\.box))")
+            guard case .heading(_, let title)? = AccessiblePDF.blocks(from: lines).first else { return XCTFail("turned by \(turn)") }
+            XCTAssertEqual(title, "A large title")
+        }
+    }
+
+    func testEveryPageOfATIFFIsRead() throws {
+        let url = try folder().appendingPathComponent("fax.tiff")
+        let file = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, "public.tiff" as CFString, 3, nil))
+        for name in ["Page one", "Page two", "Page three"] { CGImageDestinationAddImage(file, try page([name], width: 600, height: 300), nil) }
+        XCTAssertTrue(CGImageDestinationFinalize(file))
+        XCTAssertEqual(PictureFile.each(in: url) { TextRecognition.text(in: $0) }, ["Page one", "Page two", "Page three"])
+        var asked = 0
+        XCTAssertEqual(PictureFile.each(in: url, while: { asked += 1; return asked == 1 }) { $0.width }.count, 1)
+    }
+
+    func testTwoColumnsAreReadOneAfterTheOther() throws {
+        let left = ["The harbor was quiet", "when the first boats", "came back with their", "nets full of herring", "and the gulls behind"]
+        let right = ["In the town above it", "the bakers had begun", "to carry out the new", "loaves in tall white", "baskets to the shops"]
+        let both = try page(left, width: 1400, height: 700)
+        let context = try XCTUnwrap(CGContext(data: nil, width: 1400, height: 700, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue))
+        context.draw(both, in: CGRect(x: 0, y: 0, width: 1400, height: 700))
+        for (number, line) in right.enumerated() { put(line, x: 800, y: 700 - 80 * CGFloat(number + 2), size: 40, in: context) }
+        let text = TextRecognition.text(in: try XCTUnwrap(context.makeImage()))
+        let first = try XCTUnwrap(text.range(of: "and the gulls")), second = try XCTUnwrap(text.range(of: "In the town"))
+        XCTAssertLessThan(first.lowerBound, second.lowerBound, text)
+    }
+
+    func testPagesLeftOutAreNamed() {
+        XCTAssertTrue(AccessiblePDF.notes(columns: false, pictures: false).isEmpty)
+        XCTAssertTrue(AccessiblePDF.notes(columns: false, pictures: false, empty: [3]).first?.contains("3") == true)
+        let several = AccessiblePDF.notes(columns: false, pictures: false, empty: [3, 7, 9]).first ?? ""
+        XCTAssertTrue(["3", "7", "9"].allSatisfy(several.contains), several)
+    }
+
+    func testALockedPDFSaysSo() throws {
+        let document = try pdf { put("Statement", x: 50, y: 700, size: 20, in: $0) }
+        let url = try folder().appendingPathComponent("locked.pdf")
+        XCTAssertTrue(document.write(to: url, withOptions: [.userPasswordOption: "a", .ownerPasswordOption: "b"]))
+        XCTAssertTrue(PDFPages.isLocked(url))
+        let open = url.deletingLastPathComponent().appendingPathComponent("open.pdf")
+        XCTAssertTrue(document.write(to: open))
+        XCTAssertFalse(PDFPages.isLocked(open))
+    }
+}
+
+/// Lessons run from beginning to end with keys pressed by the test: nothing drove the
+/// steering, the tasks or the ending before.
+final class SecondAuditLessonTests: XCTestCase {
+    private var runner = LessonRunner()
+    /// What the lesson has asked to do later; the test does it when it likes.
+    private var waiting: [(seconds: TimeInterval, work: () -> Void)] = []
+    private var putBack: [() -> Void] = []
+    private let vo: CGEventFlags = [.maskControl, .maskAlternate]
+
+    override func setUp() {
+        super.setUp()
+        let progress = LessonProgress.shared, preferences = Preferences.shared
+        let before = (progress.done, progress.missed, progress.schedule, preferences.lessonMode, preferences.lessonLetterKeys, Hotkeys.KeysPermission.isGranted)
+        putBack = [{
+            progress.done = before.0
+            progress.missed = before.1
+            progress.schedule = before.2
+            preferences.lessonMode = before.3
+            preferences.lessonLetterKeys = before.4
+            Hotkeys.KeysPermission.isGranted = before.5
+            Hotkeys.keyObserver = nil
+        }]
+        Hotkeys.KeysPermission.isGranted = { true }
+        preferences.lessonMode = LessonMode.onYourOwn.rawValue
+        preferences.lessonLetterKeys = true
+        waiting = []
+        runner = LessonRunner()
+        runner.isInFront = { true }
+        runner.isInApp = { true }
+        runner.later = { [unowned self] in self.waiting.append(($0, $1)) }
+    }
+
+    override func tearDown() {
+        runner.stop()
+        putBack.forEach { $0() }
+        super.tearDown()
+    }
+
+    /// Lets what was put on the main queue happen.
+    private func settle() {
+        let done = expectation(description: "settled")
+        DispatchQueue.main.async { DispatchQueue.main.async { done.fulfill() } }
+        wait(for: [done], timeout: 5)
+    }
+
+    /// Time goes by: everything asked for so far is done.
+    private func timeGoesBy() {
+        let now = waiting
+        waiting = []
+        now.forEach { $0.work() }
+        settle()
+    }
+
+    @discardableResult
+    private func press(_ code: Int64, _ flags: CGEventFlags = [], _ letter: Character? = nil) -> Bool {
+        let taken = runner.handle(code, flags, letter: letter)
+        settle()
+        return taken
+    }
+
+    private func lesson(_ steps: [LessonStep]) -> Lesson { Lesson(id: "test.whole", title: "A test", summary: "", steps: steps) }
+    private let question = LessonStep(kind: .question(prompt: "Which?", options: ["Yes", "No"], answer: 0, why: "Because."))
+
+    // MARK: From beginning to end
+
+    func testALessonIsDoneFromBeginningToEnd() {
+        runner.start(lesson([.say("Listen."), .press("Go on", "VO Right Arrow", KeyCombo(code: 124))]))
+        timeGoesBy()
+        XCTAssertEqual(runner.stepNumber, 1)
+        XCTAssertTrue(press(36), "Return goes on")
+        XCTAssertEqual(runner.stepNumber, 2)
+        XCTAssertTrue(press(123, vo))
+        XCTAssertTrue(runner.text.contains("Not yet"), runner.text)
+        XCTAssertTrue(press(124, vo))
+        timeGoesBy()
+        XCTAssertEqual(runner.phase, .checking)
+        timeGoesBy()
+        XCTAssertTrue(press(124, vo))
+        timeGoesBy()
+        XCTAssertEqual(runner.phase, .done)
+        XCTAssertTrue(runner.score.hasPrefix("1 of 1"), runner.score)
+        XCTAssertNil(Hotkeys.keyObserver, "the keys are given back")
+        XCTAssertTrue(LessonProgress.shared.done.contains("test.whole"))
+    }
+
+    /// Four questions answered right were "0 of 0 right first time".
+    func testALessonWithoutKeysHasNoScoreOfNothing() {
+        runner.start(lesson([.say("Listen."), question]))
+        timeGoesBy()
+        press(36)
+        XCTAssertFalse(runner.questionOptions.isEmpty)
+        // Return and Go On at a question: said, not silence.
+        XCTAssertTrue(press(36))
+        XCTAssertTrue(runner.text.hasPrefix("Nothing to go on to yet"), runner.text)
+        // A number with VO or Control isn't an answer.
+        XCTAssertFalse(press(18, vo))
+        XCTAssertFalse(press(18, .maskControl))
+        XCTAssertFalse(runner.questionOptions.isEmpty)
+        XCTAssertTrue(press(18, .maskShift), "a French keyboard types its digits with Shift")
+        timeGoesBy()
+        XCTAssertEqual(runner.phase, .done)
+        XCTAssertEqual(runner.score, "")
+        XCTAssertTrue(runner.text.hasPrefix("Lesson finished."), runner.text)
+        XCTAssertFalse(runner.text.contains("0 of 0"), runner.text)
+    }
+
+    /// Play was pressed in the lessons window, and "Come back with Command Tab, then press
+    /// Return" was said to someone who had never left. That Return skipped the next step.
+    func testATaskInTheWindowDoesNotAskToComeBack() {
+        runner.start(lesson([.doIt("Press Play.", .pressedPlay), .say("Next.")]))
+        timeGoesBy()
+        runner.pressedPlay = true
+        wait(for: [expectation(for: NSPredicate { _, _ in self.runner.text.hasPrefix("Done!") }, evaluatedWith: nil)], timeout: 10)
+        XCTAssertFalse(runner.text.contains("Command Tab"), runner.text)
+        press(36)
+        XCTAssertEqual(runner.stepNumber, 1, "Return while the praise is said doesn't skip anything")
+        timeGoesBy()
+        XCTAssertEqual(runner.stepNumber, 2)
+    }
+
+    func testATaskInAnotherAppWaitsForReturn() {
+        runner.isInApp = { false }
+        runner.start(lesson([.doIt("Press Play.", .pressedPlay), .say("Next.")]))
+        timeGoesBy()
+        runner.pressedPlay = true
+        wait(for: [expectation(for: NSPredicate { _, _ in self.runner.text.hasPrefix("Done!") }, evaluatedWith: nil)], timeout: 10)
+        XCTAssertTrue(runner.text.contains("Command Tab"), runner.text)
+        timeGoesBy()
+        XCTAssertEqual(runner.stepNumber, 1)
+        press(36)
+        timeGoesBy()
+        XCTAssertEqual(runner.stepNumber, 2)
+    }
+
+    /// Return after typing a few words means "done", not "skip".
+    func testReturnEndsTheTypingTask() {
+        runner.start(lesson([.doIt("Type.", .typedInField), .say("Next.")]))
+        timeGoesBy()
+        runner.notes = "hello there"
+        press(36)
+        XCTAssertTrue(runner.text.hasPrefix("Done!"), runner.text)
+    }
+
+    // MARK: Stopping
+
+    /// The second Escape counted for a second and a half, less than the sentence that asks
+    /// for it takes to say.
+    func testThereIsTimeForTheSecondEscape() {
+        let ask = "Press Escape again to stop the lesson."
+        XCTAssertGreaterThanOrEqual(LessonRunner.escapeCounts(for: ask), Announcer.speakingSeconds(ask) + 5)
+        runner.start(lesson([.say("Listen."), .say("Next.")]))
+        timeGoesBy()
+        XCTAssertFalse(press(53), "the first goes through, to close what VoiceOver has open")
+        timeGoesBy()
+        XCTAssertEqual(runner.text, ask)
+        XCTAssertTrue(press(53))
+        XCTAssertEqual(runner.phase, .idle)
+        XCTAssertNil(Hotkeys.keyObserver, "the keys are given back")
+    }
+
+    func testPracticeAndTypingGiveTheKeysBack() {
+        PracticeModel.shared.start()
+        XCTAssertNotNil(Hotkeys.keyObserver)
+        PracticeModel.shared.stop()
+        XCTAssertNil(Hotkeys.keyObserver)
+        TypingTrainer.shared.startSpeedTest()
+        XCTAssertNotNil(Hotkeys.keyObserver)
+        TypingTrainer.shared.stop()
+        XCTAssertNil(Hotkeys.keyObserver)
+    }
+
+    // MARK: VoiceOver's own menus
+
+    /// What VoiceOver opens has its keys to itself until it closes, in every one of them.
+    func testVoiceOversMenusKeepTheirKeys() {
+        for (code, letter) in [(32, "u"), (46, "m"), (34, "i"), (3, "f"), (4, "h"), (9, "v")] as [(Int64, Character)] {
+            runner.start(lesson([.say("Listen."), .say("Next."), .say("Last.")]))
+            timeGoesBy()
+            XCTAssertFalse(press(code, vo, letter))
+            XCTAssertFalse(press(1, [], "s"), "\(letter): a letter narrows the list")
+            XCTAssertFalse(press(36), "\(letter): Return chooses in it")
+            XCTAssertEqual(runner.stepNumber, 1, String(letter))
+            XCTAssertTrue(press(36), "\(letter): closed again")
+            XCTAssertEqual(runner.stepNumber, 2, String(letter))
+            runner.stop()
+        }
+    }
+
+    func testKeyboardHelpKeepsEveryKeyUntilItEnds() {
+        runner.start(lesson([.say("Listen."), .say("Next."), .say("Last.")]))
+        timeGoesBy()
+        XCTAssertFalse(press(40, vo, "k"))
+        XCTAssertFalse(press(36))
+        XCTAssertFalse(press(1, [], "s"))
+        XCTAssertFalse(press(36), "Return doesn't end it")
+        XCTAssertFalse(press(53), "Escape does, and doesn't count toward stopping the lesson")
+        XCTAssertTrue(press(36))
+        XCTAssertEqual(runner.stepNumber, 2)
+        press(40, vo, "k")
+        press(40, vo, "k")
+        XCTAssertTrue(press(36), "VO K ends it as well")
+        XCTAssertEqual(runner.stepNumber, 3)
+    }
+
+    /// Return on an item in the rotor chose the way of learning, and Escape ended the welcome.
+    func testTheWelcomeLeavesTheRotorItsKeys() {
+        runner.welcome()
+        XCTAssertEqual(runner.phase, .choosingMode)
+        XCTAssertFalse(runner.handleWelcome(32, vo, letter: "u"))
+        XCTAssertFalse(runner.handleWelcome(36, [], letter: nil))
+        settle()
+        XCTAssertEqual(runner.phase, .choosingMode)
+        XCTAssertTrue(runner.handleWelcome(36, [], letter: nil))
+        settle()
+        XCTAssertEqual(runner.phase, .ready)
+        runner.stop()
+        XCTAssertNil(Hotkeys.keyObserver)
+    }
+
+    // MARK: Without the letter keys
+
+    func testWithLetterKeysOffTheButtonsAreNamedAndReachable() {
+        Preferences.shared.lessonLetterKeys = false
+        runner.start(lesson([.press("Read all", "VO A", KeyCombo(code: 0)), question]))
+        timeGoesBy()
+        XCTAssertFalse(press(124, vo), "VO Right Arrow goes to the buttons")
+        XCTAssertFalse(press(48), "Tab too")
+        XCTAssertFalse(press(49, vo), "and VO Space presses one")
+        XCTAssertTrue(press(11, vo, "b"), "other keys are still judged")
+        XCTAssertTrue(runner.text.contains("Not yet"), runner.text)
+        runner.skipStep()
+        XCTAssertTrue(runner.text.contains("Practice What I Missed"), runner.text)
+        timeGoesBy()
+        XCTAssertFalse(runner.text.contains("Press the number"), runner.text)
+        XCTAssertTrue(runner.text.contains("button"), runner.text)
+        // A question that is skipped doesn't come back in practice, and isn't said to.
+        runner.skipStep()
+        XCTAssertEqual(runner.text, "Skipped.")
+    }
+
+    /// Practice What I Missed was run as the review, and marked it as done.
+    func testPracticingWhatWasMissedIsNotTheReview() {
+        LessonProgress.shared.done = []
+        LessonProgress.shared.missed = [Lesson.allPractice[0].id]
+        runner.start(Lesson.missed)
+        XCTAssertEqual(runner.lesson?.title, "Practice What I Missed")
+        XCTAssertEqual(runner.stepCount, 1)
+        timeGoesBy()
+        runner.skipStep()
+        for _ in 0..<4 where runner.phase != .done { timeGoesBy(); runner.skipStep() }
+        XCTAssertEqual(runner.phase, .done)
+        XCTAssertEqual(LessonProgress.shared.done, [])
+    }
+
+    // MARK: Keys
+
+    /// "[" is Option 5 on a German keyboard, and there is no "`" key: neither step could be
+    /// answered, whatever was pressed.
+    func testBracketAndGraveAccentCanBePressedOnEveryKeyboard() {
+        let back = KeyCombo(code: 33, vo: false, command: true), windows = KeyCombo(code: 50, vo: false, command: true)
+        XCTAssertTrue(back.matches(keyCode: 33, flags: .maskCommand, letter: "[", capsLockHeld: false))
+        XCTAssertTrue(back.matches(keyCode: 33, flags: .maskCommand, letter: nil, capsLockHeld: false), "ü on a German keyboard")
+        XCTAssertTrue(back.matches(keyCode: 33, flags: .maskCommand, letter: "^", capsLockHeld: false), "a French one")
+        XCTAssertTrue(back.matches(keyCode: 23, flags: [.maskCommand, .maskAlternate], letter: "[", capsLockHeld: false), "Option 5")
+        XCTAssertTrue(windows.matches(keyCode: 50, flags: .maskCommand, letter: "<", capsLockHeld: false))
+        XCTAssertFalse(windows.matches(keyCode: 12, flags: .maskCommand, letter: "q", capsLockHeld: false))
+        XCTAssertFalse(back.matches(keyCode: 33, flags: [], letter: "[", capsLockHeld: false), "Command is still asked for")
+        XCTAssertEqual(KeyCombo.whereItIs(50, named: Key.us(50)), "")
+        XCTAssertTrue(KeyCombo.whereItIs(50, named: Key(code: 50, name: "<", equivalent: "<")).contains("<"))
+    }
+
+    /// An app's ID is the same app in any capitals.
+    func testAppIDsAreComparedWithoutCapitals() {
+        XCTAssertTrue(Mission.isApp("com.apple.mail", any: ["com.apple.Mail"]))
+        XCTAssertFalse(Mission.isApp("com.apple.mail", any: ["com.apple.Notes"]))
+        XCTAssertFalse(Mission.isApp(nil, any: ["com.apple.mail"]))
+    }
+
+    /// In all four languages, the keys that are said are the keys that are checked.
+    func testTheKeysSaidAreTheKeysCheckedInEveryLanguage() throws {
+        var said: [(words: String, combo: KeyCombo)] = Drill.all.map { ($0.keys, KeyCombo(code: $0.keyCode, shift: $0.shift, command: $0.command)) }
+        for lesson in Lesson.all {
+            for step in lesson.steps { if case .practice(_, let keys, let combo, _, _) = step.kind { said.append((keys, combo)) } }
+        }
+        XCTAssertGreaterThan(said.count, 120)
+        for language in ["en", "es", "fr", "de"] {
+            let folder = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"), language)
+            let words = try XCTUnwrap(Bundle(path: folder))
+            func word(_ english: String) -> String { words.localizedString(forKey: english, value: english, table: nil) }
+            for (english, combo) in said {
+                // "VO Home, or VO Fn Left Arrow": the first of the two is the one that is checked.
+                let choices = word(english).replacingOccurrences(of: " oder ", with: ",").replacingOccurrences(of: " ou ", with: ",").replacingOccurrences(of: " o ", with: ",")
+                let first = choices.components(separatedBy: CharacterSet(charactersIn: ",(")).first ?? ""
+                let parts = first.split(separator: " ").map(String.init)
+                func holds(_ modifier: String) -> Bool {
+                    let name = word(modifier).split(separator: " ").map(String.init)
+                    return parts.count > name.count && (0...(parts.count - name.count)).contains { Array(parts[$0..<($0 + name.count)]) == name }
+                }
+                let note = "\(language): \(english): \(first)"
+                XCTAssertEqual(parts.first == "VO", combo.vo, note)
+                XCTAssertEqual(holds("Shift"), combo.shift, note)
+                XCTAssertEqual(holds("Command"), combo.command, note)
+                if !combo.vo {
+                    XCTAssertEqual(holds("Option"), combo.option, note)
+                    XCTAssertEqual(holds("Control"), combo.control, note)
+                }
+                let name = Key.us(combo.code).map { $0.name } ?? KeyCombo.name(of: combo.code)
+                XCTAssertTrue(first.lowercased().hasSuffix(word(name).lowercased()), "\(note) should end with \(word(name))")
+            }
+        }
+    }
+
+    // MARK: Lessons of one's own
+
+    /// A name before the lesson's own had become free, and the corrected lesson was taken
+    /// in as a second copy beside the first.
+    func testACorrectedLessonReplacesItsOwnFile() {
+        let taken = ["my-lesson-2": "My lesson"]
+        let base = CustomLessons.place(for: "My lesson") { _ in nil }.name
+        let place = CustomLessons.place(for: "My lesson") { $0 == "\(base)-2" ? taken["my-lesson-2"] : nil }
+        XCTAssertEqual(place.name, "\(base)-2")
+        XCTAssertTrue(place.replaces)
+        XCTAssertEqual(CustomLessons.place(for: "My lesson") { _ in nil }.replaces, false)
+    }
+
+    /// The next lesson to get a removed one's name isn't done yet, for any student.
+    func testARemovedLessonIsForgottenForEveryStudent() throws {
+        let name = "second-audit-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let progress = LessonProgress(defaults: defaults, mirror: Mirror())
+        progress.done = ["custom.a", "moving"]
+        let maria = try XCTUnwrap(progress.add(name: "Maria"))
+        progress.switchTo(maria.id)
+        progress.done = ["custom.a"]
+        progress.forget(lessonID: "custom.a")
+        XCTAssertEqual(progress.done, [])
+        progress.switchTo(LessonProgress.meID)
+        XCTAssertEqual(progress.done, ["moving"])
+    }
+
+    private final class Mirror: LessonProgressMirror {
+        var lessonsDone: [String] = []
+        var lessonsMissed: [String] = []
+        var lessonSchedule: [String: [Double]] = [:]
+        var lessonChallengeBest = 0
+        var typingBest: [String: Int] = [:]
     }
 }

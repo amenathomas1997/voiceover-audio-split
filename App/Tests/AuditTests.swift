@@ -384,9 +384,9 @@ final class SlowingDownTests: XCTestCase {
 final class AudioHubTests: XCTestCase {
     /// The Audio Hub is set up with the rest of the app at every launch; its player isn't
     /// made until something is played, and the controls are harmless before that.
-    func testTheHubsControlsAreHarmlessBeforeAnythingIsPlayed() {
+    func testTheHubsControlsAreHarmlessBeforeAnythingIsPlayed() throws {
         let hub = AudioHub.shared
-        guard hub.nowPlaying == nil else { return }
+        try XCTSkipUnless(hub.nowPlaying == nil, "something is playing in the hub")
         hub.applyMix(othersGain: 0.5, quiet: false)
         hub.skip(seconds: 30)
         hub.stop()

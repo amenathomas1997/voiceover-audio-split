@@ -7768,6 +7768,29 @@
         }
       }
     },
+    "A lesson is running. Finish or stop it first." : {
+      "comment" : "Said when \"next lesson\" or \"daily practice\" is asked for by voice during a lesson",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Lektion läuft gerade. Beende sie zuerst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay una lección en curso. Termínala o detenla primero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une leçon est en cours. Terminez-la ou arrêtez-la d'abord."
+          }
+        }
+      }
+    },
     "A menu of lists, such as headings, links and windows, opened with VO U, to jump straight to something." : {
       "localizations" : {
         "de" : {
@@ -11384,24 +11407,24 @@
         }
       }
     },
-    "Braille displays work too: connect one with USB or Bluetooth, and set it up in VoiceOver Utility under Braille. You've now covered the essentials. The review that follows mixes everything, and the more help section lists Apple's VoiceOver guide and AppleVis." : {
+    "Braille displays work too: connect one with USB or Bluetooth, and set it up in VoiceOver Utility under Braille. You've now covered the essentials. The review at the end of the course mixes everything, and the more help section lists Apple's VoiceOver guide and AppleVis." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auch Braillezeilen funktionieren: Schließe eine über USB oder Bluetooth an und richte sie im VoiceOver-Dienstprogramm unter „Braille“ ein. Damit hast du das Wichtigste gelernt. Die folgende Wiederholung mischt alles, und der Bereich „Weitere Hilfe“ nennt Apples VoiceOver-Handbuch und AppleVis."
+            "value" : "Auch Braillezeilen funktionieren: Schließe eine über USB oder Bluetooth an und richte sie im VoiceOver-Dienstprogramm unter „Braille“ ein. Damit hast du das Wichtigste gelernt. Die Wiederholung am Ende des Kurses mischt alles, und der Bereich „Weitere Hilfe“ nennt Apples VoiceOver-Handbuch und AppleVis."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "También funcionan las pantallas braille: conecta una por USB o Bluetooth y configúrala en Utilidad VoiceOver, en Braille. Ya viste lo esencial. El repaso que sigue lo mezcla todo, y la sección Más ayuda incluye la guía de VoiceOver de Apple y AppleVis."
+            "value" : "También funcionan las pantallas braille: conecta una por USB o Bluetooth y configúrala en Utilidad VoiceOver, en Braille. Ya viste lo esencial. El repaso del final del curso lo mezcla todo, y la sección Más ayuda incluye la guía de VoiceOver de Apple y AppleVis."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les plages braille fonctionnent aussi : connectez-en une en USB ou en Bluetooth, et configurez-la dans Utilitaire VoiceOver, sous Braille. Vous avez maintenant vu l'essentiel. La révision qui suit mélange tout, et la section Plus d'aide propose le guide VoiceOver d'Apple et AppleVis."
+            "value" : "Les plages braille fonctionnent aussi : connectez-en une en USB ou en Bluetooth, et configurez-la dans Utilitaire VoiceOver, sous Braille. Vous avez maintenant vu l'essentiel. La révision à la fin du cours mélange tout, et la section Plus d'aide propose le guide VoiceOver d'Apple et AppleVis."
           }
         }
       }
@@ -19426,6 +19449,28 @@
         }
       }
     },
+    "Done! Well done." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erledigt! Gut gemacht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Listo! Bien hecho."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé ! Bravo."
+          }
+        }
+      }
+    },
     "Done! Well done. Come back to the lessons window with Command Tab, then press Return." : {
       "localizations" : {
         "de" : {
@@ -19642,6 +19687,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "E et I"
+          }
+        }
+      }
+    },
+    "Each answer is a button in this window." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Antwort ist eine Taste in diesem Fenster."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada respuesta es un botón de esta ventana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque réponse est un bouton de cette fenêtre."
           }
         }
       }
@@ -22940,24 +23007,24 @@
         }
       }
     },
-    "Hear where the item is in its window" : {
+    "Hear the hint for the item" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hören, wo sich das Objekt in seinem Fenster befindet"
+            "value" : "Den Hinweis zum Objekt hören"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Oír dónde está el ítem en su ventana"
+            "value" : "Oír la indicación del ítem"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entendre où se trouve l'élément dans sa fenêtre"
+            "value" : "Entendre l'indication de l'élément"
           }
         }
       }
@@ -24036,6 +24103,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "J'ai cessé de vérifier cette tâche au bout d'un quart d'heure. Quand vous l'aurez faite, revenez à la fenêtre des leçons et appuyez sur R : je vérifierai à nouveau. S la passe."
+          }
+        }
+      }
+    },
+    "I've stopped looking for this task after a quarter of an hour. When you've done it, come back to the lessons window and press the Say It Again button: I'll look again. Skip This Step skips it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach einer Viertelstunde habe ich aufgehört, auf diese Aufgabe zu achten. Wenn du sie erledigt hast, komm zum Fenster der Lektionen zurück und drücke die Taste „Noch einmal sagen“: Dann schaue ich noch einmal nach. „Diesen Schritt überspringen“ lässt sie aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "He dejado de comprobar esta tarea después de un cuarto de hora. Cuando la hayas hecho, vuelve a la ventana de las lecciones y pulsa el botón Repetir: volveré a comprobarla. Saltar este paso la salta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J'ai cessé de vérifier cette tâche au bout d'un quart d'heure. Quand vous l'aurez faite, revenez à la fenêtre des leçons et appuyez sur le bouton Répéter : je vérifierai à nouveau. Passer cette étape la laisse de côté."
           }
         }
       }
@@ -28104,6 +28193,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leçon"
+          }
+        }
+      }
+    },
+    "Lesson finished." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lektion beendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lección terminada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leçon terminée."
           }
         }
       }
@@ -33474,24 +33585,24 @@
         }
       }
     },
-    "Not quite: %@ isn't it. Think about it once more, and try another number." : {
+    "Not quite: %@ isn't it. Think about it once more, and try another answer." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nicht ganz: %@ ist es nicht. Denk noch einmal nach und versuche eine andere Nummer."
+            "value" : "Nicht ganz: %@ ist es nicht. Denk noch einmal nach und versuche eine andere Antwort."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No exactamente: no es %@. Piénsalo otra vez y prueba otro número."
+            "value" : "No exactamente: no es %@. Piénsalo otra vez y prueba otra respuesta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas tout à fait : ce n'est pas %@. Réfléchissez encore un peu, et essayez un autre numéro."
+            "value" : "Pas tout à fait : ce n'est pas %@. Réfléchissez encore un peu, et essayez une autre réponse."
           }
         }
       }
@@ -33514,6 +33625,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non enregistré. Les pages que vous avez numérisées sont toujours là : appuyez sur Terminer et enregistrer pour réessayer."
+          }
+        }
+      }
+    },
+    "Not sure: %@ I can't read that number on it, so don't rely on this. Hold it closer and flatter, with more light, and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht sicher: %@ Ich kann diese Zahl darauf nicht lesen, verlass dich also nicht darauf. Halte es näher und flacher, mit mehr Licht, und versuche es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es seguro: %@ No puedo leer ese número en el dinero, así que no te fíes. Acércalo más, ponlo más plano y con más luz, e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas certain : %@ Je n'arrive pas à lire ce nombre dessus, ne vous y fiez donc pas. Tenez-le plus près, plus à plat et avec plus de lumière, puis réessayez."
           }
         }
       }
@@ -33602,6 +33735,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rien d'autre ensuite dans la semaine qui vient."
+          }
+        }
+      }
+    },
+    "Nothing could be read on page %lld, so it is not in the new PDF." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Seite %lld konnte nichts gelesen werden, sie ist deshalb nicht im neuen PDF."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer nada en la página %lld, así que no está en el nuevo PDF."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a pu être lu à la page %lld, elle n'est donc pas dans le nouveau PDF."
+          }
+        }
+      }
+    },
+    "Nothing could be read on pages %@, so they are not in the new PDF." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf den Seiten %@ konnte nichts gelesen werden, sie sind deshalb nicht im neuen PDF."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer nada en las páginas %@, así que no están en el nuevo PDF."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a pu être lu aux pages %@, elles ne sont donc pas dans le nouveau PDF."
           }
         }
       }
@@ -33916,6 +34093,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maintenant, une petite vérification, pour bien retenir. Je vais nommer chaque tâche sans les touches ; appuyez dessus. Si vous n'êtes pas sûr, appuyez sur H pour un indice, ou sur R pour réécouter la tâche."
+          }
+        }
+      }
+    },
+    "Now a quick check, to make it stick. I'll name each task without the keys; press them. If you're not sure, the window has buttons for a hint and for hearing the task again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt ein Kurztest, damit es hängen bleibt. Ich nenne jede Aufgabe ohne die Tasten; drücke sie. Wenn du unsicher bist: Das Fenster hat Tasten für einen Hinweis und zum erneuten Anhören der Aufgabe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora un repaso rápido, para que se te quede. Diré cada tarea sin las teclas; púlsalas tú. Si tienes dudas, la ventana tiene botones para una pista y para volver a oír la tarea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenant, une petite vérification, pour bien retenir. Je vais nommer chaque tâche sans les touches ; appuyez dessus. En cas de doute, la fenêtre a des boutons pour un indice et pour réécouter la tâche."
           }
         }
       }
@@ -35006,6 +35205,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sur ce Mac (privé et gratuit)"
+          }
+        }
+      }
+    },
+    "On your keyboard it is the key marked %@." : {
+      "comment" : "Added to a lesson step whose key types something else on the keyboard in use",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf deiner Tastatur ist es die Taste mit der Aufschrift %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tu teclado es la tecla marcada %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur votre clavier, c'est la touche marquée %@."
           }
         }
       }
@@ -37880,6 +38102,28 @@
         }
       }
     },
+    "Practice What I Missed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verpasstes üben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Practicar lo que fallé"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M'entraîner sur ce que j'ai manqué"
+          }
+        }
+      }
+    },
     "Practice What I Missed (%lld)" : {
       "localizations" : {
         "de" : {
@@ -38652,6 +38896,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Appuyez sur Retour pour continuer, ou sur R pour réécouter."
+          }
+        }
+      }
+    },
+    "Press Return to go on. Say It Again is a button in this window." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke den Zeilenschalter, um weiterzumachen. „Noch einmal sagen“ ist eine Taste in diesem Fenster."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Retorno para continuar. Repetir es un botón de esta ventana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur Retour pour continuer. Répéter est un bouton de cette fenêtre."
           }
         }
       }
@@ -46599,6 +46865,28 @@
         }
       }
     },
+    "Some pages are pictures of text, which is not in it. For those, use Scan and Read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Seiten sind Bilder von Text, und dieser Text ist nicht enthalten. Nutze dafür „Scannen und Lesen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunas páginas son imágenes de texto, y ese texto no está incluido. Para ellas, usa Escanear y leer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certaines pages sont des images de texte, et ce texte n'y figure pas. Pour celles-ci, utilisez Numériser et lire."
+          }
+        }
+      }
+    },
     "Something is in front of that text. Capture again." : {
       "localizations" : {
         "de" : {
@@ -49769,6 +50057,28 @@
         }
       }
     },
+    "Take your time. If it's not working, the Skip This Step button skips it for now; it will come back later." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass dir Zeit. Wenn es nicht klappt, überspringt die Taste „Diesen Schritt überspringen“ es vorerst; es kommt später wieder."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tómate tu tiempo. Si no te sale, el botón Saltar este paso lo salta por ahora; volverá más adelante."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prenez votre temps. Si ça ne marche pas, le bouton Passer cette étape la laisse de côté pour l'instant ; elle reviendra plus tard."
+          }
+        }
+      }
+    },
     "Takes about two minutes with headphones on. It replaces the numbers below." : {
       "localizations" : {
         "de" : {
@@ -52425,6 +52735,28 @@
         }
       }
     },
+    "The keys you've missed, until you know them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tasten, die du verpasst hast, bis du sie kannst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las teclas que fallaste, hasta que te las sepas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les touches que vous avez manquées, jusqu'à ce que vous les connaissiez."
+          }
+        }
+      }
+    },
     "The latest release has no installer yet. Try again later." : {
       "localizations" : {
         "de" : {
@@ -53809,24 +54141,24 @@
         }
       }
     },
-    "The writing in it is too small to read. Make the picture larger, and describe it again." : {
+    "The writing in it is too small or too unclear to read. Make the picture larger, and describe it again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Text darauf ist zu klein zum Lesen. Vergrößere das Bild und lass es noch einmal beschreiben."
+            "value" : "Der Text darin ist zu klein oder zu undeutlich zum Lesen. Vergrößere das Bild und lass es noch einmal beschreiben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El texto que contiene es demasiado pequeño para leerlo. Amplía la imagen y vuelve a describirla."
+            "value" : "El texto es demasiado pequeño o poco claro para leerlo. Amplía la imagen y descríbela otra vez."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le texte qu'elle contient est trop petit pour être lu. Agrandissez l'image et décrivez-la à nouveau."
+            "value" : "Le texte qu'elle contient est trop petit ou trop peu net pour être lu. Agrandissez l'image et décrivez-la de nouveau."
           }
         }
       }
@@ -54017,24 +54349,24 @@
         }
       }
     },
-    "There is writing in it that is too small to read." : {
+    "There is writing in it that is too small or too unclear to read." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Darauf ist Text, der zu klein zum Lesen ist."
+            "value" : "Es enthält Text, der zu klein oder zu undeutlich zum Lesen ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tiene un texto demasiado pequeño para leerlo."
+            "value" : "Tiene texto que es demasiado pequeño o poco claro para leerlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elle contient un texte trop petit pour être lu."
+            "value" : "Elle contient du texte trop petit ou trop peu net pour être lu."
           }
         }
       }
@@ -54471,6 +54803,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’adresse de ce Mac est %@."
+          }
+        }
+      }
+    },
+    "This PDF needs a password to open, so it can't be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses PDF braucht ein Passwort zum Öffnen und kann deshalb nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este PDF necesita una contraseña para abrirse, así que no se puede leer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce PDF nécessite un mot de passe pour être ouvert, il ne peut donc pas être lu."
           }
         }
       }
@@ -58305,50 +58659,6 @@
         }
       }
     },
-    "VO Command Left and Right Arrow choose a speech setting, and VO Command Up and Down Arrow change it. VO V opens the verbosity rotor, and VO F8 opens VoiceOver Utility, with Commanders, Activities and braille." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Befehl Pfeil nach links und Pfeil nach rechts wählen eine Spracheinstellung, und VO Befehl Pfeil nach oben und Pfeil nach unten ändern sie. VO V öffnet den Ausführlichkeitsrotor, und VO F8 öffnet das VoiceOver-Dienstprogramm, mit Commander, Aktivitäten und Braille."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Comando Flecha izquierda y Flecha derecha eligen un ajuste de voz, y VO Comando Flecha arriba y Flecha abajo lo cambian. VO V abre el rotor de verbosidad, y VO F8 abre Utilidad VoiceOver, con los Comandantes, las Actividades y el braille."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Commande Flèche gauche et Flèche droite choisissent un réglage de parole, et VO Commande Flèche haut et Flèche bas le modifient. VO V ouvre le rotor de verbosité, et VO F8 ouvre Utilitaire VoiceOver, avec les Commandeurs, les Activités et le braille."
-          }
-        }
-      }
-    },
-    "VO Command Right Arrow" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Befehl Pfeil nach rechts"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Comando Flecha derecha"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Commande Flèche droite"
-          }
-        }
-      }
-    },
     "VO Command Shift H" : {
       "localizations" : {
         "de" : {
@@ -58367,6 +58677,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VO Commande Maj H"
+          }
+        }
+      }
+    },
+    "VO Command Shift Right Arrow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Befehl Umschalt Pfeil nach rechts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Comando Mayúsculas Flecha derecha"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Commande Maj Flèche droite"
+          }
+        }
+      }
+    },
+    "VO Command Shift Up Arrow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Befehl Umschalt Pfeil nach oben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Comando Mayúsculas Flecha arriba"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Commande Maj Flèche haut"
+          }
+        }
+      }
+    },
+    "VO Command Shift with Left and Right Arrow chooses a speech setting, and with Up and Down Arrow changes it. VO V opens the verbosity rotor, and VO F8 opens VoiceOver Utility, with Commanders, Activities and braille." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Befehl Umschalt mit Pfeil nach links und Pfeil nach rechts wählt eine Spracheinstellung, und mit Pfeil nach oben und Pfeil nach unten änderst du sie. VO V öffnet den Ausführlichkeitsrotor, und VO F8 öffnet das VoiceOver-Dienstprogramm, mit Commander, Aktivitäten und Braille."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Comando Mayúsculas con Flecha izquierda y Flecha derecha elige un ajuste de voz, y con Flecha arriba y Flecha abajo lo cambia. VO V abre el rotor de verbosidad, y VO F8 abre Utilidad VoiceOver, con los Comandantes, las Actividades y el braille."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Commande Maj avec Flèche gauche et Flèche droite choisit un réglage de parole, et avec Flèche haut et Flèche bas le modifie. VO V ouvre le rotor de verbosité, et VO F8 ouvre Utilitaire VoiceOver, avec les Commandeurs, les Activités et le braille."
           }
         }
       }
@@ -58411,28 +58787,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VO Commande T (ajoutez Maj pour le précédent)"
-          }
-        }
-      }
-    },
-    "VO Command Up Arrow" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Befehl Pfeil nach oben"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Comando Flecha arriba"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Commande Flèche haut"
           }
         }
       }
@@ -59119,28 +59473,6 @@
         }
       }
     },
-    "VO Shift Command N" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Umschalt Befehl N"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Mayúsculas Comando N"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VO Maj Commande N"
-          }
-        }
-      }
-    },
     "VO Shift Down Arrow" : {
       "localizations" : {
         "de" : {
@@ -59247,6 +59579,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VO Maj M ouvre le menu contextuel de l'élément dans le curseur VoiceOver. C'est comme un clic droit."
+          }
+        }
+      }
+    },
+    "VO Shift N" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Umschalt N"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Mayúsculas N"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO Maj N"
           }
         }
       }
@@ -61479,24 +61833,24 @@
         }
       }
     },
-    "What I can read in it is: %@. The rest is too small to read." : {
+    "What I can read in it is: %@. There may be more that is too small or too unclear to read." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das kann ich darauf lesen: %@. Der Rest ist zu klein zum Lesen."
+            "value" : "Lesen kann ich darin: %@. Vielleicht steht noch mehr da, das zu klein oder zu undeutlich zum Lesen ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo que puedo leer es: %@. El resto es demasiado pequeño para leerlo."
+            "value" : "Lo que puedo leer es: %@. Puede haber más texto, demasiado pequeño o poco claro para leerlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voici ce que je peux y lire : %@. Le reste est trop petit pour être lu."
+            "value" : "Voici ce que je peux y lire : %@. Il y a peut-être d'autres textes, trop petits ou trop peu nets pour être lus."
           }
         }
       }
@@ -62733,24 +63087,24 @@
         }
       }
     },
-    "You can change how VoiceOver sounds without leaving what you're doing. Hold VO and Command and press Right or Left Arrow to choose a speech setting, such as rate, pitch or volume. Then VO Command Up or Down Arrow changes it." : {
+    "You can change how VoiceOver sounds without leaving what you're doing. Hold VO, Command and Shift, and press Right or Left Arrow to choose a speech setting, such as rate, pitch or volume. Then, still holding them, Up or Down Arrow changes it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du kannst ändern, wie VoiceOver klingt, ohne deine Arbeit zu verlassen. Halte VO und Befehl gedrückt und drücke Pfeil nach rechts oder Pfeil nach links, um eine Spracheinstellung zu wählen, etwa Geschwindigkeit, Tonhöhe oder Lautstärke. Dann ändert VO Befehl Pfeil nach oben oder Pfeil nach unten sie."
+            "value" : "Du kannst ändern, wie VoiceOver klingt, ohne deine Arbeit zu verlassen. Halte VO, Befehl und Umschalt gedrückt und drücke Pfeil nach rechts oder Pfeil nach links, um eine Spracheinstellung zu wählen, etwa Geschwindigkeit, Tonhöhe oder Lautstärke. Halte sie weiter gedrückt: Pfeil nach oben oder Pfeil nach unten ändert sie dann."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puedes cambiar cómo suena VoiceOver sin dejar lo que estás haciendo. Mantén pulsadas VO y Comando y pulsa Flecha derecha o Flecha izquierda para elegir un ajuste de voz, como velocidad, tono o volumen. Luego VO Comando Flecha arriba o Flecha abajo lo cambia."
+            "value" : "Puedes cambiar cómo suena VoiceOver sin dejar lo que estás haciendo. Mantén pulsadas VO, Comando y Mayúsculas, y pulsa Flecha derecha o Flecha izquierda para elegir un ajuste de voz, como velocidad, tono o volumen. Luego, sin soltarlas, Flecha arriba o Flecha abajo lo cambia."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous pouvez modifier la voix de VoiceOver sans quitter ce que vous faites. Maintenez VO et Commande et appuyez sur Flèche droite ou Flèche gauche pour choisir un réglage de parole, comme le débit, la hauteur ou le volume. Ensuite, VO Commande Flèche haut ou Flèche bas le modifie."
+            "value" : "Vous pouvez modifier la voix de VoiceOver sans quitter ce que vous faites. Maintenez VO, Commande et Maj, et appuyez sur Flèche droite ou Flèche gauche pour choisir un réglage de parole, comme le débit, la hauteur ou le volume. Ensuite, sans les relâcher, Flèche haut ou Flèche bas le modifie."
           }
         }
       }

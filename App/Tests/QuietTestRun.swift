@@ -53,12 +53,9 @@ final class QuietTestRun: NSObject, XCTestObservation {
     /// limit, ear balance, presets, lessons done) and put them back as they end. A run
     /// stopped in between left the development build with, for example, all sound in one
     /// ear. The settings are copied to a file when the run starts and written back when it
-    /// ends; a copy still there at the next start is from a run that was stopped, and is
-    /// written back first.
-    static let keptSettings: URL = {
-        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return folder.appendingPathComponent("settings-before-tests.plist")
-    }()
+    /// ends; a copy still there is from a run that was stopped, and is written back at the
+    /// next start, of the tests or of the development copy itself (`putSettingsBack`).
+    static let keptSettings = UnderTests.keptSettings
 
     static func write(_ settings: [String: Any], to url: URL) -> Bool {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -71,16 +68,12 @@ final class QuietTestRun: NSObject, XCTestObservation {
 
     func testBundleWillStart(_ testBundle: Bundle) {
         guard let name = Bundle.main.bundleIdentifier else { return }
-        if let left = Self.read(Self.keptSettings) {
-            UserDefaults.standard.setPersistentDomain(left, forName: name)
-        }
+        UnderTests.putSettingsBack()
         _ = Self.write(UserDefaults.standard.persistentDomain(forName: name) ?? [:], to: Self.keptSettings)
     }
 
     func testBundleDidFinish(_ testBundle: Bundle) {
-        guard let name = Bundle.main.bundleIdentifier, let before = Self.read(Self.keptSettings) else { return }
-        UserDefaults.standard.setPersistentDomain(before, forName: name)
-        try? FileManager.default.removeItem(at: Self.keptSettings)
+        UnderTests.putSettingsBack()
     }
 }
 
@@ -96,6 +89,22 @@ final class QuietUnderTestsTests: XCTestCase {
         XCTAssertEqual(back["oneEar"] as? Bool, true)
         XCTAssertEqual(back["balance"] as? Int, 25)
         XCTAssertEqual(back["name"] as? String, "Meeting")
+    }
+
+    /// A run that was stopped leaves the settings as a test had them. The next start of the
+    /// development copy puts them back, once.
+    func testSettingsLeftByAStoppedRunArePutBackOnce() throws {
+        let name = "quiet-test-\(UUID().uuidString)"
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).plist")
+        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
+        UserDefaults.standard.setPersistentDomain(["oneEar": true], forName: name)
+        XCTAssertTrue(QuietTestRun.write(["oneEar": false], to: file))
+        UnderTests.putSettingsBack(from: file, into: name)
+        XCTAssertEqual(UserDefaults.standard.persistentDomain(forName: name)?["oneEar"] as? Bool, false)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        UserDefaults.standard.setPersistentDomain(["oneEar": true], forName: name)
+        UnderTests.putSettingsBack(from: file, into: name)
+        XCTAssertEqual(UserDefaults.standard.persistentDomain(forName: name)?["oneEar"] as? Bool, true, "what was chosen since is kept")
     }
 
     func testAWindowStaysOffTheScreen() {
@@ -126,7 +135,7 @@ final class QuietUnderTestsTests: XCTestCase {
     }
 
     /// A sound goes the whole way to the player, with the output turned all the way down.
-    func testASoundIsPlayedSilently() {
+    func testASoundIsPlayedSilently() throws {
         Tones.beep(frequency: 440)
         var volume: Float?
         let told = expectation(description: "told")
@@ -136,10 +145,10 @@ final class QuietUnderTestsTests: XCTestCase {
         }
         // An output that isn't answering (a wireless headset asleep) can hold the sound up
         // for minutes; then there is nothing to check, and nothing to hear either.
-        guard XCTWaiter().wait(for: [told], timeout: 10) == .completed else { return }
+        try XCTSkipUnless(XCTWaiter().wait(for: [told], timeout: 10) == .completed, "the output didn't answer, so nothing was checked")
         // Nil where there is nothing to play on, as in CI.
-        if let volume { XCTAssertEqual(volume, 0) }
-        print("Quiet check: the sound engine's output volume under tests is \(volume.map { String($0) } ?? "not running")")
+        guard let heard = volume else { throw XCTSkip("there is nothing to play on, so nothing was checked") }
+        XCTAssertEqual(heard, 0)
     }
 
     /// The sound-change question is still asked under tests, without its window showing.

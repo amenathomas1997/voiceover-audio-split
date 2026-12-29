@@ -180,6 +180,16 @@ enum VoiceCommands {
     private static var app: AppDelegate? { NSApp.delegate as? AppDelegate }
     private static var controller: Controller { Controller.shared }
 
+    /// "Next lesson", "daily practice". Not in the middle of a lesson: it was dropped where
+    /// it stood, with its answers and its report, for one word the microphone made out.
+    private static func startLesson(_ lesson: @autoclosure () -> Lesson) {
+        guard LessonRunner.shared.isBetweenLessons else {
+            return Announcer.say(String(localized: "A lesson is running. Finish or stop it first."))
+        }
+        app?.showLessons()
+        LessonRunner.shared.start(lesson())
+    }
+
     static var all: [VoiceAction] {
         var actions: [VoiceAction] = [
             // Rescue
@@ -608,14 +618,12 @@ enum VoiceCommands {
             VoiceAction(name: String(localized: "Next lesson"),
                         phrases: phrases("next lesson|start a lesson|continue the lessons",
                                          String(localized: "next lesson", comment: "Voice command phrases, separated by |"))) {
-                app?.showLessons()
-                LessonRunner.shared.start(LessonRunner.shared.nextLesson)
+                startLesson(LessonRunner.shared.nextLesson)
             },
             VoiceAction(name: String(localized: "Daily practice"),
                         phrases: phrases("daily practice|practice",
                                          String(localized: "daily practice", comment: "Voice command phrases, separated by |"))) {
-                app?.showLessons()
-                LessonRunner.shared.start(Lesson.daily)
+                startLesson(Lesson.daily)
             },
             VoiceAction(name: String(localized: "Repeat that"),
                         phrases: phrases("repeat that|repeat|say it again|again",

@@ -80,7 +80,8 @@ enum DocumentCheck {
             if style == "Title" { return 0 }
             return style.hasPrefix("Heading") ? Int(style.dropFirst(7)) : nil
         }
-        if levels.isEmpty && paragraphs.count > 15 {
+        // (The Title style is 0: a title is no section to jump to.)
+        if !levels.contains(where: { $0 > 0 }) && paragraphs.count > 15 {
             findings.append(Finding(problem: String(localized: "There are no headings."),
                                     fix: String(localized: "Use Word's Heading 1, Heading 2 and so on for section titles, rather than bold or larger text, so people can jump between sections.")))
         }

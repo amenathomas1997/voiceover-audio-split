@@ -52,6 +52,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var lessonsWindow: NSWindow?
 
     static func main() {
+        #if DEBUG
+        if !UnderTests.isOn { UnderTests.putSettingsBack() }
+        #endif
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate

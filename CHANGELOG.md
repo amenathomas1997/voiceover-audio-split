@@ -61,6 +61,31 @@ Settings, tutorial and updates:
 - On a locked Mac, a shortcut or Siri can't have the calendar read, a window watched or the microphone unmuted.
 - **For whoever works on the app:** `build.sh publish` and `App/release.sh upload` stop when something isn't committed; `publish` also when there are no notes under "Next".
 
+Pictures, camera and documents:
+
+- **What the text recognition isn't sure of isn't said as fact.** Letters were believed by their size alone. In a picture description, unsure words now count as writing that can't be read. The model is also asked in the strict form for a photo with writing in it, not only where the writing is too small.
+- **"Not sure" when identifying money.** The AI on this Mac names a banknote or coin only when the number it says can also be read in the picture; otherwise the answer starts with "Not sure". The answer about one note isn't said once you hold up the next.
+- **An automatic description goes with its own picture.** Two pictures that differ only in their writing counted as the same one, and the first one's description was said for both. With the speech history or captions on, the app could go on without knowing where the cursor is; now it asks in turn.
+- **A picture question that failed offers no follow-up**, which was answered without any picture. New Conversation really ends the earlier one: its answer isn't spoken any more, and its picture isn't sent along.
+- **Watch This Window** keeps new lines that come while something else in the window is still changing. They were lost.
+- **Scanned pages with a stamp or a line of real text are read whole.** Only the stamp was read, and the page left out without a word. Every page of a TIFF is read, not one. Two columns are read one after the other.
+- **A PDF with a password says that it is locked**, instead of that it holds no text. Make a File Accessible names the pages on which nothing could be read.
+- **Text in Japanese, Chinese, Korean, Arabic and Thai is found** by Scan and Read and Screen OCR. They looked for English writing only.
+- Closing the Scan and Read window stops the reading of a file. A page turned on its side keeps its headings. A Word file with only a title is told that it has no headings. The barcode reader copies the code when it is scanned, not when the product's answer comes seconds later. In Compare and Research It, a slower earlier answer no longer overwrites the newer one. Quitting while a recording is being saved waits until the film is complete.
+
+Lessons and practice:
+
+- **Lesson 15 taught the wrong keys for the speech settings.** They are VO Command Shift with the arrows, not VO Command, by Apple's own guide for macOS 14, 15 and 27. In Practice, "VO Shift Command N", which the guide's lists of commands don't have, gave way to VO Shift N, the hint for the item.
+- **The second Escape has time.** It counted for a second and a half, less than "Press Escape again to stop the lesson" takes to say. Now it counts until five seconds after the sentence.
+- **A task done in the lessons window doesn't ask you to come back.** After Play or Subscribe you heard "Come back with Command Tab, then press Return", and that Return skipped the next step. The typing task waits until you pause; it was done at the second letter.
+- **VoiceOver's own menus keep their keys**, in the welcome too: the rotor, the item chooser, the menus, find, the help menu, the verbosity rotor and keyboard help. Return on an item in the rotor chose your way of learning.
+- **Without single letters and numbers** (the switch in the lessons window), the lesson names its buttons instead of keys that do nothing, and VO with the arrows, VO Space and Tab reach them during a practice step too.
+- **Command Left Bracket and Command Grave Accent can be pressed on German, French and Spanish keyboards**, which have no such keys. The key in the same place counts, and the lesson says how it is marked.
+- **Go On works with Caps Lock as the VO key.** At a question it says what the question waits for; it was silent.
+- A lesson without keys to press no longer ends with "0 of 0 right first time". Practice What I Missed isn't marked as the review. "It will come back" is only said of what does. "Next lesson" by voice is refused while a lesson is running. A corrected lesson of your own replaces the first one, and a new lesson doesn't count as done because a removed one had its name.
+- **README:** contracted braille has long been there, most AI features need no key, and lessons 24 to 29 are listed. The question macOS asks about speech recognition now says that a request goes to Anthropic only if you chose Claude.
+- **For whoever works on the app:** the tests run in English on every Mac, a whole lesson is run with pressed keys, and in all four languages the keys a lesson says are the keys it checks. A test that finds nothing to check is skipped, not passed.
+
 ## 1.4.11, build 202612281637, 28 December 2026
 
 Out on 28 December 2026 at 4:40 in the afternoon as the GitHub release v1.4.11, which is what the website's download and Check for Updates offer: an hour and twenty-three minutes after 1.4.10, whose picture descriptions it puts right. GitHub had no Mac free, so every step of its checks was again run on the developer's Mac, on clean copies, and passed. As build 202612281636 it was uploaded to App Store Connect the same afternoon for the internal Team group on TestFlight, and at 4:42 it was added to the Public beta group with a note for testers about the picture descriptions, where it waits for Apple's beta review. It is not in App Review (see 1.4.9 below).

@@ -146,9 +146,7 @@ enum ScreenOCRLayout {
 extension ScreenOCRLayout {
     /// Recognized lines in reading order, with a box for each word where Vision can give one.
     static func recognize(_ image: CGImage) -> [Line] {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
+        let request = TextRecognition.request()
         try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
         let lines = (request.results ?? []).enumerated().compactMap { index, observation -> Line? in
             guard let candidate = observation.topCandidates(1).first else { return nil }

@@ -47,11 +47,24 @@ struct KeyCombo: Hashable {
     func matches(keyCode: Int64, flags: CGEventFlags, letter typed: Character? = nil,
                  capsLockHeld held: Bool = KeyCombo.capsLockHeld) -> Bool {
         // Letters by the letter typed; arrows, function keys and the rest by their key, which is the same everywhere.
-        let rightKey = if let letter, let typed { typed == letter } else { keyCode == code }
+        let rightKey = if let letter, let typed { typed == letter || (Self.alsoByPlace.contains(code) && keyCode == code) } else { keyCode == code }
         guard rightKey, Self.shiftIsRight(wanted: shift, held: flags.contains(.maskShift), letter: letter, typed: typed),
               flags.contains(.maskCommand) == command else { return false }
         if vo { return Self.isVO(flags, capsLockHeld: held) }
-        return flags.contains(.maskControl) == control && flags.contains(.maskAlternate) == option
+        // Option is what types this character on some keyboards ("[" is Option 5 on a German one).
+        let optionIsRight = flags.contains(.maskAlternate) == option || (letter.map { !$0.isLetter && typed == $0 } ?? false)
+        return flags.contains(.maskControl) == control && optionIsRight
+    }
+
+    /// Left Bracket and Grave Accent have no key of their own on German, French and Spanish
+    /// keyboards. There macOS switches windows with the key in the same place (Command <).
+    /// So these two are right by their place, too, whatever they type.
+    static let alsoByPlace: Set<Int64> = [33, 50]
+
+    /// A word on where to find such a key, for a keyboard on which it types something else.
+    static func whereItIs(_ code: Int64, named: Key? = nil) -> String {
+        guard let us = Key.us(code), let here = named ?? Key.named(code), here.name != us.name else { return "" }
+        return String(localized: "On your keyboard it is the key marked \(here.name).")
     }
 
     /// Whether Shift is as the keys ask. Punctuation that was typed is right however it
@@ -210,7 +223,7 @@ enum LessonGuide {
             trainer: String(localized: "Use a practice account, or have the learner email themselves. Reading a message means moving from the list into the message: show this with VO Right Arrow.")),
         "customize": Entry(
             goals: String(localized: "changing VoiceOver's speech as you go, changing how much it says, and where to set up everything else."),
-            recap: String(localized: "VO Command Left and Right Arrow choose a speech setting, and VO Command Up and Down Arrow change it. VO V opens the verbosity rotor, and VO F8 opens VoiceOver Utility, with Commanders, Activities and braille."),
+            recap: String(localized: "VO Command Shift with Left and Right Arrow chooses a speech setting, and with Up and Down Arrow changes it. VO V opens the verbosity rotor, and VO F8 opens VoiceOver Utility, with Commanders, Activities and braille."),
             trainer: String(localized: "Help the learner find a speaking rate a little faster than comfortable; it speeds up everything else. Download a better-quality voice together in VoiceOver Utility, under Speech.")),
         "speech": Entry(
             goals: String(localized: "what VoiceOver's descriptions mean, so you can tell what an item is and what state it's in."),
@@ -307,14 +320,21 @@ enum Mission: Hashable {
 
     enum FinderPlace: Hashable { case downloads }
 
+    /// By its ID, in whatever capitals: macOS takes "com.apple.Mail" for "com.apple.mail",
+    /// and a lesson with the first was accepted and never said "Done".
+    static func isApp(_ running: String?, any wanted: [String]) -> Bool {
+        guard let running = running?.lowercased() else { return false }
+        return wanted.contains { $0.lowercased() == running }
+    }
+
     func isDone(_ runner: LessonRunner) -> Bool {
         switch self {
-        case .frontApp(let bundleID): return NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
-        case .frontAppAny(let bundleIDs): return NSWorkspace.shared.frontmostApplication?.bundleIdentifier.map(bundleIDs.contains) ?? false
+        case .frontApp(let bundleID): return Self.isApp(NSWorkspace.shared.frontmostApplication?.bundleIdentifier, any: [bundleID])
+        case .frontAppAny(let bundleIDs): return Self.isApp(NSWorkspace.shared.frontmostApplication?.bundleIdentifier, any: bundleIDs)
         case .finderWindowTitled(let name): return Self.frontWindowTitle(of: "com.apple.finder") == name
         case .pressedPlay: return runner.pressedPlay
         case .checkedSubscribe: return runner.subscribed
-        case .typedInField: return runner.notes.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2
+        case .typedInField: return runner.hasTypedAFewWords()
         case .finderShowing(.downloads):
             guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first,
                   NSWorkspace.shared.frontmostApplication == finder, let downloads = SystemEvents.downloadsFolder,
@@ -363,7 +383,7 @@ enum Mission: Hashable {
 
     /// The title of an app's focused window, if that app is in front.
     private static func frontWindowTitle(of bundleID: String) -> String? {
-        guard let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier == bundleID,
+        guard let app = NSWorkspace.shared.frontmostApplication, isApp(app.bundleIdentifier, any: [bundleID]),
               let window = AX.element(AX.application(app.processIdentifier), kAXFocusedWindowAttribute) else { return nil }
         return AX.string(window, kAXTitleAttribute)
     }
@@ -483,7 +503,7 @@ struct Lesson: Identifiable, Hashable {
             .press(String(localized: "Open the shortcut menu"), String(localized: "VO Shift M"), KeyCombo(code: 46, shift: true)),
             .say(String(localized: "To switch apps, hold Command and press Tab; each Tab moves to the next app, and letting go switches. Command Grave Accent switches between the windows of one app. VO F1 twice lists the open apps, and VO F2 twice lists the windows.")),
             .press(String(localized: "Switch to another app"), String(localized: "Command Tab"), KeyCombo(code: 48, vo: false, command: true)),
-            .press(String(localized: "Switch to another window of this app"), String(localized: "Command Grave Accent"), KeyCombo(code: 50, vo: false, command: true)),
+            .press(String(localized: "Switch to another window of this app"), String(localized: "Command Grave Accent"), KeyCombo(code: 50, vo: false, command: true), tip: KeyCombo.whereItIs(50)),
         ]),
         Lesson(id: "finding", title: String(localized: "5. Finding things: the rotor and item chooser"),
                summary: String(localized: "Jumping to headings, links and more with the rotor, the item chooser and find."), steps: [
@@ -604,13 +624,13 @@ struct Lesson: Identifiable, Hashable {
         ]),
         Lesson(id: "customize", title: String(localized: "15. Making VoiceOver your own"),
                summary: String(localized: "Speech rate and voice, verbosity, VoiceOver Utility, Commanders, Activities and braille displays."), steps: [
-            .say(String(localized: "You can change how VoiceOver sounds without leaving what you're doing. Hold VO and Command and press Right or Left Arrow to choose a speech setting, such as rate, pitch or volume. Then VO Command Up or Down Arrow changes it.")),
-            .press(String(localized: "Choose the next speech setting"), String(localized: "VO Command Right Arrow"), KeyCombo(code: 124, command: true), real: true),
-            .press(String(localized: "Change the speech setting"), String(localized: "VO Command Up Arrow"), KeyCombo(code: 126, command: true)),
+            .say(String(localized: "You can change how VoiceOver sounds without leaving what you're doing. Hold VO, Command and Shift, and press Right or Left Arrow to choose a speech setting, such as rate, pitch or volume. Then, still holding them, Up or Down Arrow changes it.")),
+            .press(String(localized: "Choose the next speech setting"), String(localized: "VO Command Shift Right Arrow"), KeyCombo(code: 124, shift: true, command: true), real: true),
+            .press(String(localized: "Change the speech setting"), String(localized: "VO Command Shift Up Arrow"), KeyCombo(code: 126, shift: true, command: true)),
             .say(String(localized: "Verbosity is how much VoiceOver says about each item. VO V opens the verbosity rotor, to change it quickly, with Left and Right Arrow to choose and Up and Down Arrow to change.")),
             .press(String(localized: "Open the verbosity rotor"), String(localized: "VO V"), KeyCombo(code: 9)),
             .say(String(localized: "For full control, open VoiceOver Utility with VO F8. Under Speech you can choose voices and download better ones. Under Verbosity, how much is said, including punctuation and hints. Commanders let you give your own keys, trackpad gestures or number pad keys to any command. Activities change VoiceOver's settings by themselves in a particular app or website.")),
-            .say(String(localized: "Braille displays work too: connect one with USB or Bluetooth, and set it up in VoiceOver Utility under Braille. You've now covered the essentials. The review that follows mixes everything, and the more help section lists Apple's VoiceOver guide and AppleVis.")),
+            .say(String(localized: "Braille displays work too: connect one with USB or Bluetooth, and set it up in VoiceOver Utility under Braille. You've now covered the essentials. The review at the end of the course mixes everything, and the more help section lists Apple's VoiceOver guide and AppleVis.")),
         ]),
         Lesson(id: "speech", title: String(localized: "16. Understanding what VoiceOver says"),
                summary: String(localized: "What VoiceOver's descriptions mean: dimmed, selected, collapsed, rows, hints and more."), steps: [
@@ -873,6 +893,9 @@ struct Lesson: Identifiable, Hashable {
     static let review = Lesson(id: "review", title: String(localized: "30. Review: everything so far"),
                                summary: String(localized: "A mixed quiz from all the lessons, starting with what you've missed."), steps: [])
     static var course: [Lesson] { all + [review] }
+    /// Only the keys missed so far. Not the review itself: that was marked as done by it.
+    static let missed = Lesson(id: "missed", title: String(localized: "Practice What I Missed"),
+                               summary: String(localized: "The keys you've missed, until you know them."), steps: [])
     /// Keys due again, spaced out like flashcards: known keys come back less often.
     static let daily = Lesson(id: "daily", title: String(localized: "Daily practice"),
                               summary: String(localized: "The keys due for practice today."), steps: [])
@@ -1016,10 +1039,27 @@ final class LessonRunner: ObservableObject {
     // The practice area's controls, so real tasks can see what was done.
     @Published var pressedPlay = false
     @Published var subscribed = false
-    @Published var notes = ""
+    @Published var notes = "" { didSet { notesChanged = Date() } }
+    private var notesChanged = Date.distantPast
+
+    /// For the typing task: something was typed, and the typing has paused. It was "done"
+    /// at the second letter, and the lesson went on while the words were still being typed.
+    func hasTypedAFewWords(at now: Date = Date()) -> Bool {
+        notes.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 && now.timeIntervalSince(notesChanged) >= 2.5
+    }
 
     /// The lesson window: keys are only taken while it's in front.
     weak var window: NSWindow?
+    /// Whether the app is in front, and its lessons window with it. The tests answer for them.
+    var isInApp: () -> Bool = { NSApp.isActive }
+    lazy var isInFront: () -> Bool = { [weak self] in
+        NSApp.isActive && (self?.window == nil || NSApp.keyWindow === self?.window)
+    }
+
+    /// Does something after so many seconds. The tests, which run a whole lesson, don't wait.
+    var later: (TimeInterval, @escaping () -> Void) -> Void = { seconds, work in
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
 
     private var steps: [LessonStep] = []
     /// The practice ID of each step (empty for explanations and tasks), for remembering mistakes.
@@ -1044,17 +1084,22 @@ final class LessonRunner: ObservableObject {
     private var lastEscape = Date.distantPast
     /// A VoiceOver menu or chooser is open, so plain keys are left to VoiceOver.
     private var voMenuOpen = false
+    /// VoiceOver's keyboard help is on (VO K): it names every key pressed, until Escape or VO K.
+    private var keyboardHelp = false
     /// A mission check (which may ask Safari) is still running.
     private var checkingMission = false
 
     private var mode: LessonMode { LessonMode.current }
     private var onYourOwn: Bool { mode == .onYourOwn }
     private var isChallenge: Bool { lesson?.id == Lesson.challenge.id }
-    private var isDrill: Bool { [Lesson.daily.id, Lesson.challenge.id, Lesson.review.id].contains(lesson?.id) }
+    private var isDrill: Bool { [Lesson.daily.id, Lesson.challenge.id, Lesson.review.id, Lesson.missed.id].contains(lesson?.id) }
+    /// Whether single letters and numbers steer the lesson. Without them, what is said
+    /// names the buttons: "press the number of your answer" did nothing, without a word.
+    private var letterKeys: Bool { Preferences.shared.lessonLetterKeys }
 
     // MARK: Running
 
-    func start(_ lesson: Lesson, onlyMissed: Bool = false) {
+    func start(_ lesson: Lesson) {
         guard Hotkeys.KeysPermission.check() else { return }
         LessonSchedule.prune()
         if lesson.id == Lesson.daily.id && LessonSchedule.due().isEmpty {
@@ -1068,6 +1113,8 @@ final class LessonRunner: ObservableObject {
         index = 0
         stepNumber = 0
         presented = false
+        voMenuOpen = false
+        keyboardHelp = false
         checkRight = 0
         deadline = nil
         report = []
@@ -1091,7 +1138,8 @@ final class LessonRunner: ObservableObject {
             steps = chosen.map(\.step)
             stepIDs = chosen.map(\.id)
             phase = .checking
-        } else if lesson.id == Lesson.review.id {
+        } else if lesson.id == Lesson.review.id || lesson.id == Lesson.missed.id {
+            let onlyMissed = lesson.id == Lesson.missed.id
             let missed = Set(LessonProgress.shared.missed)
             let all = Lesson.allPractice
             let pick = onlyMissed ? all.filter { missed.contains($0.id) }.shuffled()
@@ -1115,7 +1163,7 @@ final class LessonRunner: ObservableObject {
         // The first step waits for the introduction to be said. (It waited twelve seconds
         // at most, and lesson 1's introduction takes twenty: the step cut off its end,
         // which is the list of keys that steer a lesson. Return goes on sooner.)
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.wait(toSay: text, atLeast: 3)) { [weak self] in
+        later(Self.wait(toSay: text, atLeast: 3)) { [weak self] in
             guard self?.session == thisSession else { return }
             self?.present()
         }
@@ -1159,20 +1207,28 @@ final class LessonRunner: ObservableObject {
         TypingTrainer.shared.stop()
         session += 1
         phase = .choosingMode
-        Hotkeys.keyObserver = { [weak self] keyCode, flags, _ in self?.handleWelcome(keyCode, flags) ?? false }
+        voMenuOpen = false
+        keyboardHelp = false
+        Hotkeys.keyObserver = { [weak self] keyCode, flags, event in
+            self?.handleWelcome(keyCode, flags, letter: KeyCombo.letter(typedBy: event)) ?? false
+        }
         Hotkeys.keyObserverOnlyInThisApp = true
         let current = LessonMode.current == .onYourOwn ? String(localized: "on your own") : String(localized: "with a trainer")
         let words = String(localized: "Welcome to VoiceOver Lessons. Are you learning on your own, or with a trainer? Press 1 to learn on your own: I'll explain more, tell you exactly what went wrong, and give hints. Press 2 if a trainer is with you: shorter prompts, and a report for the trainer. Or press Return to keep learning \(current).")
         let thisSession = session
         // Let VoiceOver finish saying the window's name first.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+        later(1.2) { [weak self] in
             guard let self, self.session == thisSession else { return }
             self.say(words)
         }
     }
 
-    private func handleWelcome(_ keyCode: Int64, _ flags: CGEventFlags) -> Bool {
-        guard NSApp.isActive, window == nil || NSApp.keyWindow === window else { return false }
+    func handleWelcome(_ keyCode: Int64, _ flags: CGEventFlags, letter: Character?) -> Bool {
+        guard isInFront() else { return false }
+        // Looking round the window with the rotor or the item chooser: Return on the item
+        // chosen picked the way of learning, and Escape ended the welcome.
+        if isVoiceOvers(keyCode, flags) { return false }
+        defer { noteVoiceOver(flags, letter) }
         let numbers: [Int64: LessonMode] = Preferences.shared.lessonLetterKeys
             ? [18: .onYourOwn, 83: .onYourOwn, 19: .withTrainer, 84: .withTrainer] : [:]
         guard Self.welcomeTakes(plain: KeyCombo.isPlain(flags), isNumber: phase == .choosingMode && numbers[keyCode] != nil,
@@ -1248,7 +1304,7 @@ final class LessonRunner: ObservableObject {
             Tones.play(.status)
             let end = Date().addingTimeInterval(60)
             deadline = end
-            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+            later(60) { [weak self] in
                 guard let self, self.deadline == end, self.phase == .checking else { return }
                 self.finish()
             }
@@ -1281,9 +1337,10 @@ final class LessonRunner: ObservableObject {
     }
 
     /// "Question? 1: first answer. 2: second answer. Press the number of your answer."
-    static func spoken(_ prompt: String, _ options: [String]) -> String {
+    static func spoken(_ prompt: String, _ options: [String], letterKeys: Bool = Preferences.shared.lessonLetterKeys) -> String {
         let choices = options.enumerated().map { String(localized: "\($0.offset + 1): \($0.element).") }.joined(separator: " ")
-        return "\(prompt) \(choices) " + String(localized: "Press the number of your answer.")
+        return "\(prompt) \(choices) " + (letterKeys ? String(localized: "Press the number of your answer.")
+                                                     : String(localized: "Each answer is a button in this window."))
     }
 
     // MARK: Real tasks
@@ -1327,7 +1384,9 @@ final class LessonRunner: ObservableObject {
                 timer.invalidate()
                 self.missionTimer = nil
                 self.missionGaveUp = mission
-                self.say(String(localized: "I've stopped looking for this task after a quarter of an hour. When you've done it, come back to the lessons window and press R: I'll look again. S skips it."),
+                self.say(self.letterKeys
+                         ? String(localized: "I've stopped looking for this task after a quarter of an hour. When you've done it, come back to the lessons window and press R: I'll look again. S skips it.")
+                         : String(localized: "I've stopped looking for this task after a quarter of an hour. When you've done it, come back to the lessons window and press the Say It Again button: I'll look again. Skip This Step skips it."),
                          waitForVoiceOver: true)
                 return
             }
@@ -1378,18 +1437,19 @@ final class LessonRunner: ObservableObject {
         answered = true
         stopMission()
         Tones.play(.device)
-        // Probably in another app now: say how to get back.
-        say(onYourOwn ? String(localized: "Done! Well done. Come back to the lessons window with Command Tab, then press Return.")
-                      : String(localized: "Done!"))
-        // On their own and in another app: wait for the Return that was just asked for.
-        // Moving on by the clock, the next step was spoken while they were still away, and
-        // that Return then landed on it and skipped it.
-        guard onYourOwn, !NSApp.isActive else { return advance(after: 2.5) }
+        // In another app: say how to get back, and wait for the Return that was just asked
+        // for. Moving on by the clock, the next step was spoken while they were still away,
+        // and that Return then landed on it and skipped it. In this window (Play, Subscribe,
+        // typing) nothing is asked, for the same reason, and the words are heard out.
+        let away = onYourOwn && !isInApp()
+        say(away ? String(localized: "Done! Well done. Come back to the lessons window with Command Tab, then press Return.")
+                 : onYourOwn ? String(localized: "Done! Well done.") : String(localized: "Done!"))
+        guard away else { return advance(after: Self.wait(toSay: text, atLeast: 2.5)) }
         awaitingReturn = true
         let thisSession = session
         if let returnObserver { NotificationCenter.default.removeObserver(returnObserver) }
         returnObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            self?.later(6) { [weak self] in
                 guard let self, self.awaitingReturn, self.session == thisSession else { return }
                 // Back, and a few seconds have gone by without Return: go on anyway.
                 self.awaitingReturn = false
@@ -1411,7 +1471,7 @@ final class LessonRunner: ObservableObject {
 
     private func advance(after seconds: Double) {
         let thisSession = session
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+        later(seconds) { [weak self] in
             guard let self, self.session == thisSession else { return }
             self.index += 1
             self.present()
@@ -1443,7 +1503,7 @@ final class LessonRunner: ObservableObject {
             Tones.play(.quieter)
             let picked = options[choice]
             say(onYourOwn
-                ? String(localized: "Not quite: \(picked) isn't it. Think about it once more, and try another number.") + " " + Self.spoken("", options)
+                ? String(localized: "Not quite: \(picked) isn't it. Think about it once more, and try another answer.") + " " + Self.spoken("", options)
                 : String(localized: "Not quite. Try another answer."))
         }
     }
@@ -1453,9 +1513,11 @@ final class LessonRunner: ObservableObject {
     /// What Return does at this point in the lesson.
     func goOn() {
         guard !isBetweenLessons else { return }
-        if !steer(36, CGEventFlags(), letter: nil) {
-            say(String(localized: "Nothing to go on to yet: this step waits for its keys or its answer. Give a Hint tells you more, and Skip This Step moves past it."))
-        }
+        if !steer(36, CGEventFlags(), letter: nil, byButton: true) { sayNothingToGoOnTo() }
+    }
+
+    private func sayNothingToGoOnTo() {
+        say(String(localized: "Nothing to go on to yet: this step waits for its keys or its answer. Give a Hint tells you more, and Skip This Step moves past it."))
     }
 
     func back() { if !isBetweenLessons { goBack() } }
@@ -1476,7 +1538,10 @@ final class LessonRunner: ObservableObject {
     private func skip() {
         guard current != nil, !answered else { return }
         stopMission()
+        // Only keys come back in practice, not an explanation, a question or a task.
+        var comesBack = false
         if case .practice(let task, let keys, _, _, _) = current?.kind {
+            comesBack = !currentID.isEmpty
             remember(currentID, missed: true)
             if phase == .checking || isDrill { note(task: task, keys: keys, skipped: true) }
             // A wrong press already put it in the second round.
@@ -1484,9 +1549,9 @@ final class LessonRunner: ObservableObject {
         }
         answered = true
         session += 1
-        say(onYourOwn ? String(localized: "Skipped. It will come back in Practice What I Missed.") : String(localized: "Skipped."))
+        say(onYourOwn && comesBack ? String(localized: "Skipped. It will come back in Practice What I Missed.") : String(localized: "Skipped."))
         let thisSession = session
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.wait(toSay: text, atLeast: 1.5)) { [weak self] in
+        later(Self.wait(toSay: text, atLeast: 1.5)) { [weak self] in
             guard let self, self.session == thisSession else { return }
             self.index += 1
             self.present()
@@ -1507,7 +1572,8 @@ final class LessonRunner: ObservableObject {
             checkRight = 0
             missedThisCheck = []
             say(onYourOwn
-                ? String(localized: "Now a quick check, to make it stick. I'll name each task without the keys; press them. If you're not sure, press H for a hint, or R to hear the task again.")
+                ? (letterKeys ? String(localized: "Now a quick check, to make it stick. I'll name each task without the keys; press them. If you're not sure, press H for a hint, or R to hear the task again.")
+                              : String(localized: "Now a quick check, to make it stick. I'll name each task without the keys; press them. If you're not sure, the window has buttons for a hint and for hearing the task again."))
                 : String(localized: "Quick check."))
             presented = false
             return startAfterSpeaking()
@@ -1532,7 +1598,7 @@ final class LessonRunner: ObservableObject {
 
     private func startAfterSpeaking() {
         let thisSession = session
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.wait(toSay: text, atLeast: onYourOwn ? 6 : 2.5)) { [weak self] in
+        later(Self.wait(toSay: text, atLeast: onYourOwn ? 6 : 2.5)) { [weak self] in
             guard let self, self.session == thisSession else { return }
             self.present()
         }
@@ -1561,7 +1627,9 @@ final class LessonRunner: ObservableObject {
             recordSession()
             return say(message)
         }
-        score = String(localized: "\(checkRight) of \(max(checked, checkRight)) right first time")
+        // A lesson of explanations, questions and tasks has no keys to count: all four
+        // questions answered right was "0 of 0 right first time".
+        score = checked == 0 && checkRight == 0 ? "" : String(localized: "\(checkRight) of \(max(checked, checkRight)) right first time")
         recordSession()
         if lesson.id == Lesson.daily.id {
             Tones.play(.device)
@@ -1575,7 +1643,7 @@ final class LessonRunner: ObservableObject {
         }
         let course = Lesson.course
         let next = course.firstIndex(of: lesson).flatMap { $0 + 1 < course.count ? course[$0 + 1] : nil }
-        var parts = [String(localized: "Lesson finished. \(score).")]
+        var parts = [score.isEmpty ? String(localized: "Lesson finished.") : String(localized: "Lesson finished. \(score).")]
         if onYourOwn {
             let recap = LessonGuide.recap(lesson.id)
             if !recap.isEmpty { parts.append(String(localized: "To sum up: \(recap)")) }
@@ -1585,11 +1653,11 @@ final class LessonRunner: ObservableObject {
             } else if checked > 0 {
                 parts.append(String(localized: "You've got the hang of it."))
             }
-        } else {
+        } else if checked > 0 {
             parts.append(String(localized: "The session report is in the window."))
         }
         if let next { parts.append(String(localized: "Next: \(next.title).")) }
-        else if Lesson.course.allSatisfy({ LessonProgress.shared.done.contains($0.id) }) {
+        else if lesson.id != Lesson.missed.id, Lesson.course.allSatisfy({ LessonProgress.shared.done.contains($0.id) }) {
             parts.append(String(localized: "That's the whole course. Well done!"))
         }
         Tones.play(.device)
@@ -1600,34 +1668,65 @@ final class LessonRunner: ObservableObject {
 
     /// Return, R, B, H, S and Escape steer the lesson; while practicing, the answer is
     /// checked. Everything else goes through, so VoiceOver works normally in explanations.
-    private func handle(_ keyCode: Int64, _ flags: CGEventFlags, letter: Character?) -> Bool {
+    func handle(_ keyCode: Int64, _ flags: CGEventFlags, letter: Character?) -> Bool {
         let taken = steer(keyCode, flags, letter: letter)
-        // VoiceOver's rotor, menus, item chooser or find opened: its keys are its own until it closes.
-        if !taken, KeyCombo.isVO(flags), let letter, ["u", "m", "i", "f"].contains(letter) { voMenuOpen = true }
+        if !taken { noteVoiceOver(flags, letter) }
         return taken
     }
 
-    private func steer(_ keyCode: Int64, _ flags: CGEventFlags, letter: Character?) -> Bool {
-        guard NSApp.isActive, window == nil || NSApp.keyWindow === window else { return false }
+    /// VoiceOver's rotor, menus, item chooser, find, help menu or verbosity rotor opened: its
+    /// keys are its own until it closes. In keyboard help every key is.
+    private func noteVoiceOver(_ flags: CGEventFlags, _ letter: Character?) {
+        guard isInFront(), KeyCombo.isVO(flags), !flags.contains(.maskCommand), let letter else { return }
+        // With Shift, only M opens something (the shortcut menu).
+        if flags.contains(.maskShift) { if letter == "m", !keyboardHelp { voMenuOpen = true } }
+        else if letter == "k" { keyboardHelp.toggle() }
+        else if ["u", "m", "i", "f", "h", "v"].contains(letter), !keyboardHelp { voMenuOpen = true }
+    }
+
+    /// Whether a key press is meant for something of VoiceOver's that is open. Notes when it closes.
+    private func isVoiceOvers(_ keyCode: Int64, _ flags: CGEventFlags) -> Bool {
         let plain = KeyCombo.isPlain(flags)
-        if voMenuOpen && plain {
-            // Return or Escape closes it; letters narrow it; arrows move in it.
-            if keyCode == 36 || keyCode == Key.escape { voMenuOpen = false }
-            return false
+        if keyboardHelp {
+            // (VO K ends it as well: see `noteVoiceOver`.)
+            guard !KeyCombo.isVO(flags) else { return false }
+            if plain, keyCode == Key.escape { keyboardHelp = false }
+            return true
         }
+        guard voMenuOpen, plain else { return false }
+        // Return or Escape closes it; letters narrow it; arrows move in it.
+        if keyCode == 36 || keyCode == Key.escape { voMenuOpen = false }
+        return true
+    }
+
+    /// How long after the first Escape a second one stops the lesson: until five seconds
+    /// after the sentence that asks for it has been said. It was a second and a half, and
+    /// who heard "Press Escape again to stop the lesson" out was always too late.
+    static func escapeCounts(for sentence: String) -> TimeInterval {
+        sentence.isEmpty ? 3 : 0.4 + Announcer.speakingSeconds(sentence) + 5
+    }
+
+    /// `byButton`: the Go On button, which stands for Return on its own whatever is held
+    /// down. With Caps Lock as the VO key, VO Space on it was "Return with the VO key".
+    private func steer(_ keyCode: Int64, _ flags: CGEventFlags, letter: Character?, byButton: Bool = false) -> Bool {
+        guard isInFront() else { return false }
+        if !byButton, isVoiceOvers(keyCode, flags) { return false }
+        let plain = byButton || KeyCombo.isPlain(flags)
         if keyCode == Key.escape && plain {
             // Escape also closes VoiceOver's rotor and menus, so it goes through, and only
             // a second Escape soon after stops the lesson.
-            if Date().timeIntervalSince(lastEscape) < 1.5 {
+            let ask = onYourOwn ? String(localized: "Press Escape again to stop the lesson.") : ""
+            if Date().timeIntervalSince(lastEscape) < Self.escapeCounts(for: ask) {
                 lastEscape = .distantPast
                 DispatchQueue.main.async { self.stop() }
                 return true
             }
-            lastEscape = Date()
+            let now = Date()
+            lastEscape = now
             let thisSession = session
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                guard self.session == thisSession, Date().timeIntervalSince(self.lastEscape) < 1.5 else { return }
-                if self.onYourOwn { self.say(String(localized: "Press Escape again to stop the lesson.")) }
+            later(0.4) {
+                guard self.session == thisSession, self.lastEscape == now, !ask.isEmpty else { return }
+                self.say(ask)
             }
             return false
         }
@@ -1643,7 +1742,7 @@ final class LessonRunner: ObservableObject {
         let inWebPage = (NSApp.keyWindow?.firstResponder as? NSView).map { view in
             sequence(first: view, next: { $0.superview }).contains { $0 is WKWebView }
         } ?? false
-        if plain, let letter, !isChallenge, !inWebPage, Preferences.shared.lessonLetterKeys, ["r", "b", "h", "s"].contains(letter) {
+        if plain, let letter, !isChallenge, !inWebPage, letterKeys, ["r", "b", "h", "s"].contains(letter) {
             DispatchQueue.main.async {
                 switch letter {
                 case "r": self.repeatCurrent()
@@ -1663,7 +1762,13 @@ final class LessonRunner: ObservableObject {
         case .question(_, let options, let answer, let why):
             // Number keys 1 to 4, wherever they are on the keyboard. (Or the answers' buttons.)
             let numbers: [Int64: Int] = [18: 0, 19: 1, 20: 2, 21: 3, 83: 0, 84: 1, 85: 2, 86: 3]
-            guard Preferences.shared.lessonLetterKeys, let choice = numbers[keyCode], choice < options.count else { return plain && keyCode == 36 }
+            let onlyShift = flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty && !KeyCombo.capsLockHeld
+            guard letterKeys, let choice = numbers[keyCode], choice < options.count,
+                  Self.welcomeTakes(plain: plain, isNumber: true, onlyShift: onlyShift) else {
+                guard plain && keyCode == 36 else { return false }
+                DispatchQueue.main.async { if !self.answered { self.sayNothingToGoOnTo() } }
+                return true
+            }
             DispatchQueue.main.async { self.choose(choice, of: options, answer: answer, why: why) }
             return true
         case .mission:
@@ -1675,6 +1780,8 @@ final class LessonRunner: ObservableObject {
                     return self.advance(after: 0.2)
                 }
                 guard !self.answered else { return }
+                // Words are typed, and Return says so: done, not skipped.
+                if case .mission(_, .typedInField, _) = step.kind, self.hasTypedAFewWords(at: .distantFuture) { return self.missionDone() }
                 let thisSession = self.session, thisStep = self.index
                 let skip = {
                     guard !self.answered, self.session == thisSession, self.index == thisStep else { return }
@@ -1708,6 +1815,9 @@ final class LessonRunner: ObservableObject {
             // Command isn't an attempt, unless that's the combination asked for.
             if flags.contains(.maskCommand), !KeyCombo.isVO(flags), KeyCombo.leaves(keyCode: keyCode, letter: letter),
                !combo.matches(keyCode: keyCode, flags: flags, letter: letter) { return false }
+            // With the letter keys off, the buttons are the only way to a hint or past the
+            // step, and VO Right Arrow toward them was swallowed as a wrong answer.
+            if !letterKeys, Self.leadsToTheButtons(keyCode, flags), !combo.matches(keyCode: keyCode, flags: flags, letter: letter) { return false }
             // Only judge real attempts: something held with the key, or the keys asked for.
             let attempt = KeyCombo.isVO(flags) || flags.contains(.maskCommand) || flags.contains(.maskAlternate)
                 || flags.contains(.maskShift) || flags.contains(.maskControl)
@@ -1723,6 +1833,13 @@ final class LessonRunner: ObservableObject {
             DispatchQueue.main.async { self.wrong(pressed: pressed, why: why, task: task, keys: keys, combo: combo) }
             return true
         }
+    }
+
+    /// VO with an arrow or Space, and Tab with or without Shift: how a button is reached and pressed.
+    static func leadsToTheButtons(_ keyCode: Int64, _ flags: CGEventFlags, capsLockHeld held: Bool = KeyCombo.capsLockHeld) -> Bool {
+        guard !flags.contains(.maskCommand) else { return false }
+        if keyCode == 48 { return flags.intersection([.maskControl, .maskAlternate]).isEmpty }
+        return KeyCombo.isVO(flags, capsLockHeld: held) && [123, 124, 125, 126, 49].contains(keyCode)
     }
 
     private func right(task: String, keys: String, real: Bool) {
@@ -1773,7 +1890,8 @@ final class LessonRunner: ObservableObject {
         case 2: parts.append(Self.howToPress(combo))
         default:
             parts.append(Self.howToPress(combo))
-            parts.append(String(localized: "Take your time. If it's not working, press S to skip it for now; it will come back later."))
+            parts.append(letterKeys ? String(localized: "Take your time. If it's not working, press S to skip it for now; it will come back later.")
+                                    : String(localized: "Take your time. If it's not working, the Skip This Step button skips it for now; it will come back later."))
         }
         say(parts.filter { !$0.isEmpty }.joined(separator: " "))
     }
@@ -1789,7 +1907,8 @@ final class LessonRunner: ObservableObject {
         case .question(_, let options, _, _):
             say(String(localized: "Think about what each answer would mean, then pick the one that fits.") + " " + Self.spoken("", options))
         case .explain:
-            say(String(localized: "Press Return to go on, or R to hear this again."))
+            say(letterKeys ? String(localized: "Press Return to go on, or R to hear this again.")
+                           : String(localized: "Press Return to go on. Say It Again is a button in this window."))
         }
     }
 
@@ -1879,7 +1998,7 @@ final class LessonRunner: ObservableObject {
         if case .practice(let task, let keys, _, let tip, _) = step.kind, phase == .checking {
             // In a check, R repeats the task; the keys come with H.
             _ = keys; _ = tip
-            return say(String(localized: "\(task)?") + (onYourOwn ? " " + String(localized: "Press H if you'd like a hint.") : ""))
+            return say(String(localized: "\(task)?") + (onYourOwn && letterKeys ? " " + String(localized: "Press H if you'd like a hint.") : ""))
         }
         say(prompt(for: step))
     }
@@ -1939,7 +2058,7 @@ struct LessonsView: View {
                     .pickerStyle(.radioGroup)
                     Toggle(String(localized: "Steer lessons with single letters and numbers"), isOn: $preferences.lessonLetterKeys)
                         .accessibilityHint(String(localized: "R repeats, B goes back, H gives a hint, S skips, and 1 to 4 answer. Turn this off if stray keys or dictation steer a lesson by mistake; the buttons do the same."))
-                    if !runner.score.isEmpty { Text(runner.text) }
+                    if runner.phase == .done { Text(runner.text) }
                 }
                 StudentsSection()
                 if !runner.report.isEmpty {
@@ -1972,7 +2091,7 @@ struct LessonsView: View {
                            : String(localized: "One-Minute Challenge")) { runner.start(Lesson.challenge) }
                     if !progress.missed.isEmpty {
                         Button(String(localized: "Practice What I Missed (\(progress.missed.count))")) {
-                            runner.start(Lesson.review, onlyMissed: true)
+                            runner.start(Lesson.missed)
                         }
                     }
                 }

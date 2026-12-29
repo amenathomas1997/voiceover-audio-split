@@ -69,6 +69,17 @@ enum OnDeviceAI {
         return false
     }
 
+    /// Whether a model that isn't ready may be so by itself in a while: it is being
+    /// downloaded or got ready. Not when this Mac can't have it or it is turned off.
+    static var mayBecomeReady: Bool {
+        #if canImport(FoundationModels)
+        if #available(macOS 27.0, *) {
+            if case .unavailable(.modelNotReady) = SystemLanguageModel.default.availability { return true }
+        }
+        #endif
+        return false
+    }
+
     /// Whether the on-device model can look at pictures.
     static var canSeeImages: Bool {
         #if canImport(FoundationModels)

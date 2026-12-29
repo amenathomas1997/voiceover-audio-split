@@ -70,6 +70,9 @@ enum CodeReader {
         Tones.play(.device)
         let product: Set<VNBarcodeSymbology> = [.ean13, .ean8, .upce, .itf14]
         if product.contains(symbology), payload.allSatisfy(\.isNumber) {
+            // Now, while the number is being said. Copied with the answer, up to 15 seconds
+            // later, it took the place of whatever had been copied meanwhile.
+            copy(payload)
             Announcer.say(String(localized: "Barcode \(spaced(payload)). Looking it up."))
             lookUp(payload)
             return
@@ -121,10 +124,7 @@ enum CodeReader {
         Task {
             let answer = try? await Net.data(for: request)
             let text = spoken(lookedUp(status: (answer?.1 as? HTTPURLResponse)?.statusCode, data: answer?.0))
-            DispatchQueue.main.async {
-                copy(code)
-                Announcer.say(text)
-            }
+            DispatchQueue.main.async { Announcer.say(text) }
         }
     }
 
@@ -192,12 +192,10 @@ enum LabelReader {
         feed.start(preset: .high, { pixels in
             frame += 1
             guard frame % 20 == 0 else { return }
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
+            let request = TextRecognition.request()
             try? VNImageRequestHandler(cvPixelBuffer: pixels).perform([request])
             let lines = (request.results ?? []).compactMap { observation -> (String, CGRect)? in
-                guard let best = observation.topCandidates(1).first, best.confidence > 0.5,
+                guard let best = observation.topCandidates(1).first, Double(best.confidence) > TextRecognition.sure,
                       best.string.trimmingCharacters(in: .whitespaces).count >= 3 else { return nil }
                 return (best.string, observation.boundingBox)
             }
@@ -286,6 +284,9 @@ enum LabelReader {
 
 enum MoneyReader {
     private static let feed = CameraFeed()
+    /// Counts the pieces of money held up: the answer about one is not said once the next
+    /// is in front of the camera, where it was taken for the answer about that. Main thread.
+    private static var piece = 0
 
     static func identify() {
         guard !feed.isRunning else { return }
@@ -293,6 +294,7 @@ enum MoneyReader {
         guard Preferences.shared.allowImageUpload || AI.usesOnDevice else {
             return Announcer.say(String(localized: "Identifying money sends a camera picture to Anthropic. Allow image descriptions first: describe any image once and choose Allow."))
         }
+        piece += 1
         Tones.play(.status)
         Announcer.say(String(localized: "Hold the banknote flat, about 20 centimeters from the camera."))
         var frames = 0
@@ -322,21 +324,70 @@ enum MoneyReader {
                                        options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.8])
     }
 
+    /// Whether the value in an answer stands in the picture: every number the answer names
+    /// is among those read there. True for an answer without one ("no money to be seen").
+    /// The AI on this Mac makes up writing it can't make out, and what a note is worth is
+    /// writing (see PictureWords.swift). The numbers may be written out on either side.
+    static func isBorneOut(_ answer: String, by lines: [String], locale: Locale = .current) -> Bool {
+        let named = values(in: answer, locale: locale)
+        let read = lines.reduce(into: Set<Int>()) { $0.formUnion(values(in: $1, locale: locale)) }
+        return named.isSubset(of: read)
+    }
+
+    /// The numbers in a text, in figures or as words for what notes and coins are worth.
+    static func values(in text: String, locale: Locale) -> Set<Int> {
+        // Not how far away to hold it ("about 20 centimeters from the camera").
+        var found = Set(text.matches(of: /[0-9]+(?![0-9]|\s*(?:cm|centi|zenti|centí|inch|pouce|pulgada|zoll))/.ignoresCase()).compactMap { Int($0.output) })
+        let words = Set(text.lowercased().split { !$0.isLetter }.map(String.init))
+        for language in [locale, Locale(identifier: "en_US")] {
+            let format = NumberFormatter()
+            format.locale = language
+            format.numberStyle = .spellOut
+            // Not "one": in many languages that is "a" as well.
+            for value in [2, 5, 10, 20, 50] {
+                if let word = format.string(from: value as NSNumber)?.lowercased(), words.contains(word) { found.insert(value) }
+            }
+        }
+        // Not "cent" in English, where it is a coin.
+        let hundreds: Set<String> = switch locale.language.languageCode?.identifier {
+        case "fr": ["hundred", "cent"]
+        case "es": ["hundred", "cien"]
+        case "de": ["hundred", "hundert", "einhundert"]
+        default: ["hundred"]
+        }
+        if !words.isDisjoint(with: hundreds) { found.insert(100) }
+        return found
+    }
+
     private static func ask(_ jpeg: Data) {
+        let mine = piece
+        let onThisMac = AI.usesOnDevice
         Task {
             let content: [[String: Any]] = [
                 ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]],
-                ["type": "text", "text": "Identify the money in this camera picture: the currency and the value of each banknote or coin, and the total if there are several. Answer in one short sentence. If no money is visible or you're not sure, say so and suggest how to hold it."],
+                ["type": "text", "text": "Identify the money in this camera picture: the currency and the value of each banknote or coin, and the total if there are several. Answer in one short sentence. Write each value in figures. If no money is visible or you're not sure, say so and suggest how to hold it."],
             ]
-            let answer: String
+            var answer: String
             do {
                 answer = try await Claude.send([["role": "user", "content": content]]).text
+                if onThisMac {
+                    let read = await Task.detached { () -> [String] in
+                        guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+                              let picture = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return [] }
+                        return TextRecognition.lines(in: picture).map(\.text)
+                    }.value
+                    if !isBorneOut(answer, by: read) {
+                        log("Money: the value named isn't among the numbers that could be read.")
+                        answer = String(localized: "Not sure: \(answer) I can't read that number on it, so don't rely on this. Hold it closer and flatter, with more light, and try again.")
+                    }
+                }
             } catch let failure as Claude.Failure {
                 answer = failure.message
             } catch {
                 answer = String(localized: "The request failed.")
             }
-            await MainActor.run { Announcer.say(answer) }
+            let said = answer
+            await MainActor.run { if piece == mine { Announcer.say(said) } }
         }
     }
 }

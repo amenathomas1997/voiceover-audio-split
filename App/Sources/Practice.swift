@@ -34,7 +34,9 @@ struct Drill: Hashable {
         Drill(task: String(localized: "Turn keyboard help on, to hear what keys do"), keys: String(localized: "VO K"), keyCode: 40),
         Drill(task: String(localized: "Repeat the last thing VoiceOver said"), keys: String(localized: "VO Z"), keyCode: 6),
         Drill(task: String(localized: "Copy the last thing VoiceOver said"), keys: String(localized: "VO Shift C"), keyCode: 8, shift: true),
-        Drill(task: String(localized: "Hear where the item is in its window"), keys: String(localized: "VO Shift Command N"), keyCode: 45, shift: true, command: true),
+        // (Was "VO Shift Command N, where the item is", which isn't among the general,
+        // navigation or orientation commands in Apple's guide.)
+        Drill(task: String(localized: "Hear the hint for the item"), keys: String(localized: "VO Shift N"), keyCode: 45, shift: true),
     ]
 
     /// Whether a key press with these modifiers is this drill's keys. Letters are matched

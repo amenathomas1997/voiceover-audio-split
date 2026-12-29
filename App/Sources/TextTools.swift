@@ -120,6 +120,10 @@ final class CompareModel: ObservableObject {
     @Published private(set) var changes: [TextChange] = []
     @Published private(set) var status = String(localized: "Copy the original text, then choose Save Original.")
 
+    /// Counts what was asked for, so that a long comparison doesn't end in the middle of
+    /// the next one, or after Start Over.
+    private var round = 0
+
     /// The compare key: the first press saves the original, the second compares.
     func step() {
         original == nil ? saveOriginal() : compare()
@@ -127,6 +131,7 @@ final class CompareModel: ObservableObject {
 
     func saveOriginal() {
         clipboardText { [self] text in
+            round += 1
             original = text
             changes = []
             report(String(localized: "Original saved. Copy the new version, then press the compare key again."))
@@ -148,9 +153,12 @@ final class CompareModel: ObservableObject {
         }
         self.original = nil
         report(String(localized: "Comparing"))
+        round += 1
+        let mine = round
         DispatchQueue.global(qos: .userInitiated).async {
             let found = TextCompare.changes(from: original, to: text)
             DispatchQueue.main.async {
+                guard mine == self.round else { return }
                 self.changes = found
                 self.report(TextCompare.summary(found))
             }
@@ -158,6 +166,7 @@ final class CompareModel: ObservableObject {
     }
 
     func startOver() {
+        round += 1
         original = nil
         changes = []
         report(String(localized: "Starting over. Copy the original text, then choose Save Original."))

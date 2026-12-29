@@ -10,12 +10,25 @@ settings:
     DEVELOPMENT_TEAM: 9G2D7CDZ5D
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.4.12"
-    CURRENT_PROJECT_VERSION: "202612281748"
+    CURRENT_PROJECT_VERSION: "202612281807"
     SWIFT_VERSION: "5.0"
     # Translations: the compiler lists every translatable phrase, and String
     # Catalogs (Resources/Localizable.xcstrings) hold the translations.
     SWIFT_EMIT_LOC_STRINGS: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+schemes:
+  VoiceOverAudioSplit:
+    build:
+      targets:
+        VoiceOverAudioSplit: all
+    test:
+      config: Debug
+      # Tests compare what the app says with English text, so they run in English on
+      # every Mac, whatever its language.
+      language: en
+      region: US
+      targets:
+        - VoiceOverAudioSplitTests
 targets:
   VoiceOverAudioSplit:
     type: application
@@ -52,9 +65,6 @@ targets:
         # and a test build with the same ID made screen capture check the wrong copy.
         Debug:
           PRODUCT_BUNDLE_IDENTIFIER: com.fullcircleat.VoiceOverAudioSplit.debug
-    scheme:
-      testTargets:
-        - VoiceOverAudioSplitTests
   # Unit tests for logic that needs no hardware, permissions or VoiceOver.
   # They run inside the app, which skips its normal startup under XCTest.
   VoiceOverAudioSplitTests:

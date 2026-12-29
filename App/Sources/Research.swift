@@ -143,6 +143,8 @@ struct ResearchView: View {
     @State private var query = ""
     @State private var result = ""
     @State private var busy = false
+    /// The lookup under way. Return can start another before it has ended: that one counts.
+    @State private var work: Task<Void, Never>?
     @FocusState private var queryFocused: Bool
 
     var body: some View {
@@ -169,8 +171,10 @@ struct ResearchView: View {
 
     private func lookUp() {
         busy = true
-        Task {
+        work?.cancel()
+        work = Task {
             let answer = await Research.lookUp(query, in: source)
+            guard !Task.isCancelled else { return }
             result = answer
             busy = false
             Announcer.say(answer)

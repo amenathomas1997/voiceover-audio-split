@@ -17,6 +17,24 @@ import SwiftUI
 /// dismissed a third of a second later by something other than the test, which then failed.)
 enum UnderTests {
     static let isOn = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
+    #if DEBUG
+    /// The development copy's settings as they were before a run of the tests, which change
+    /// some of them. Written when a run begins and put back when it ends (QuietTestRun).
+    static let keptSettings: URL = {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return folder.appendingPathComponent("settings-before-tests.plist")
+    }()
+
+    /// Still there at an ordinary start: the run was stopped part way. They are put back
+    /// now, before any setting is read. (They were put back at the next run, however much
+    /// later, over everything that had been changed since.)
+    static func putSettingsBack(from file: URL = keptSettings, into name: String? = Bundle.main.bundleIdentifier) {
+        guard let name, let kept = NSDictionary(contentsOf: file) as? [String: Any] else { return }
+        UserDefaults.standard.setPersistentDomain(kept, forName: name)
+        try? FileManager.default.removeItem(at: file)
+    }
+    #endif
 }
 
 /// Shown at the top of a window that takes keys, for as long as macOS doesn't allow it:

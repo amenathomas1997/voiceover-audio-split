@@ -8,7 +8,8 @@
 // - Writing that can be read, as on nearly every button, dialog and window: the model
 //   answers freely, as it always did, and is given the words.
 // - Writing that can't be read, or none found: it only says what it sees, and the words
-//   that can be read are added to it.
+//   that can be read are added to it. So it is for every photo, too: beside a title that
+//   is read well there can be handwriting that recognition doesn't notice at all.
 // - A question whose answer would have to be read there is not put to it at all.
 // - A question about anything else on such a picture is answered in a set form, as the
 //   description is. (Asked freely with "never say what it says" beside it, "Tell me more"
@@ -21,10 +22,12 @@ enum PictureTalk {
     /// What the picture is of.
     enum Kind: Sendable {
         case underCursor, screen, video
+        /// Under the cursor too, and a picture by itself: a photo, an image on a web page.
+        case photo
 
         var question: String {
             switch self {
-            case .underCursor: "Describe this picture. It is what the user's VoiceOver cursor is on. Say only what you can clearly see."
+            case .underCursor, .photo: "Describe this picture. It is what the user's VoiceOver cursor is on. Say only what you can clearly see."
             case .screen: "Describe this picture of the user's screen. Say only what you can clearly see."
             case .video: "Describe what is happening in this picture, a frame from a video the user is watching. Don't describe the video player's controls. Say only what you can clearly see."
             }
@@ -54,8 +57,8 @@ enum PictureTalk {
     }
 
     /// `lines` is nil when the writing could not be read in time.
-    static func way(isDescription: Bool, lines: [PictureWords.Line]?, asked: () async -> Asked) async -> Way {
-        if let lines, PictureWords.isReadable(lines) { return .freely(words: PictureWords.joined(lines, upTo: mostGiven).text) }
+    static func way(isDescription: Bool, isPhoto: Bool = false, lines: [PictureWords.Line]?, asked: () async -> Asked) async -> Way {
+        if !isPhoto, let lines, PictureWords.isReadable(lines) { return .freely(words: PictureWords.joined(lines, upTo: mostGiven).text) }
         if isDescription { return .look }
         switch await asked() {
         case .more: return .look
@@ -64,9 +67,9 @@ enum PictureTalk {
         }
         guard let lines else { return .say(notYet) }
         let read = PictureWords.joined(lines, upTo: PictureWords.mostWhenAsked).text
-        if !read.isEmpty { return .say(String(localized: "What I can read in it is: \(read). The rest is too small to read.")) }
+        if !read.isEmpty { return .say(String(localized: "What I can read in it is: \(read). There may be more that is too small or too unclear to read.")) }
         return .say(lines.isEmpty ? String(localized: "I can't find any writing in it that I can read. If there is some, make the picture larger, and describe it again.")
-                                  : String(localized: "The writing in it is too small to read. Make the picture larger, and describe it again."))
+                                  : String(localized: "The writing in it is too small or too unclear to read. Make the picture larger, and describe it again."))
     }
 
     static var notYet: String { String(localized: "Its writing can't be read yet. Try again in half a minute.") }
@@ -84,11 +87,11 @@ enum PictureTalk {
         }.joined(separator: "\n")
         // Not being able to tell counts as yes: a word too few is better than a made-up one.
         let isDescription = Claude.hasImage(last)
-        let way = await way(isDescription: isDescription, lines: lines) { (try? await OnDeviceAI.asked(by: question)) ?? .reading }
+        let way = await way(isDescription: isDescription, isPhoto: kind == .photo, lines: lines) { (try? await OnDeviceAI.asked(by: question)) ?? .reading }
         let text: String
         switch way {
         case .freely(let words):
-            text = try await ask(messages, adding: "The writing in the picture, read by a text reader: \"\(words)\". When you say what is written, use only these words.")
+            text = try await OnDeviceAI.respond(parts(of: messages, with: words), instructions: OnDeviceAI.instructions(Claude.system, for: messages))
         case .withoutWriting:
             text = try await OnDeviceAI.seen(in: picture.image, asking: question)
         case .look:
@@ -102,12 +105,14 @@ enum PictureTalk {
         return ([["type": "text", "text": text]], text)
     }
 
-    /// The conversation as always, with a sentence about the picture right after it.
-    private static func ask(_ messages: [[String: Any]], adding note: String) async throws -> String {
+    /// The conversation as always, with the words from the picture right before the last
+    /// message. In a long talk the oldest text is left out first: right after the picture,
+    /// the words went before anything else, and the rule about them, at their end, first.
+    static func parts(of messages: [[String: Any]], with words: String) -> [OnDeviceAI.Part] {
         var parts = OnDeviceAI.parts(of: messages)
-        let after = parts.lastIndex { if case .image = $0 { true } else { false } }
-        parts.insert(.text(note), at: after.map { $0 + 1 } ?? 0)
-        return try await OnDeviceAI.respond(OnDeviceAI.trimmed(parts), instructions: OnDeviceAI.instructions(Claude.system, for: messages))
+        let last = parts.lastIndex { if case .text = $0 { true } else { false } }
+        parts.insert(.text("When you say what is written in the picture, use only these words, read by a text reader: \"\(words)\"."), at: last ?? parts.count)
+        return OnDeviceAI.trimmed(parts)
     }
 
     /// The last picture of a conversation, and its data as the conversation holds it.

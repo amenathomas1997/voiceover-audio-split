@@ -21,10 +21,17 @@ enum PictureWords {
         /// The line's width shared out among its letters. A short line's box is often too
         /// high for its letters; this isn't.
         var letterWidth: Double
+        /// How sure the recognition is, from 0 to 1: it always gives its best guess.
+        var confidence: Double = 1
 
         /// Whether it can be believed. Measured with letters and lists at the size of Photos'
         /// grid: from here up every line was right; below, "Riverside" became "Hoverside".
-        var isClear: Bool { height >= 9 && letterWidth >= 4 && text.contains { $0.isLetter || $0.isNumber } }
+        /// And only what the recognition is sure of: of blurred words and handwriting, half
+        /// of the lines it gave a confidence of 0.5 were wrong, and all it gave less (of 552
+        /// pictures of words, 28 December 2026).
+        var isClear: Bool {
+            height >= 9 && letterWidth >= 4 && confidence > TextRecognition.sure && text.contains { $0.isLetter || $0.isNumber }
+        }
     }
 
     /// The longest that is read out of itself. For more there is the key that describes a
@@ -37,7 +44,7 @@ enum PictureWords {
     static func said(scene: String, hasWriting: Bool, lines: [Line], upTo most: Int = most) -> String {
         guard hasWriting, !lines.isEmpty else { return scene }
         let (text, isAll) = joined(lines, upTo: most)
-        guard !text.isEmpty else { return PictureActions.announcement(scene, then: String(localized: "There is writing in it that is too small to read.")) }
+        guard !text.isEmpty else { return PictureActions.announcement(scene, then: String(localized: "There is writing in it that is too small or too unclear to read.")) }
         return PictureActions.announcement(scene, then: isAll ? String(localized: "It says: \(text).") : String(localized: "It says: \(text), and more."))
     }
 
@@ -133,16 +140,14 @@ enum PictureWords {
     }
 
     @Sendable static func recognize(_ picture: CGImage) -> [Line] {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
+        let request = TextRecognition.request()
         try? VNImageRequestHandler(cgImage: picture, options: [:]).perform([request])
         return (request.results ?? []).compactMap { found in
             guard let best = found.topCandidates(1).first else { return nil }
             let text = best.string.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return nil }
             return Line(text: text, height: found.boundingBox.height * Double(picture.height),
-                        letterWidth: found.boundingBox.width * Double(picture.width) / Double(text.count))
+                        letterWidth: found.boundingBox.width * Double(picture.width) / Double(text.count), confidence: Double(best.confidence))
         }
     }
 }

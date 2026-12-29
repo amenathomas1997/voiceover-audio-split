@@ -153,8 +153,11 @@ final class ScreenRecorder: ObservableObject {
     func stopForQuit() {
         guard isRecording, #available(macOS 15.0, *), let recording = session as? RecordingSession else { return }
         let done = DispatchSemaphore(value: 0)
+        // Stopped a moment ago: a second stop fails, which counted as the end, and the app
+        // quit while the movie was still being closed.
+        let alreadyStopping = stopping
         Task.detached {
-            await recording.stop()
+            if alreadyStopping { await recording.finished() } else { await recording.stop() }
             done.signal()
         }
         _ = done.wait(timeout: .now() + 4)
@@ -244,10 +247,15 @@ private final class RecordingSession: NSObject, SCStreamDelegate, SCRecordingOut
             report(.failure(error))
         }
         // Wait for the file to be finished, so a caller that's about to quit can.
-        for _ in 0..<200 where !reported { try? await Task.sleep(for: .milliseconds(50)) }
+        await finished()
         // Ten seconds on and still no word either way: say so rather than wait for good.
         // Left at that, the recorder stayed "still saving" until the app was restarted.
         if !reported { report(.failure(RecordingFailure(message: "the recording was not finished in time"))) }
+    }
+
+    /// Returns once the file is finished or has failed, or after ten seconds.
+    func finished() async {
+        for _ in 0..<200 where !reported { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
     private func report(_ result: Result<URL, Error>) {

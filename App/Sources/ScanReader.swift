@@ -5,6 +5,7 @@
 // Vision framework; nothing is sent anywhere.
 
 import AVFoundation
+import os
 import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -12,15 +13,31 @@ import VideoToolbox
 import Vision
 
 enum TextRecognition {
-    /// Recognized lines of text, top to bottom, with their boxes (normalised, origin bottom left).
-    static func lines(in image: CGImage) -> [(text: String, box: CGRect)] {
+    /// A request to recognize text, the same for every tool that does. The language is told
+    /// from the text itself: without that, Japanese, Chinese, Korean, Arabic and Thai were
+    /// not found at all; for English, German, French, Spanish and Russian it changes
+    /// nothing (measured on 28 December 2026).
+    static func request() -> VNRecognizeTextRequest {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
+        request.automaticallyDetectsLanguage = true
+        return request
+    }
+
+    /// Text is taken for right only above this confidence, where it is spoken as a fact.
+    static let sure = 0.5
+
+    /// Recognized lines of text in reading order, with their boxes (normalised, origin bottom
+    /// left): columns one after the other, a row from left to right. By their height alone,
+    /// a letter in two columns came out as left line 1, right line 1, left line 2.
+    static func lines(in image: CGImage) -> [(text: String, box: CGRect)] {
+        let request = request()
         try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-        return (request.results ?? [])
-            .compactMap { observation in observation.topCandidates(1).first.map { ($0.string, observation.boundingBox) } }
-            .sorted { $0.box.midY > $1.box.midY }
+        let found = (request.results ?? []).compactMap { observation in
+            observation.topCandidates(1).first.map { AccessiblePDF.Line(text: $0.string, box: observation.boundingBox) }
+        }
+        return AccessiblePDF.readingOrder(found).map { ($0.text, $0.box) }
     }
 
     static func text(in image: CGImage) -> String {
@@ -99,6 +116,7 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
     private func begin() {
         guard session == nil else { return }
+        endReading()
         let session = AVCaptureSession()
         self.session = session
         scanning = true
@@ -131,6 +149,7 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
     /// Stops on the camera queue, after any start still waiting there, so the camera is always left off.
     func stop() {
+        endReading()
         asking = false
         limits.cancel()
         guard let session else { return }
@@ -174,9 +193,25 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
     // MARK: Files
 
-    /// Counts the files read, so a long one that finishes late doesn't replace, and
-    /// speak over, the text of a shorter one chosen after it.
-    private var reading = 0
+    /// The file being read, so that a long one doesn't go on after the window is closed, a
+    /// scan is started or another file is chosen: "Still reading" was said until its last
+    /// page, and then its whole text, over whatever the user was doing by then.
+    private var reading: Reading?
+
+    /// The reading of one file: ended here, noticed before each page.
+    private final class Reading: Sendable {
+        private let wanted = OSAllocatedUnfairLock(initialState: true)
+        var isWanted: Bool { wanted.withLock { $0 } }
+        func end() { wanted.withLock { $0 = false } }
+    }
+    private var notice: StillWorking?
+
+    private func endReading() {
+        reading?.end()
+        reading = nil
+        notice?.done()
+        notice = nil
+    }
 
     /// Text longer than this is not said in one announcement: a 200-page scan went to
     /// VoiceOver whole. Its length is said, and where to hear it.
@@ -200,18 +235,22 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
     /// Reads the text in an image file or PDF; scanned PDF pages are recognized like photos.
     func read(_ url: URL) {
+        // Ends the camera's scan as well as another file's: the text of only one is shown.
+        stop()
         report(String(localized: "Reading \(url.lastPathComponent)"))
-        reading += 1
-        let thisRead = reading
+        let thisRead = Reading()
+        reading = thisRead
         // Every page of a scanned PDF is recognized, which takes minutes for a long one.
-        let notice = StillWorking(String(localized: "Still reading…"), after: 4, every: 20)
+        notice = StillWorking(String(localized: "Still reading…"), after: 4, every: 20)
         DispatchQueue.global(qos: .userInitiated).async {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            let found = Self.text(in: url)
+            let locked = PDFPages.isLocked(url)
+            let found = locked ? "" : Self.text(in: url) { thisRead.isWanted }
             DispatchQueue.main.async {
-                notice.done()
-                guard self.reading == thisRead else { return }
+                guard self.reading === thisRead else { return }
+                self.endReading()
+                guard !locked else { return self.report(PDFPages.lockedMessage) }
                 self.text = found
                 self.status = found.isEmpty ? String(localized: "No text found.") : String(localized: "Text found.")
                 Announcer.say(Self.spoken(found: found, name: url.lastPathComponent))
@@ -219,21 +258,21 @@ final class ScanReader: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
         }
     }
 
-    private static func text(in url: URL) -> String {
+    /// The text of a file, page after page, for as long as it is `wanted`.
+    static func text(in url: URL, while wanted: () -> Bool = { true }) -> String {
         if url.pathExtension.lowercased() == "pdf", let pdf = PDFDocument(url: url) {
             return (0..<pdf.pageCount).compactMap { index -> String? in autoreleasepool {
                 // Each scanned page is a large picture; free it before the next one.
-                guard let page = pdf.page(at: index) else { return nil }
-                if let string = page.string, !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    return string
-                }
-                // A scanned page: render it and recognize the text.
-                let image = page.thumbnail(of: CGSize(width: 2000, height: 2600), for: .mediaBox)
-                return image.cgImage(forProposedRect: nil, context: nil, hints: nil).map(TextRecognition.text)
-            } }.joined(separator: "\n\n")
+                guard wanted(), let page = pdf.page(at: index) else { return nil }
+                let own = page.string ?? ""
+                guard PDFPages.isLikelyScan(page) else { return own }
+                // A scanned page: render it and recognize the text. A stamp or "Scanned
+                // with ..." as its only real text was read out for the whole page.
+                let recognized = PDFPages.picture(of: page).map(TextRecognition.text) ?? ""
+                return PDFPages.letters(in: recognized) > PDFPages.letters(in: own) ? recognized : own
+            } }.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.joined(separator: "\n\n")
         }
-        guard let image = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return "" }
-        return TextRecognition.text(in: image)
+        return PictureFile.each(in: url, while: wanted, TextRecognition.text).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     private func report(_ message: String) {

@@ -137,12 +137,14 @@ final class HeadsetMicrophoneTests: XCTestCase {
 
     /// Reading the sound system for it works from inside the sandbox, whatever is plugged
     /// in, and stays off the main thread.
-    func testLookingAtThisMacsOutputBreaksNoRule() {
+    func testLookingAtThisMacsOutputBreaksNoRule() throws {
         MainThreadRule.forget()
         let done = expectation(description: "looked")
+        var microphones = 0
         AudioSystem.queue.async {
             let output = defaultOutputDevice()
             let found = HeadsetMicrophone.look(at: output)
+            microphones = found.microphones.count
             if found.microphones.isEmpty { XCTAssertNil(found.use) }
             for microphone in found.microphones {
                 XCTAssertGreaterThan(channelCount(microphone, scope: kAudioObjectPropertyScopeInput), 0)
@@ -151,6 +153,7 @@ final class HeadsetMicrophoneTests: XCTestCase {
         }
         wait(for: [done], timeout: 20)
         XCTAssertNil(MainThreadRule.broken["reading the sound system"])
+        try XCTSkipIf(microphones == 0, "no headset with a microphone here: only the thread rule was checked")
     }
 
     /// The switch is on until it is turned off, and goes along in an exported settings file.

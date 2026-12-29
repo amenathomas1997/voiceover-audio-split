@@ -401,9 +401,7 @@ enum ObjectFinder {
             let best = (request.results ?? []).filter { matches(label: $0.identifier, target: target) }.map(\.confidence).max()
             return best.map { Sighting(confidence: Double($0), box: nil) }
         case .text:
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
+            let request = TextRecognition.request()
             try? handler.perform([request])
             let wanted = normalized(target.words.first ?? "")
             return (request.results ?? []).compactMap { observation -> Sighting? in

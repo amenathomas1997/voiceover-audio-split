@@ -117,6 +117,22 @@ Say for each step: **works**, **doesn't work** (what you heard instead), or **no
 - [ ] Scan Pages to an Accessible PDF, and Make a Picture or PDF Accessible: the saved PDF opens in Preview with selectable text, and Check a Document's Accessibility finds no problems.
 - [ ] VoiceOver Lessons: the six new lessons (Messages, Calendar, Finder, Zoom and Teams, braille displays, VoiceOver Utility) teach keys that work on your Mac. Import a Lesson accepts the sample lesson file; add a second student, finish a lesson, and export the report.
 
+### After the audit of 28 December 2026
+
+These need a person, a camera or another keyboard: the unit tests cannot tell.
+
+- [ ] Identify Money with the AI on this Mac: hold up a real banknote. You hear its value, or "Not sure" first. Hold up a second one while the first is being looked at: you never hear the first one's answer for the second.
+- [ ] Scan and Read, Read a File, with a scanned PDF that carries a stamp or "Scanned with": the page itself is read, not only the stamp. With a page in two columns: one column after the other.
+- [ ] Open a PDF with a password in Doc Reader and in Scan and Read: both say it is locked.
+- [ ] Describe Image on a handwritten note: it doesn't make up what the note says.
+- [ ] Automatic image descriptions with the speech history on: arrow through Photos' grid for a minute. Each photo gets its own description, and none is said after you have moved on.
+- [ ] Lesson 15, "Choose the next speech setting": VO Command Shift Right Arrow really names the next speech setting. The next step's Up Arrow is only checked, not carried out.
+- [ ] In any lesson press Escape, listen to "Press Escape again to stop the lesson" to the end, then press Escape: the lesson stops.
+- [ ] In the lessons window press VO U during the welcome, choose something with Return: the way of learning isn't chosen by that.
+- [ ] Turn off "Steer lessons with single letters and numbers" and do a lesson: at a practice step, VO Right Arrow reaches the buttons, and VO Space presses them.
+- [ ] With Caps Lock as the VO key: the Go On button goes on.
+- [ ] With a German, French or Spanish keyboard: lesson 11, Go back a page, and lesson 4, Switch to another window of this app, can both be answered.
+
 ### After the audit of 9 December 2026
 
 These need a person, a headset and a real meeting: the unit tests cannot hear.
